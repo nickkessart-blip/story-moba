@@ -12,6 +12,7 @@ var _time: Label
 var _objective: Label
 var _slots: Array[Label] = []
 var _result: Label
+var _acc := 0.0
 
 
 func _ready() -> void:
@@ -97,7 +98,12 @@ func _make_bar(parent: Control, pos: Vector2, size: Vector2, color: Color) -> Pr
 	return bar
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_acc += delta
+	if _acc < 0.1:
+		return
+	_acc = 0.0
+
 	if player == null or not is_instance_valid(player):
 		return
 

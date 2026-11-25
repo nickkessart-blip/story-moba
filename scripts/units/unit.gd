@@ -33,6 +33,7 @@ func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	add_to_group("units")
 	_build_body()
+	_add_team_ring()
 	_bar = HealthBar3D.new()
 	add_child(_bar)
 	_bar.position = Vector3(0.0, body_height + 0.55, 0.0)
@@ -68,6 +69,18 @@ func _build_body() -> void:
 	mi.position.y = body_height * 0.5
 	mi.material_override = MatLib.solid(body_color)
 	add_child(mi)
+
+
+## Цветное кольцо под юнитом: команда читается мгновенно, даже на примитивах.
+func _add_team_ring() -> void:
+	var ring := MeshInstance3D.new()
+	ring.mesh = Fx.torus_mesh(1.0)
+	var color := Color(0.35, 0.55, 1.0, 0.55) if team == 0 else Color(1.0, 0.35, 0.3, 0.55)
+	ring.material_override = Fx.ring_material(color)
+	var r := body_radius * 1.7 + 0.25
+	ring.scale = Vector3(r, 0.03, r)
+	ring.position.y = 0.02
+	add_child(ring)
 
 
 func take_damage(amount: float, source: Node = null) -> void:

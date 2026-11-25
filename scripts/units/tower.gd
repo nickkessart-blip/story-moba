@@ -16,6 +16,10 @@ func _ready() -> void:
 	body_radius = 0.9
 	super._ready()
 
+	var range_ring := Fx.ring_node(attack_range, Color(1.0, 0.4, 0.3, 0.14))
+	range_ring.position.y = 0.015
+	add_child(range_ring)
+
 
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()

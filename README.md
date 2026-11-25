@@ -93,8 +93,10 @@ scripts/
   combat/     Projectile, Targeting
   abilities/  AbilityRuntime (кулдаун + данные)
   world/      EncounterRunner, MinionSpawner (альтернатива авторским волнам)
-  ui/         Hud, DebugOverlay, MainMenu
-  main.gd     сборка арены и энкаунтера
+  ui/         Hud, DebugOverlay, MainMenu, CastPreview
+  main.gd     оркестрация: герои, башни, энкаунтер, HUD
+scenes/       arena.tscn — редактируемая сцена мира
+assets/       модели, текстуры, звук (см. assets/README.md)
 menu.tscn     главное меню
 ```
 

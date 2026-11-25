@@ -1,7 +1,7 @@
 class_name Hero
 extends Unit
-## Герой: управление мышью/клавиатурой, мана, способности, респавн.
-## is_player = true — ввод с клавиатуры; false — простой бот.
+## Герой: клик-ту-мув, ПКМ по врагу = атака, удержание Q/W/E/R = прицел,
+## отпускание = каст. Показывает радиус атаки, кольцо цели и предпросмотр.
 
 var hero_def: HeroDef
 var abilities: Array[AbilityRuntime] = []
@@ -12,6 +12,11 @@ var move_target := Vector3.ZERO
 var has_move_target := false
 
 var _retarget := 0.0
+var _torso: MeshInstance3D
+var _preview: CastPreview
+var _preview_index := -1
+var _range_ring: MeshInstance3D
+var _target_ring: MeshInstance3D
 
 const MANA_REGEN := 10.0
 const ARENA_LIMIT := Vector3(19.0, 0.0, 11.0)
@@ -30,6 +35,11 @@ func _ready() -> void:
 			abilities.append(AbilityRuntime.new(a))
 	super._ready()
 
+	_build_range_ring()
+	_build_target_ring()
+	_preview = CastPreview.new()
+	add_child(_preview)
+
 
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
@@ -40,13 +50,13 @@ func _build_body() -> void:
 	shape.position.y = body_height * 0.5
 	add_child(shape)
 
-	var torso := MeshInstance3D.new()
+	_torso = MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.62, 0.85, 0.42)
-	torso.mesh = bm
-	torso.position.y = 0.85
-	torso.material_override = MatLib.solid(body_color)
-	add_child(torso)
+	_torso.mesh = bm
+	_torso.position.y = 0.85
+	_torso.material_override = MatLib.solid(body_color)
+	add_child(_torso)
 
 	var head := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -64,6 +74,36 @@ func _build_body() -> void:
 	cloak.position.y = 1.24
 	cloak.material_override = MatLib.solid(body_color.darkened(0.4))
 	add_child(cloak)
+
+
+func _build_range_ring() -> void:
+	_range_ring = Fx.ring_node(attack_range, Color(0.45, 0.7, 1.0, 0.22))
+	_range_ring.position = Vector3(0.0, 0.015, 0.0)
+	add_child(_range_ring)
+
+
+func _build_target_ring() -> void:
+	_target_ring = Fx.ring_node(1.0, Color(1.0, 0.35, 0.25, 0.55))
+	_target_ring.position = Vector3(0.0, 0.035, 0.0)
+	_target_ring.visible = false
+	add_child(_target_ring)
+
+
+func _process(_delta: float) -> void:
+	if not is_player:
+		return
+
+	if _preview_index >= 0:
+		_update_preview()
+
+	if _target_ring:
+		if target != null and is_instance_valid(target) and target.alive:
+			var r := target.body_radius * 1.9 + 0.35
+			_target_ring.visible = true
+			_target_ring.global_position = target.global_position + Vector3(0.0, 0.035, 0.0)
+			_target_ring.scale = Vector3(r, 0.03, r)
+		else:
+			_target_ring.visible = false
 
 
 func _tick_ai(delta: float) -> void:
@@ -122,28 +162,79 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			var p = _screen_to_ground(event.position)
-			if p != null:
-				move_target = p
-				has_move_target = true
-				target = null
+			_right_click(event.position)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			_pick_target(event.position)
 		return
 
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey and not event.echo:
+		var index := -1
 		match event.physical_keycode:
 			KEY_Q:
-				cast_ability(0, _aim_point())
+				index = 0
 			KEY_W:
-				cast_ability(1, _aim_point())
+				index = 1
 			KEY_E:
-				cast_ability(2, _aim_point())
+				index = 2
 			KEY_R:
-				cast_ability(3, _aim_point())
+				index = 3
 			KEY_S:
-				has_move_target = false
-				velocity = Vector3.ZERO
+				if event.pressed:
+					has_move_target = false
+					velocity = Vector3.ZERO
+				return
+
+		if index < 0:
+			return
+
+		if event.pressed:
+			if index < abilities.size() and abilities[index].is_ready() and mana >= abilities[index].def.mana_cost:
+				_preview_index = index
+				_update_preview()
+		elif _preview_index == index:
+			cast_ability(index, _aim_point())
+			_preview_index = -1
+			if _preview:
+				_preview.clear_shapes()
+
+
+func _right_click(screen_pos: Vector2) -> void:
+	var enemy_unit := _raycast_unit(screen_pos)
+	if enemy_unit != null and enemy_unit.team != team and enemy_unit.alive:
+		target = enemy_unit
+		has_move_target = false
+		return
+
+	var p = _screen_to_ground(screen_pos)
+	if p != null:
+		move_target = p
+		has_move_target = true
+		target = null
+		Fx.ring(get_parent(), p, 0.5, Color(0.4, 0.85, 1.0), 0.3)
+
+
+func _raycast_unit(screen_pos: Vector2) -> Unit:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return null
+	var from := cam.project_ray_origin(screen_pos)
+	var dir := cam.project_ray_normal(screen_pos)
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 120.0, 1)
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return null
+	var body = hit.get("collider")
+	if body is Unit:
+		return body
+	return null
+
+
+func _pick_target(screen_pos: Vector2) -> void:
+	var hit := _raycast_unit(screen_pos)
+	if hit != null and hit.team != team and hit.alive:
+		target = hit
+		has_move_target = false
 
 
 func _aim_point() -> Vector3:
@@ -162,21 +253,36 @@ func _screen_to_ground(screen_pos: Vector2):
 	return Plane(Vector3.UP, 0.0).intersects_ray(from, dir)
 
 
-func _pick_target(screen_pos: Vector2) -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
+func _clamp_point(aim: Vector3, cast_range: float) -> Vector3:
+	var point := aim
+	var offset := point - global_position
+	offset.y = 0.0
+	if cast_range > 0.01 and offset.length() > cast_range:
+		point = global_position + offset.normalized() * cast_range
+	point.y = 0.0
+	point.x = clampf(point.x, -ARENA_LIMIT.x, ARENA_LIMIT.x)
+	point.z = clampf(point.z, -ARENA_LIMIT.z, ARENA_LIMIT.z)
+	return point
+
+
+func _update_preview() -> void:
+	if _preview == null or _preview_index < 0 or _preview_index >= abilities.size():
 		return
-	var from := cam.project_ray_origin(screen_pos)
-	var dir := cam.project_ray_normal(screen_pos)
-	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 120.0, 1)
-	var hit := space.intersect_ray(q)
-	if hit.is_empty():
-		return
-	var body = hit.get("collider")
-	if body is Unit and body.team != team and body.alive:
-		target = body
-		has_move_target = false
+	var def := abilities[_preview_index].def
+	var point := _clamp_point(_aim_point(), def.cast_range)
+	_preview.clear_shapes()
+
+	match def.cast_type:
+		AbilityDef.CastType.PROJECTILE:
+			_preview.set_line(global_position + Vector3(0.0, 0.1, 0.0), point, def.color)
+			_preview.set_circle(point, 0.7, def.color)
+		AbilityDef.CastType.GROUND_AOE:
+			_preview.set_circle(point, def.radius, def.color)
+		AbilityDef.CastType.DASH:
+			_preview.set_line(global_position + Vector3(0.0, 0.1, 0.0), point, def.color)
+			_preview.set_circle(point, 0.85, def.color)
+		AbilityDef.CastType.SELF:
+			_preview.set_circle(global_position, def.radius, def.color)
 
 
 func cast_ability(index: int, aim: Vector3) -> void:
@@ -187,14 +293,7 @@ func cast_ability(index: int, aim: Vector3) -> void:
 		return
 
 	var def := rt.def
-	var point := aim
-	var offset := point - global_position
-	offset.y = 0.0
-	if def.cast_range > 0.01 and offset.length() > def.cast_range:
-		point = global_position + offset.normalized() * def.cast_range
-	point.y = 0.0
-	point.x = clampf(point.x, -ARENA_LIMIT.x, ARENA_LIMIT.x)
-	point.z = clampf(point.z, -ARENA_LIMIT.z, ARENA_LIMIT.z)
+	var point := _clamp_point(aim, def.cast_range)
 
 	match def.cast_type:
 		AbilityDef.CastType.PROJECTILE:
@@ -233,7 +332,7 @@ func _ground_aoe(point: Vector3, def: AbilityDef) -> void:
 			var u := n as Unit
 			if u.alive and u.team != team and u.global_position.distance_to(point) <= def.radius:
 				u.take_damage(def.damage, self)
-	_spawn_ring(point, def.radius, def.color)
+	Fx.ring(get_parent(), point, def.radius, def.color, 0.45)
 
 
 func _self_cast(def: AbilityDef) -> void:
@@ -245,11 +344,30 @@ func _self_cast(def: AbilityDef) -> void:
 			var u := n as Unit
 			if u.alive and u.team != team and u.global_position.distance_to(global_position) <= def.radius:
 				u.take_damage(def.damage, self)
-	_spawn_ring(global_position, def.radius, def.color)
+	Fx.ring(get_parent(), global_position, def.radius, def.color, 0.45)
 
 
-func _spawn_ring(point: Vector3, radius: float, color: Color) -> void:
-	Fx.ring(get_parent(), point, radius, color)
+func _perform_attack(victim: Unit) -> void:
+	var dir := victim.global_position - global_position
+	dir.y = 0.0
+	if dir.length() < 0.01:
+		dir = Vector3.FORWARD
+	dir = dir.normalized()
+
+	var p := Projectile.new()
+	p.team = team
+	p.damage = attack_damage
+	p.speed = 22.0
+	p.radius = 0.22
+	p.direction = dir
+	p.owner_unit = self
+	get_parent().add_child(p)
+	p.global_position = global_position + Vector3(0.0, 1.0, 0.0) + dir * 0.7
+
+	if _torso:
+		_torso.scale = Vector3(1.15, 0.95, 1.15)
+		var tw := create_tween()
+		tw.tween_property(_torso, "scale", Vector3.ONE, 0.12)
 
 
 func _die(killer: Node) -> void:
@@ -260,18 +378,13 @@ func _die(killer: Node) -> void:
 	collision_layer = 0
 	has_move_target = false
 	target = null
+	_preview_index = -1
+	if _preview:
+		_preview.clear_shapes()
 	velocity = Vector3.ZERO
 	EventBus.unit_died.emit(self, killer)
 	died.emit(self)
 	_respawn_later()
-
-
-func restore_state(pos: Vector3, hp_value: float, mana_value: float) -> void:
-	global_position = pos
-	hp = clampf(hp_value, 1.0, max_hp)
-	mana = clampf(mana_value, 0.0, max_mana)
-	if _bar:
-		_bar.set_ratio(hp / maxf(max_hp, 1.0))
 
 
 func _respawn_later() -> void:
@@ -286,3 +399,11 @@ func _respawn_later() -> void:
 	global_position = spawn_point
 	if _bar:
 		_bar.set_ratio(1.0)
+
+
+func restore_state(pos: Vector3, hp_value: float, mana_value: float) -> void:
+	global_position = pos
+	hp = clampf(hp_value, 1.0, max_hp)
+	mana = clampf(mana_value, 0.0, max_mana)
+	if _bar:
+		_bar.set_ratio(hp / maxf(max_hp, 1.0))

@@ -1,0 +1,142 @@
+[gd_scene load_steps=14 format=3]
+
+[sub_resource type="Environment" id="Env_arena"]
+background_mode = 1
+background_color = Color(0.07, 0.09, 0.11, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.65, 0.75, 1)
+ambient_light_energy = 0.75
+fog_enabled = true
+fog_light_color = Color(0.07, 0.09, 0.11, 1)
+fog_density = 0.012
+
+[sub_resource type="StandardMaterial3D" id="Mat_ground"]
+albedo_color = Color(0.17, 0.22, 0.19, 1)
+roughness = 0.95
+
+[sub_resource type="PlaneMesh" id="Mesh_ground"]
+size = Vector2(40, 24)
+
+[sub_resource type="BoxShape3D" id="Shape_ground"]
+size = Vector3(40, 0.5, 24)
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_color = Color(0.12, 0.15, 0.14, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="Mesh_wall_ns"]
+size = Vector3(42, 2, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_wall_ns"]
+size = Vector3(42, 2, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_wall_ew"]
+size = Vector3(1, 2, 25)
+
+[sub_resource type="BoxShape3D" id="Shape_wall_ew"]
+size = Vector3(1, 2, 25)
+
+[sub_resource type="BoxMesh" id="Mesh_cover"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxShape3D" id="Shape_cover"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="StandardMaterial3D" id="Mat_stripe"]
+albedo_color = Color(0.24, 0.3, 0.26, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="Mesh_stripe"]
+size = Vector3(36, 0.02, 0.07)
+
+[node name="Arena" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_arena")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.959931, -0.610865, 0)
+light_energy = 1.0
+shadow_enabled = false
+
+[node name="Ground" type="StaticBody3D" parent="."]
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Mesh_ground")
+material_override = SubResource("Mat_ground")
+[node name="Collision" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("Shape_ground")
+
+[node name="WallNorth" type="StaticBody3D" parent="."]
+position = Vector3(0, 1, -12.5)
+[node name="Mesh" type="MeshInstance3D" parent="WallNorth"]
+mesh = SubResource("Mesh_wall_ns")
+material_override = SubResource("Mat_wall")
+[node name="Collision" type="CollisionShape3D" parent="WallNorth"]
+shape = SubResource("Shape_wall_ns")
+
+[node name="WallSouth" type="StaticBody3D" parent="."]
+position = Vector3(0, 1, 12.5)
+[node name="Mesh" type="MeshInstance3D" parent="WallSouth"]
+mesh = SubResource("Mesh_wall_ns")
+material_override = SubResource("Mat_wall")
+[node name="Collision" type="CollisionShape3D" parent="WallSouth"]
+shape = SubResource("Shape_wall_ns")
+
+[node name="WallWest" type="StaticBody3D" parent="."]
+position = Vector3(-20.5, 1, 0)
+[node name="Mesh" type="MeshInstance3D" parent="WallWest"]
+mesh = SubResource("Mesh_wall_ew")
+material_override = SubResource("Mat_wall")
+[node name="Collision" type="CollisionShape3D" parent="WallWest"]
+shape = SubResource("Shape_wall_ew")
+
+[node name="WallEast" type="StaticBody3D" parent="."]
+position = Vector3(20.5, 1, 0)
+[node name="Mesh" type="MeshInstance3D" parent="WallEast"]
+mesh = SubResource("Mesh_wall_ew")
+material_override = SubResource("Mat_wall")
+[node name="Collision" type="CollisionShape3D" parent="WallEast"]
+shape = SubResource("Shape_wall_ew")
+
+[node name="Cover1" type="StaticBody3D" parent="."]
+position = Vector3(-6, 1, -6)
+[node name="Mesh" type="MeshInstance3D" parent="Cover1"]
+mesh = SubResource("Mesh_cover")
+material_override = SubResource("Mat_wall")
+[node name="Collision" type="CollisionShape3D" parent="Cover1"]
+shape = SubResource("Shape_cover")
+
+[node name="Cover2" type="StaticBody3D" parent="."]
+position = Vector3(6, 1, 6)
+[node name="Mesh" type="MeshInstance3D" parent="Cover2"]
+mesh = SubResource("Mesh_cover")
+material_override = SubResource("Mat_wall")
+[node name="Collision" type="CollisionShape3D" parent="Cover2"]
+shape = SubResource("Shape_cover")
+
+[node name="Cover3" type="StaticBody3D" parent="."]
+position = Vector3(-6, 1, 6)
+[node name="Mesh" type="MeshInstance3D" parent="Cover3"]
+mesh = SubResource("Mesh_cover")
+material_override = SubResource("Mat_wall")
+[node name="Collision" type="CollisionShape3D" parent="Cover3"]
+shape = SubResource("Shape_cover")
+
+[node name="Cover4" type="StaticBody3D" parent="."]
+position = Vector3(6, 1, -6)
+[node name="Mesh" type="MeshInstance3D" parent="Cover4"]
+mesh = SubResource("Mesh_cover")
+material_override = SubResource("Mat_wall")
+[node name="Collision" type="CollisionShape3D" parent="Cover4"]
+shape = SubResource("Shape_cover")
+
+[node name="Stripe1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.011, -1.8)
+mesh = SubResource("Mesh_stripe")
+material_override = SubResource("Mat_stripe")
+
+[node name="Stripe2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.011, 1.8)
+mesh = SubResource("Mesh_stripe")
+material_override = SubResource("Mat_stripe")

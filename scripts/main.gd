@@ -11,7 +11,7 @@ var start_stage := 0
 
 
 func _ready() -> void:
-	_build_world()
+	_warmup()
 	_spawn_heroes()
 	_spawn_towers()
 	_load_checkpoint()
@@ -29,69 +29,22 @@ func _ready() -> void:
 		_spawn_bench_units(int(bench))
 
 
-func _build_world() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.07, 0.09, 0.11)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.65, 0.75)
-	env.ambient_light_energy = 0.75
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.07, 0.09, 0.11)
-	env.fog_density = 0.012
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
+func _warmup() -> void:
+	# Компиляция шейдеров колец/снарядов на первом касте — главный источник фризов.
+	# Создаём по одному экземпляру за экраном и удаляем через два кадра.
+	var ring := Fx.ring_node(1.0, Color(1.0, 1.0, 1.0, 0.4))
+	add_child(ring)
+	ring.global_position = Vector3(0.0, -60.0, 0.0)
 
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
-	sun.light_energy = 1.0
-	sun.shadow_enabled = false
-	add_child(sun)
+	var p := Projectile.new()
+	p.direction = Vector3.ZERO
+	add_child(p)
+	p.global_position = Vector3(0.0, -60.0, 0.0)
 
-	var ground := StaticBody3D.new()
-	var mi := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(40.0, 24.0)
-	mi.mesh = plane
-	mi.material_override = MatLib.solid(Color(0.17, 0.22, 0.19))
-	ground.add_child(mi)
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(40.0, 0.5, 24.0)
-	col.shape = box
-	col.position.y = -0.25
-	ground.add_child(col)
-	add_child(ground)
-
-	_add_block(Vector3(0.0, 1.0, -12.5), Vector3(42.0, 2.0, 1.0))
-	_add_block(Vector3(0.0, 1.0, 12.5), Vector3(42.0, 2.0, 1.0))
-	_add_block(Vector3(-20.5, 1.0, 0.0), Vector3(1.0, 2.0, 25.0))
-	_add_block(Vector3(20.5, 1.0, 0.0), Vector3(1.0, 2.0, 25.0))
-
-	_add_block(Vector3(-6.0, 1.0, -6.0), Vector3(2.0, 2.0, 2.0))
-	_add_block(Vector3(6.0, 1.0, 6.0), Vector3(2.0, 2.0, 2.0))
-	_add_block(Vector3(-6.0, 1.0, 6.0), Vector3(2.0, 2.0, 2.0))
-	_add_block(Vector3(6.0, 1.0, -6.0), Vector3(2.0, 2.0, 2.0))
-
-
-func _add_block(pos: Vector3, size: Vector3) -> void:
-	var body := StaticBody3D.new()
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	col.shape = box
-	body.add_child(col)
-
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = MatLib.solid(Color(0.12, 0.15, 0.14))
-	body.add_child(mi)
-
-	add_child(body)
-	body.global_position = pos
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ring.queue_free()
+	p.queue_free()
 
 
 func _spawn_heroes() -> void:

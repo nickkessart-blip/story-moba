@@ -79,12 +79,19 @@ static func encounter_demo() -> EncounterDef:
 	e.id = &"prologue"
 	e.display_name = "Пролог: прорыв"
 
-	var s1: Array[SpawnDef] = [_spawn(SpawnDef.Kind.MINION, 4, Vector3(-9.0, 0.0, -1.0), 2.5)]
+	var s1: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.MINION, 4, Vector3(-9.0, 0.0, -1.0), 2.5),
+		_spawn(SpawnDef.Kind.MINION, 3, Vector3(-13.0, 0.0, 0.9), 1.6, 0),
+	]
 	var s2: Array[SpawnDef] = [
 		_spawn(SpawnDef.Kind.ELITE, 1, Vector3(-7.0, 0.0, 0.0), 0.5),
 		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-8.0, 0.0, 1.0), 1.5),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-12.0, 0.0, -0.9), 1.4, 0),
 	]
-	var s3: Array[SpawnDef] = [_spawn(SpawnDef.Kind.BOSS, 1, Vector3(-4.0, 0.0, 0.0), 0.0)]
+	var s3: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.BOSS, 1, Vector3(-4.0, 0.0, 0.0), 0.0),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-10.0, 0.0, 0.9), 1.4, 0),
+	]
 	var s4: Array[SpawnDef] = []
 
 	var stages: Array[EncounterStage] = []

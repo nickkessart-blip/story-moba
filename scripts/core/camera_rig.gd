@@ -3,13 +3,13 @@ extends Camera3D
 ## Фиксированный MOBA-угол, камера плавно следует за целью.
 
 var target: Node3D
-var offset := Vector3(0.0, 13.0, 9.5)
+var offset := Vector3(0.0, 11.5, 8.2)
 
 
 func _ready() -> void:
 	current = true
 	projection = Camera3D.PROJECTION_PERSPECTIVE
-	fov = 42.0
+	fov = 40.0
 	rotation_degrees = Vector3(-52.0, 0.0, 0.0)
 	if target:
 		global_position = target.global_position + offset
