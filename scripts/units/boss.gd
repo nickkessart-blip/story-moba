@@ -19,6 +19,7 @@ func _ready() -> void:
 	attack_interval = 1.4
 	body_height = 2.4
 	body_radius = 0.8
+	xp_reward = 400.0
 	super._ready()
 
 
@@ -81,8 +82,8 @@ func _tick_ai(delta: float) -> void:
 
 
 func _slam() -> void:
-	Fx.ring(get_parent(), global_position, SLAM_RADIUS, Color(1.0, 0.3, 0.2), 1.0)
-	await get_tree().create_timer(1.0).timeout
+	Fx.ring(get_parent(), global_position, SLAM_RADIUS, Color(1.0, 0.3, 0.2), 1.15)
+	await get_tree().create_timer(1.15).timeout
 	if not alive or not is_inside_tree():
 		return
 	for n in get_tree().get_nodes_in_group("units"):

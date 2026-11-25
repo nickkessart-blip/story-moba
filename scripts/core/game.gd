@@ -7,6 +7,7 @@ var state: State = State.PREP
 var match_time := 0.0
 var winner_team := -1
 var continue_from_save := false
+var selected_hero_id := "atlas"
 
 
 func _ready() -> void:

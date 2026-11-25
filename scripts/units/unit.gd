@@ -14,6 +14,7 @@ signal died(unit: Unit)
 @export var attack_damage: float = 10.0
 @export var attack_interval: float = 1.0
 @export var invulnerable: bool = false
+@export var xp_reward: float = 0.0
 @export var body_color: Color = Color.WHITE
 @export var body_height: float = 1.6
 @export var body_radius: float = 0.45

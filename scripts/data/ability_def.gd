@@ -16,3 +16,4 @@ enum CastType { PROJECTILE, GROUND_AOE, DASH, SELF }
 @export var radius: float = 2.5
 @export var projectile_speed: float = 18.0
 @export var color: Color = Color(0.4, 0.8, 1.0)
+@export var unlock_level: int = 1

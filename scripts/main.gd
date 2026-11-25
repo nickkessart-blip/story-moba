@@ -17,6 +17,7 @@ func _ready() -> void:
 	_load_checkpoint()
 	EventBus.encounter_stage.connect(_on_stage_checkpoint)
 	EventBus.encounter_finished.connect(_on_encounter_done)
+	EventBus.unit_died.connect(_on_unit_grant_xp)
 	_spawn_encounter()
 	_build_hud()
 	Game.start_match()
@@ -49,7 +50,7 @@ func _warmup() -> void:
 
 func _spawn_heroes() -> void:
 	player = Hero.new()
-	player.hero_def = Catalog.hero(0)
+	player.hero_def = Catalog.hero_by_id(Game.selected_hero_id)
 	player.team = 0
 	player.is_player = true
 	player.spawn_point = Vector3(-15.0, 0.0, 0.0)
@@ -57,7 +58,7 @@ func _spawn_heroes() -> void:
 	player.global_position = player.spawn_point
 
 	enemy = Hero.new()
-	enemy.hero_def = Catalog.hero(1)
+	enemy.hero_def = Catalog.hero_by_id("kenta")
 	enemy.team = 1
 	enemy.is_player = false
 	enemy.spawn_point = Vector3(15.0, 0.0, 0.0)
@@ -124,6 +125,19 @@ func _on_stage_checkpoint(index: int, _total: int, title: String) -> void:
 func _on_encounter_done() -> void:
 	SaveGame.clear()
 	Game.continue_from_save = false
+
+
+## Опыт в радиусе, а не за последний удар: добивают союзные крипы — герой всё равно растёт.
+func _on_unit_grant_xp(unit: Node, _killer: Node) -> void:
+	if not (unit is Unit):
+		return
+	var dead := unit as Unit
+	if dead.xp_reward <= 0.0:
+		return
+	for h in [player, enemy]:
+		if h != null and is_instance_valid(h) and h.alive and h.team != dead.team:
+			if h.global_position.distance_to(dead.global_position) <= 18.0:
+				h.gain_xp(dead.xp_reward)
 
 
 func _build_hud() -> void:

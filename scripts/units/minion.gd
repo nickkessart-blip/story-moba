@@ -18,6 +18,7 @@ func _ready() -> void:
 	attack_interval = 1.1
 	body_height = 0.9 * s
 	body_radius = 0.3 * s
+	xp_reward = 25.0 * tier
 	super._ready()
 
 

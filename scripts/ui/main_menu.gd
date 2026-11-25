@@ -34,6 +34,10 @@ func _ready() -> void:
 	gap.custom_minimum_size = Vector2(0, 16)
 	box.add_child(gap)
 
+	var hero_button := _button("Герой: %s" % Catalog.hero_by_id(Game.selected_hero_id).display_name)
+	hero_button.pressed.connect(_cycle_hero.bind(hero_button))
+	box.add_child(hero_button)
+
 	var cont := _button("Продолжить")
 	cont.disabled = not SaveGame.has_save()
 	cont.pressed.connect(_on_continue)
@@ -68,6 +72,14 @@ func _button(text: String) -> Button:
 func _on_continue() -> void:
 	Game.continue_from_save = true
 	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func _cycle_hero(button: Button) -> void:
+	var ids := Catalog.hero_list()
+	var index := ids.find(Game.selected_hero_id)
+	index = (index + 1) % ids.size()
+	Game.selected_hero_id = ids[index]
+	button.text = "Герой: %s" % Catalog.hero_by_id(Game.selected_hero_id).display_name
 
 
 func _on_new_game() -> void:

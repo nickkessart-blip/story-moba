@@ -18,7 +18,12 @@ var _preview_index := -1
 var _range_ring: MeshInstance3D
 var _target_ring: MeshInstance3D
 
+var level := 1
+var xp := 0.0
+var xp_to_next := 60.0
+
 const MANA_REGEN := 10.0
+const MAX_LEVEL := 15
 const ARENA_LIMIT := Vector3(19.0, 0.0, 11.0)
 
 
@@ -34,6 +39,7 @@ func _ready() -> void:
 		for a in hero_def.abilities:
 			abilities.append(AbilityRuntime.new(a))
 	super._ready()
+	xp_reward = 100.0
 
 	_build_range_ring()
 	_build_target_ring()
@@ -116,6 +122,32 @@ func _tick_ai(delta: float) -> void:
 		_bot_tick(delta)
 
 
+func gain_xp(amount: float) -> void:
+	if level >= MAX_LEVEL or amount <= 0.0:
+		return
+	xp += amount
+	while xp >= xp_to_next and level < MAX_LEVEL:
+		xp -= xp_to_next
+		level += 1
+		xp_to_next = 60.0 + float(level - 1) * 25.0
+		EventBus.hero_leveled.emit(self, level)
+		if hero_def:
+			print("LEVEL %d %s" % [level, hero_def.display_name])
+	if level >= MAX_LEVEL:
+		xp = 0.0
+
+
+## Каждый уровень — +5% к урону автоатак и способностей.
+func ability_power() -> float:
+	return 1.0 + 0.05 * float(level - 1)
+
+
+func is_ability_unlocked(index: int) -> bool:
+	if index < 0 or index >= abilities.size():
+		return false
+	return level >= abilities[index].def.unlock_level
+
+
 func _player_tick() -> void:
 	if has_move_target:
 		if global_position.distance_to(move_target) <= 0.3:
@@ -188,7 +220,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 		if event.pressed:
-			if index < abilities.size() and abilities[index].is_ready() and mana >= abilities[index].def.mana_cost:
+			if index < abilities.size() and is_ability_unlocked(index) and abilities[index].is_ready() and mana >= abilities[index].def.mana_cost:
 				_preview_index = index
 				_update_preview()
 		elif _preview_index == index:
@@ -289,28 +321,31 @@ func cast_ability(index: int, aim: Vector3) -> void:
 	if not alive or index < 0 or index >= abilities.size():
 		return
 	var rt := abilities[index]
+	if level < rt.def.unlock_level:
+		return
 	if not rt.is_ready() or mana < rt.def.mana_cost:
 		return
 
 	var def := rt.def
 	var point := _clamp_point(aim, def.cast_range)
+	var power := def.damage * ability_power()
 
 	match def.cast_type:
 		AbilityDef.CastType.PROJECTILE:
-			_fire_projectile(point, def)
+			_fire_projectile(point, def, power)
 		AbilityDef.CastType.GROUND_AOE:
-			_ground_aoe(point, def)
+			_ground_aoe(point, def, power)
 		AbilityDef.CastType.DASH:
 			global_position = point
 		AbilityDef.CastType.SELF:
-			_self_cast(def)
+			_self_cast(def, power)
 
 	mana -= def.mana_cost
 	rt.start()
 	EventBus.ability_cast.emit(self, def.id)
 
 
-func _fire_projectile(point: Vector3, def: AbilityDef) -> void:
+func _fire_projectile(point: Vector3, def: AbilityDef, dmg: float) -> void:
 	var dir := point - global_position
 	dir.y = 0.0
 	if dir.length() < 0.1:
@@ -318,7 +353,7 @@ func _fire_projectile(point: Vector3, def: AbilityDef) -> void:
 	dir = dir.normalized()
 	var p := Projectile.new()
 	p.team = team
-	p.damage = def.damage
+	p.damage = dmg
 	p.speed = def.projectile_speed
 	p.direction = dir
 	p.owner_unit = self
@@ -326,43 +361,49 @@ func _fire_projectile(point: Vector3, def: AbilityDef) -> void:
 	p.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
 
 
-func _ground_aoe(point: Vector3, def: AbilityDef) -> void:
+func _ground_aoe(point: Vector3, def: AbilityDef, dmg: float) -> void:
 	for n in get_tree().get_nodes_in_group("units"):
 		if n is Unit:
 			var u := n as Unit
 			if u.alive and u.team != team and u.global_position.distance_to(point) <= def.radius:
-				u.take_damage(def.damage, self)
+				u.take_damage(dmg, self)
 	Fx.ring(get_parent(), point, def.radius, def.color, 0.45)
 
 
-func _self_cast(def: AbilityDef) -> void:
-	hp = minf(hp + def.damage * 3.0, max_hp)
+func _self_cast(def: AbilityDef, dmg: float) -> void:
+	hp = minf(hp + dmg * 3.0, max_hp)
 	if _bar:
 		_bar.set_ratio(hp / maxf(max_hp, 1.0))
 	for n in get_tree().get_nodes_in_group("units"):
 		if n is Unit:
 			var u := n as Unit
 			if u.alive and u.team != team and u.global_position.distance_to(global_position) <= def.radius:
-				u.take_damage(def.damage, self)
+				u.take_damage(dmg, self)
 	Fx.ring(get_parent(), global_position, def.radius, def.color, 0.45)
 
 
 func _perform_attack(victim: Unit) -> void:
-	var dir := victim.global_position - global_position
-	dir.y = 0.0
-	if dir.length() < 0.01:
-		dir = Vector3.FORWARD
-	dir = dir.normalized()
+	var damage := attack_damage * ability_power()
 
-	var p := Projectile.new()
-	p.team = team
-	p.damage = attack_damage
-	p.speed = 22.0
-	p.radius = 0.22
-	p.direction = dir
-	p.owner_unit = self
-	get_parent().add_child(p)
-	p.global_position = global_position + Vector3(0.0, 1.0, 0.0) + dir * 0.7
+	if hero_def != null and not hero_def.ranged:
+		victim.take_damage(damage, self)
+		Fx.flash(get_parent(), victim.global_position + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.9, 0.6))
+	else:
+		var dir := victim.global_position - global_position
+		dir.y = 0.0
+		if dir.length() < 0.01:
+			dir = Vector3.FORWARD
+		dir = dir.normalized()
+
+		var p := Projectile.new()
+		p.team = team
+		p.damage = damage
+		p.speed = 22.0
+		p.radius = 0.22
+		p.direction = dir
+		p.owner_unit = self
+		get_parent().add_child(p)
+		p.global_position = global_position + Vector3(0.0, 1.0, 0.0) + dir * 0.7
 
 	if _torso:
 		_torso.scale = Vector3(1.15, 0.95, 1.15)
@@ -388,7 +429,7 @@ func _die(killer: Node) -> void:
 
 
 func _respawn_later() -> void:
-	await get_tree().create_timer(4.0).timeout
+	await get_tree().create_timer(6.0).timeout
 	if not is_inside_tree():
 		return
 	hp = max_hp

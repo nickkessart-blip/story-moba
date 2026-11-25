@@ -14,6 +14,7 @@ func _ready() -> void:
 	attack_interval = 1.2
 	body_height = 3.4
 	body_radius = 0.9
+	xp_reward = 200.0
 	super._ready()
 
 	var range_ring := Fx.ring_node(attack_range, Color(1.0, 0.4, 0.3, 0.14))
@@ -58,6 +59,25 @@ func _build_body() -> void:
 	crystal.position.y = 3.1
 	crystal.material_override = MatLib.solid(body_color.lightened(0.45))
 	add_child(crystal)
+
+
+## Правило AshVeil: без союзной волны герой бьёт строение на 45%.
+func take_damage(amount: float, source: Node = null) -> void:
+	if not alive or invulnerable:
+		return
+	var final_damage := amount
+	if source is Hero and not _has_allied_wave_near():
+		final_damage *= 0.45
+	super.take_damage(final_damage, source)
+
+
+func _has_allied_wave_near() -> bool:
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Minion:
+			var m := n as Minion
+			if m.alive and m.team != team and m.global_position.distance_to(global_position) <= 12.0:
+				return true
+	return false
 
 
 func _tick_ai(delta: float) -> void:

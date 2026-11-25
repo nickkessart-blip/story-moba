@@ -10,6 +10,8 @@ var _hp_text: Label
 var _mana_text: Label
 var _time: Label
 var _objective: Label
+var _level: Label
+var _xp: ProgressBar
 var _slots: Array[Label] = []
 var _result: Label
 var _acc := 0.0
@@ -31,6 +33,9 @@ func _ready() -> void:
 	_hp = _make_bar(root, Vector2(24, 592), Vector2(300, 20), Color(0.85, 0.28, 0.24))
 	_mana_text = _make_label(root, Vector2(24, 618), Vector2(320, 22), 15)
 	_mana = _make_bar(root, Vector2(24, 644), Vector2(300, 18), Color(0.35, 0.55, 1.0))
+	_level = _make_label(root, Vector2(24, 540), Vector2(320, 22), 15)
+	_level.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_xp = _make_bar(root, Vector2(24, 668), Vector2(300, 8), Color(0.85, 0.75, 0.3))
 
 	_time = _make_label(root, Vector2(560, 14), Vector2(160, 26), 20)
 	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -115,14 +120,21 @@ func _process(delta: float) -> void:
 		hero_name = player.hero_def.display_name
 	_hp_text.text = "%s   %d / %d" % [hero_name, int(player.hp), int(player.max_hp)]
 	_mana_text.text = "MANA   %d / %d" % [int(player.mana), int(player.max_mana)]
+	_level.text = "LVL %d   XP %d / %d" % [player.level, int(player.xp), int(player.xp_to_next)]
+	_xp.value = player.xp / maxf(player.xp_to_next, 1.0)
 
 	var t := int(Game.match_time)
 	_time.text = "%02d:%02d" % [int(t / 60.0), t % 60]
 
 	for i in _slots.size():
 		if i < player.abilities.size():
-			var cd := player.abilities[i].cooldown_left
-			_slots[i].text = "%.1f" % cd if cd > 0.05 else ""
+			var ab := player.abilities[i]
+			if player.level < ab.def.unlock_level:
+				_slots[i].text = "L%d" % ab.def.unlock_level
+			elif ab.cooldown_left > 0.05:
+				_slots[i].text = "%.1f" % ab.cooldown_left
+			else:
+				_slots[i].text = ""
 
 
 func _on_stage(index: int, total: int, title: String) -> void:

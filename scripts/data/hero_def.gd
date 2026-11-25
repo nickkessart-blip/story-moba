@@ -11,4 +11,5 @@ extends Resource
 @export var attack_damage: float = 22.0
 @export var attack_interval: float = 0.9
 @export var body_color: Color = Color(0.3, 0.6, 1.0)
+@export var ranged: bool = true
 @export var abilities: Array[AbilityDef] = []

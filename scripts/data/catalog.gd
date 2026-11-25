@@ -1,7 +1,6 @@
 class_name Catalog
 extends RefCounted
-## Временный код-каталог. Когда героев станет больше двух, заменить на .tres
-## в content/heroes/ и загрузку через ResourceLoader.
+## Каталог контента. Пока в коде; при 5+ героях — .tres в content/.
 
 static func _ability(
 	id: StringName,
@@ -13,7 +12,8 @@ static func _ability(
 	dmg: float,
 	rng: float,
 	radius: float,
-	color: Color
+	color: Color,
+	unlock := 1
 ) -> AbilityDef:
 	var a := AbilityDef.new()
 	a.id = id
@@ -26,32 +26,105 @@ static func _ability(
 	a.cast_range = rng
 	a.radius = radius
 	a.color = color
+	a.unlock_level = unlock
 	return a
 
 
-## Базовый набор: скиллшот, зона, блинк, ульта-хил.
-static func basic_kit() -> Array[AbilityDef]:
+## Атлас: танк, ближний бой, AoE-контроль.
+static func atlas_kit() -> Array[AbilityDef]:
 	var out: Array[AbilityDef] = []
-	out.append(_ability(&"q", "Shard Volley", "Q", AbilityDef.CastType.PROJECTILE, 4.0, 25.0, 55.0, 10.0, 0.6, Color(0.4, 0.85, 1.0)))
-	out.append(_ability(&"w", "Frost Field", "W", AbilityDef.CastType.GROUND_AOE, 9.0, 45.0, 70.0, 8.0, 3.2, Color(0.5, 0.75, 1.0)))
-	out.append(_ability(&"e", "Blink Step", "E", AbilityDef.CastType.DASH, 8.0, 30.0, 0.0, 6.0, 0.0, Color(0.9, 0.95, 1.0)))
-	out.append(_ability(&"r", "Verdant Pulse", "R", AbilityDef.CastType.SELF, 20.0, 80.0, 60.0, 0.0, 4.0, Color(0.5, 1.0, 0.6)))
+	out.append(_ability(&"q", "Сотрясение", "Q", AbilityDef.CastType.GROUND_AOE, 5.0, 30.0, 45.0, 6.0, 2.6, Color(0.55, 0.75, 1.0)))
+	out.append(_ability(&"w", "Бастион", "W", AbilityDef.CastType.SELF, 12.0, 40.0, 80.0, 0.0, 0.0, Color(1.0, 0.85, 0.4)))
+	out.append(_ability(&"e", "Разгон", "E", AbilityDef.CastType.DASH, 9.0, 25.0, 0.0, 5.0, 0.0, Color(0.9, 0.95, 1.0)))
+	out.append(_ability(&"r", "Землетрясение", "R", AbilityDef.CastType.SELF, 24.0, 90.0, 90.0, 0.0, 4.5, Color(1.0, 0.6, 0.25), 6))
 	return out
 
 
-static func hero(team: int) -> HeroDef:
+## Кэнта: убийца, мобильность и риск.
+static func kenta_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Кунаи", "Q", AbilityDef.CastType.PROJECTILE, 3.5, 20.0, 60.0, 9.0, 0.5, Color(0.75, 0.55, 1.0)))
+	out.append(_ability(&"w", "Шаг в тень", "W", AbilityDef.CastType.DASH, 10.0, 30.0, 0.0, 7.0, 0.0, Color(0.6, 0.4, 0.9)))
+	out.append(_ability(&"e", "Веер клинков", "E", AbilityDef.CastType.GROUND_AOE, 8.0, 35.0, 55.0, 6.0, 2.4, Color(0.9, 0.4, 1.0)))
+	out.append(_ability(&"r", "Танец теней", "R", AbilityDef.CastType.SELF, 22.0, 80.0, 80.0, 0.0, 3.5, Color(0.5, 0.2, 0.8), 6))
+	return out
+
+
+## Рин: стрелок, дальний урон.
+static func rin_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Пронзающий выстрел", "Q", AbilityDef.CastType.PROJECTILE, 3.0, 20.0, 55.0, 10.0, 0.5, Color(0.5, 1.0, 0.7)))
+	out.append(_ability(&"w", "Дождь стрел", "W", AbilityDef.CastType.GROUND_AOE, 9.0, 40.0, 50.0, 9.0, 2.8, Color(0.4, 0.9, 0.6)))
+	out.append(_ability(&"e", "Отскок", "E", AbilityDef.CastType.DASH, 7.0, 20.0, 0.0, 5.0, 0.0, Color(0.85, 1.0, 0.9)))
+	out.append(_ability(&"r", "Снайперский выстрел", "R", AbilityDef.CastType.PROJECTILE, 25.0, 70.0, 180.0, 14.0, 0.6, Color(0.3, 1.0, 0.5), 6))
+	return out
+
+
+static func atlas() -> HeroDef:
 	var h := HeroDef.new()
-	h.id = &"vanguard" if team == 0 else &"raider"
-	h.display_name = "Vanguard" if team == 0 else "Raider"
-	h.max_hp = 620.0
-	h.max_mana = 320.0
-	h.move_speed = 5.6
-	h.attack_range = 5.0
-	h.attack_damage = 26.0
-	h.attack_interval = 0.85
-	h.body_color = Color(0.32, 0.58, 1.0) if team == 0 else Color(1.0, 0.35, 0.3)
-	h.abilities = basic_kit()
+	h.id = &"atlas"
+	h.display_name = "Атлас"
+	h.max_hp = 800.0
+	h.max_mana = 260.0
+	h.move_speed = 4.9
+	h.attack_range = 2.2
+	h.attack_damage = 38.0
+	h.attack_interval = 0.9
+	h.ranged = false
+	h.body_color = Color(0.42, 0.62, 0.95)
+	h.abilities = atlas_kit()
 	return h
+
+
+static func kenta() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"kenta"
+	h.display_name = "Кэнта"
+	h.max_hp = 480.0
+	h.max_mana = 220.0
+	h.move_speed = 6.2
+	h.attack_range = 2.0
+	h.attack_damage = 62.0
+	h.attack_interval = 0.75
+	h.ranged = false
+	h.body_color = Color(0.68, 0.45, 0.95)
+	h.abilities = kenta_kit()
+	return h
+
+
+static func rin() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"rin"
+	h.display_name = "Рин"
+	h.max_hp = 520.0
+	h.max_mana = 280.0
+	h.move_speed = 5.4
+	h.attack_range = 7.5
+	h.attack_damage = 55.0
+	h.attack_interval = 1.0
+	h.ranged = true
+	h.body_color = Color(0.4, 0.9, 0.6)
+	h.abilities = rin_kit()
+	return h
+
+
+static func hero_list() -> Array[String]:
+	return ["atlas", "kenta", "rin"]
+
+
+static func hero_by_id(id: String) -> HeroDef:
+	match id:
+		"kenta":
+			return kenta()
+		"rin":
+			return rin()
+		_:
+			return atlas()
+
+
+## Совместимость: команда 0 — Атлас, команда 1 — Кэнта.
+static func hero(team: int) -> HeroDef:
+	return atlas() if team == 0 else kenta()
 
 
 static func _spawn(kind: SpawnDef.Kind, count: int, at: Vector3, spread := 1.5, team := 1) -> SpawnDef:
@@ -92,7 +165,10 @@ static func encounter_demo() -> EncounterDef:
 		_spawn(SpawnDef.Kind.BOSS, 1, Vector3(-4.0, 0.0, 0.0), 0.0),
 		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-10.0, 0.0, 0.9), 1.4, 0),
 	]
-	var s4: Array[SpawnDef] = []
+	# Союзная волна на финале: без неё башня получает только 45% урона.
+	var s4: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.MINION, 4, Vector3(-12.0, 0.0, 0.8), 1.6, 0),
+	]
 
 	var stages: Array[EncounterStage] = []
 	stages.append(_stage("Передовой отряд", 2.0, s1))
