@@ -1,0 +1,47 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  headless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot 4.7.2
+        run: |
+          curl -fsSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v4.7.2-stable_linux.x86_64 godot
+          chmod +x godot
+          ./godot --headless --version
+
+      - name: Import project
+        run: |
+          ./godot --headless --import --path . 2>&1 | tee import.log
+          if grep -q "SCRIPT ERROR" import.log; then
+            echo "Script errors during import"
+            exit 1
+          fi
+
+      - name: Smoke test (30 s simulated)
+        run: |
+          ./godot --headless --path . res://main.tscn --fixed-fps 60 --quit-after 1800 2>&1 | tee smoke.log
+          if grep -q "SCRIPT ERROR" smoke.log; then
+            echo "Script errors during smoke test"
+            exit 1
+          fi
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-logs
+          path: |
+            import.log
+            smoke.log
+          if-no-files-found: ignore
