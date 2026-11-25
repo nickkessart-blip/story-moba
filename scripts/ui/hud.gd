@@ -1,0 +1,132 @@
+class_name Hud
+extends CanvasLayer
+## HUD: HP, мана, слоты способностей, таймер, цель этапа, результат.
+
+var player: Hero
+
+var _hp: ProgressBar
+var _mana: ProgressBar
+var _hp_text: Label
+var _mana_text: Label
+var _time: Label
+var _objective: Label
+var _slots: Array[Label] = []
+var _result: Label
+
+
+func _ready() -> void:
+	layer = 10
+
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_objective = _make_label(root, Vector2(16, 40), Vector2(640, 26), 16)
+	_objective.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_objective.text = ""
+
+	_hp_text = _make_label(root, Vector2(24, 566), Vector2(320, 22), 15)
+	_hp = _make_bar(root, Vector2(24, 592), Vector2(300, 20), Color(0.85, 0.28, 0.24))
+	_mana_text = _make_label(root, Vector2(24, 618), Vector2(320, 22), 15)
+	_mana = _make_bar(root, Vector2(24, 644), Vector2(300, 18), Color(0.35, 0.55, 1.0))
+
+	_time = _make_label(root, Vector2(560, 14), Vector2(160, 26), 20)
+	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_time.text = "00:00"
+
+	var keys := ["Q", "W", "E", "R"]
+	for i in 4:
+		var panel := Panel.new()
+		panel.position = Vector2(470 + i * 64, 640)
+		panel.size = Vector2(56, 56)
+		root.add_child(panel)
+
+		var key_label := Label.new()
+		key_label.text = keys[i]
+		key_label.position = Vector2(4, 2)
+		panel.add_child(key_label)
+
+		var cd_label := Label.new()
+		cd_label.position = Vector2(0, 20)
+		cd_label.size = Vector2(56, 22)
+		cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cd_label.add_theme_font_size_override("font_size", 18)
+		panel.add_child(cd_label)
+		_slots.append(cd_label)
+
+	_result = _make_label(root, Vector2.ZERO, Vector2.ZERO, 48)
+	_result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_result.visible = false
+
+	EventBus.match_ended.connect(_on_match_ended)
+	EventBus.encounter_stage.connect(_on_stage)
+	EventBus.encounter_finished.connect(_on_encounter_finished)
+
+
+func _make_label(parent: Control, pos: Vector2, size: Vector2, font_size: int) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.size = size
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98))
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	parent.add_child(l)
+	return l
+
+
+func _make_bar(parent: Control, pos: Vector2, size: Vector2, color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.position = pos
+	bar.size = size
+	bar.show_percentage = false
+	bar.max_value = 1.0
+	bar.step = 0.001
+	bar.value = 1.0
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	bar.add_theme_stylebox_override("fill", fill)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.03, 0.04, 0.05, 0.85)
+	bar.add_theme_stylebox_override("background", bg)
+	parent.add_child(bar)
+	return bar
+
+
+func _process(_delta: float) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+
+	_hp.value = player.hp / maxf(player.max_hp, 1.0)
+	_mana.value = player.mana / maxf(player.max_mana, 1.0)
+
+	var hero_name := "Hero"
+	if player.hero_def:
+		hero_name = player.hero_def.display_name
+	_hp_text.text = "%s   %d / %d" % [hero_name, int(player.hp), int(player.max_hp)]
+	_mana_text.text = "MANA   %d / %d" % [int(player.mana), int(player.max_mana)]
+
+	var t := int(Game.match_time)
+	_time.text = "%02d:%02d" % [int(t / 60.0), t % 60]
+
+	for i in _slots.size():
+		if i < player.abilities.size():
+			var cd := player.abilities[i].cooldown_left
+			_slots[i].text = "%.1f" % cd if cd > 0.05 else ""
+
+
+func _on_stage(index: int, total: int, title: String) -> void:
+	_objective.text = "ЭТАП %d/%d — %s" % [index + 1, total, title]
+
+
+func _on_encounter_finished() -> void:
+	_objective.text = "ВСЕ ЭТАПЫ ПРОЙДЕНЫ"
+
+
+func _on_match_ended(winner_team: int) -> void:
+	_result.visible = true
+	_result.text = "ПОБЕДА" if winner_team == 0 else "ПОРАЖЕНИЕ"

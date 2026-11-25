@@ -1,0 +1,92 @@
+class_name Boss
+extends Unit
+## Босс: медленный, живучий, раз в 6 секунд бьёт по площади с телеграфом.
+## Телеграф — кольцо на земле; урон приходит через 1 секунду.
+
+const SLAM_RADIUS := 4.5
+const SLAM_DAMAGE := 80.0
+const SLAM_INTERVAL := 6.0
+
+var _retarget := 0.0
+var _slam_cd := 3.0
+
+
+func _ready() -> void:
+	max_hp = 1600.0
+	move_speed = 2.7
+	attack_range = 2.6
+	attack_damage = 40.0
+	attack_interval = 1.4
+	body_height = 2.4
+	body_radius = 0.8
+	super._ready()
+
+
+func _build_body() -> void:
+	var shape := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = body_radius
+	cap.height = body_height
+	shape.shape = cap
+	shape.position.y = body_height * 0.5
+	add_child(shape)
+
+	var torso := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.3, 1.7, 0.95)
+	torso.mesh = bm
+	torso.position.y = 1.1
+	torso.material_override = MatLib.solid(body_color)
+	add_child(torso)
+
+	var head := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.42
+	sm.height = 0.84
+	head.mesh = sm
+	head.position.y = 2.15
+	head.material_override = MatLib.solid(body_color.lightened(0.2))
+	add_child(head)
+
+	for side in [-1.0, 1.0]:
+		var horn := MeshInstance3D.new()
+		var hm := BoxMesh.new()
+		hm.size = Vector3(0.18, 0.45, 0.18)
+		horn.mesh = hm
+		horn.position = Vector3(0.3 * side, 2.45, 0.0)
+		horn.rotation_degrees = Vector3(0.0, 0.0, -18.0 * side)
+		horn.material_override = MatLib.solid(Color(0.95, 0.9, 0.75))
+		add_child(horn)
+
+
+func _tick_ai(delta: float) -> void:
+	_retarget -= delta
+	if _retarget <= 0.0:
+		_retarget = 0.3
+		target = Targeting.nearest_enemy(self, team, 12.0)
+
+	if target != null and is_instance_valid(target) and target.alive:
+		if global_position.distance_to(target.global_position) > attack_range:
+			_move_toward(target.global_position)
+		else:
+			velocity = Vector3.ZERO
+			do_attack()
+	else:
+		_move_toward(Vector3(-15.0, 0.0, 0.0))
+
+	_slam_cd -= delta
+	if _slam_cd <= 0.0:
+		_slam_cd = SLAM_INTERVAL
+		_slam()
+
+
+func _slam() -> void:
+	Fx.ring(get_parent(), global_position, SLAM_RADIUS, Color(1.0, 0.3, 0.2), 1.0)
+	await get_tree().create_timer(1.0).timeout
+	if not alive or not is_inside_tree():
+		return
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Unit:
+			var u := n as Unit
+			if u.alive and u.team != team and u.global_position.distance_to(global_position) <= SLAM_RADIUS:
+				u.take_damage(SLAM_DAMAGE, self)

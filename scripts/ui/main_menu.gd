@@ -1,0 +1,76 @@
+extends Control
+## Главное меню: продолжить / новая игра / выход.
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var bg := ColorRect.new()
+	bg.color = Color(0.055, 0.07, 0.085)
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var center := CenterContainer.new()
+	add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(340, 0)
+	box.add_theme_constant_override("separation", 12)
+	center.add_child(box)
+
+	var title := Label.new()
+	title.text = "STORY MOBA"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 42)
+	box.add_child(title)
+
+	var sub := Label.new()
+	sub.text = "Пролог: прорыв"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_color_override("font_color", Color(0.7, 0.75, 0.8))
+	box.add_child(sub)
+
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 16)
+	box.add_child(gap)
+
+	var cont := _button("Продолжить")
+	cont.disabled = not SaveGame.has_save()
+	cont.pressed.connect(_on_continue)
+	box.add_child(cont)
+
+	var new_game := _button("Новая игра")
+	new_game.pressed.connect(_on_new_game)
+	box.add_child(new_game)
+
+	var quit := _button("Выход")
+	quit.pressed.connect(func() -> void: get_tree().quit())
+	box.add_child(quit)
+
+	var hint := Label.new()
+	hint.text = "ПКМ — идти, ЛКМ — цель, Q/W/E/R — способности, F3 — FPS"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(340, 40)
+	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.65))
+	hint.add_theme_font_size_override("font_size", 13)
+	box.add_child(hint)
+
+
+func _button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 44)
+	b.add_theme_font_size_override("font_size", 18)
+	return b
+
+
+func _on_continue() -> void:
+	Game.continue_from_save = true
+	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func _on_new_game() -> void:
+	SaveGame.clear()
+	Game.continue_from_save = false
+	get_tree().change_scene_to_file("res://main.tscn")

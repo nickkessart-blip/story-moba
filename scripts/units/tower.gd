@@ -1,0 +1,99 @@
+class_name Tower
+extends Unit
+## Стационарная башня: сама выбирает цель и стреляет самонаводящимся снарядом.
+## Башни не бьют башни — иначе матч заканчивался бы сам за 30 секунд.
+
+var _retarget := 0.0
+
+
+func _ready() -> void:
+	max_hp = 1400.0
+	move_speed = 0.0
+	attack_range = 9.0
+	attack_damage = 65.0
+	attack_interval = 1.2
+	body_height = 3.4
+	body_radius = 0.9
+	super._ready()
+
+
+func _build_body() -> void:
+	var shape := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = body_radius
+	cyl.height = body_height
+	shape.shape = cyl
+	shape.position.y = body_height * 0.5
+	add_child(shape)
+
+	var base := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 1.1
+	bm.bottom_radius = 1.3
+	bm.height = 0.6
+	base.mesh = bm
+	base.position.y = 0.3
+	base.material_override = MatLib.solid(Color(0.25, 0.27, 0.3))
+	add_child(base)
+
+	var shaft := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.55
+	sm.bottom_radius = 0.9
+	sm.height = 2.2
+	shaft.mesh = sm
+	shaft.position.y = 1.7
+	shaft.material_override = MatLib.solid(body_color)
+	add_child(shaft)
+
+	var crystal := MeshInstance3D.new()
+	var cm := SphereMesh.new()
+	cm.radius = 0.45
+	cm.height = 0.9
+	crystal.mesh = cm
+	crystal.position.y = 3.1
+	crystal.material_override = MatLib.solid(body_color.lightened(0.45))
+	add_child(crystal)
+
+
+func _tick_ai(delta: float) -> void:
+	_retarget -= delta
+	if _retarget <= 0.0:
+		_retarget = 0.3
+		target = _pick_target()
+
+	if target == null or not is_instance_valid(target) or not target.alive:
+		return
+	if can_attack():
+		_shoot(target)
+
+
+func _pick_target() -> Unit:
+	var best: Unit = null
+	var best_d := attack_range
+	for n in get_tree().get_nodes_in_group("units"):
+		if not (n is Unit):
+			continue
+		var u := n as Unit
+		if u == self or not u.alive or u.team == team or u is Tower:
+			continue
+		var d := global_position.distance_to(u.global_position)
+		if d <= best_d:
+			best_d = d
+			best = u
+	return best
+
+
+func _shoot(victim: Unit) -> void:
+	var p := Projectile.new()
+	p.team = team
+	p.damage = attack_damage
+	p.speed = 24.0
+	p.radius = 0.3
+	p.homing = victim
+	p.owner_unit = self
+	get_parent().add_child(p)
+	var muzzle := global_position + Vector3(0.0, body_height * 0.9, 0.0)
+	p.global_position = muzzle
+	p.direction = (victim.global_position + Vector3(0.0, 0.5, 0.0) - muzzle).normalized()
+	attack_cd = attack_interval

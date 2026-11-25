@@ -1,0 +1,9 @@
+extends Node
+## Глобальная шина событий. Автолоад: EventBus.
+
+signal unit_damaged(unit: Node, amount: float, source: Node)
+signal unit_died(unit: Node, killer: Node)
+signal ability_cast(hero: Node, ability_id: StringName)
+signal match_ended(winner_team: int)
+signal encounter_stage(index: int, total: int, title: String)
+signal encounter_finished

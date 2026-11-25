@@ -1,0 +1,118 @@
+class_name Unit
+extends CharacterBody3D
+## База для всех юнитов: HP, команда, атака, смерть.
+## Вся логика поведения вынесена в _tick_ai(), чтобы подклассы не ломали
+## общий цикл (тик кулдауна атаки).
+
+signal died(unit: Unit)
+
+@export var team: int = 0
+@export var max_hp: float = 100.0
+@export var max_mana: float = 0.0
+@export var move_speed: float = 4.0
+@export var attack_range: float = 1.8
+@export var attack_damage: float = 10.0
+@export var attack_interval: float = 1.0
+@export var invulnerable: bool = false
+@export var body_color: Color = Color.WHITE
+@export var body_height: float = 1.6
+@export var body_radius: float = 0.45
+
+var hp: float = 100.0
+var mana: float = 0.0
+var alive := true
+var attack_cd := 0.0
+var target: Unit = null
+
+var _bar: HealthBar3D
+
+
+func _ready() -> void:
+	hp = max_hp
+	mana = max_mana
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	add_to_group("units")
+	_build_body()
+	_bar = HealthBar3D.new()
+	add_child(_bar)
+	_bar.position = Vector3(0.0, body_height + 0.55, 0.0)
+	_bar.set_ratio(1.0)
+
+
+func _physics_process(delta: float) -> void:
+	if not alive:
+		return
+	attack_cd = maxf(attack_cd - delta, 0.0)
+	_tick_ai(delta)
+
+
+func _tick_ai(_delta: float) -> void:
+	pass
+
+
+## Переопределяется в Hero/Tower для собственной геометрии.
+func _build_body() -> void:
+	var shape := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = body_radius
+	cap.height = maxf(body_height, body_radius * 2.0)
+	shape.shape = cap
+	shape.position.y = body_height * 0.5
+	add_child(shape)
+
+	var mi := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = body_radius
+	mesh.height = maxf(body_height, body_radius * 2.0)
+	mi.mesh = mesh
+	mi.position.y = body_height * 0.5
+	mi.material_override = MatLib.solid(body_color)
+	add_child(mi)
+
+
+func take_damage(amount: float, source: Node = null) -> void:
+	if not alive or invulnerable:
+		return
+	hp = maxf(hp - amount, 0.0)
+	if _bar:
+		_bar.set_ratio(hp / maxf(max_hp, 1.0))
+	EventBus.unit_damaged.emit(self, amount, source)
+	if hp <= 0.0:
+		_die(source)
+
+
+func _die(killer: Node) -> void:
+	if not alive:
+		return
+	alive = false
+	collision_layer = 0
+	EventBus.unit_died.emit(self, killer)
+	died.emit(self)
+	queue_free()
+
+
+func can_attack() -> bool:
+	return alive and attack_cd <= 0.0 and target != null and is_instance_valid(target) and target.alive
+
+
+func do_attack() -> void:
+	if not can_attack():
+		return
+	if global_position.distance_to(target.global_position) > attack_range:
+		return
+	attack_cd = attack_interval
+	_perform_attack(target)
+
+
+func _perform_attack(victim: Unit) -> void:
+	victim.take_damage(attack_damage, self)
+
+
+func _move_toward(point: Vector3) -> void:
+	var dir := point - global_position
+	dir.y = 0.0
+	if dir.length() < 0.12:
+		velocity = Vector3.ZERO
+		return
+	velocity = dir.normalized() * move_speed
+	move_and_slide()
