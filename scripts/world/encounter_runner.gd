@@ -1,6 +1,6 @@
 class_name EncounterRunner
 extends Node3D
-## Проигрывает энкаунтер: этапы, спавн, ожидание зачистки, финальная башня.
+## Проигрывает миссию: этапы SPAWNS (зачистка), HOLD (удержание), TOWER (гейт).
 
 signal stage_cleared
 
@@ -27,21 +27,24 @@ func start(from_stage := 0) -> void:
 		if not is_inside_tree():
 			return
 
-		if stage.requires_tower_death:
-			if tower != null:
-				tower.invulnerable = false
-			if tower != null and tower.alive:
-				await tower.died
-		else:
-			await _run_spawns(stage)
+		match stage.kind:
+			EncounterStage.Kind.TOWER:
+				if tower != null:
+					tower.invulnerable = false
+				if tower != null and tower.alive:
+					await tower.died
+			EncounterStage.Kind.HOLD:
+				await _run_hold(stage)
+			_:
+				await _run_spawns(stage)
 
 	EventBus.encounter_finished.emit()
 	print("ENCOUNTER finished")
 	Game.end_match(0)
 
 
-func _run_spawns(stage: EncounterStage) -> void:
-	_remaining = 0
+func _spawn_group(stage: EncounterStage) -> int:
+	var count := 0
 	for s in stage.spawns:
 		for n in s.count:
 			var u := _make(s)
@@ -50,10 +53,31 @@ func _run_spawns(stage: EncounterStage) -> void:
 			u.global_position = s.at + offset
 			_remaining += 1
 			u.died.connect(_on_died)
+			count += 1
+	return count
 
-	if _remaining <= 0:
+
+func _run_spawns(stage: EncounterStage) -> void:
+	_remaining = 0
+	var count := _spawn_group(stage)
+	if count == 0 or _remaining <= 0:
 		return
 	await stage_cleared
+
+
+## Удержание: волны каждые wave_interval секунд, этап кончается по таймеру.
+func _run_hold(stage: EncounterStage) -> void:
+	var elapsed := 0.0
+	var next_wave := 0.0
+	while elapsed < stage.hold_seconds:
+		if not is_inside_tree():
+			return
+		if next_wave <= 0.0:
+			_spawn_group(stage)
+			next_wave = maxf(stage.wave_interval, 2.0)
+		await get_tree().create_timer(0.5).timeout
+		elapsed += 0.5
+		next_wave -= 0.5
 
 
 func _on_died(_u: Unit) -> void:

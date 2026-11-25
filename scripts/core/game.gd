@@ -8,11 +8,15 @@ var match_time := 0.0
 var winner_team := -1
 var continue_from_save := false
 var selected_hero_id := "atlas"
+var selected_mission_id := "prologue"
 
 
 func _ready() -> void:
 	if OS.get_environment("CONTINUE") == "1":
 		continue_from_save = true
+	var mission := OS.get_environment("MISSION")
+	if mission != "":
+		selected_mission_id = mission
 
 
 func _process(delta: float) -> void:

@@ -38,6 +38,10 @@ func _ready() -> void:
 	hero_button.pressed.connect(_cycle_hero.bind(hero_button))
 	box.add_child(hero_button)
 
+	var mission_button := _button("Миссия: %s" % Catalog.mission_title(Game.selected_mission_id))
+	mission_button.pressed.connect(_cycle_mission.bind(mission_button))
+	box.add_child(mission_button)
+
 	var cont := _button("Продолжить")
 	cont.disabled = not SaveGame.has_save()
 	cont.pressed.connect(_on_continue)
@@ -80,6 +84,14 @@ func _cycle_hero(button: Button) -> void:
 	index = (index + 1) % ids.size()
 	Game.selected_hero_id = ids[index]
 	button.text = "Герой: %s" % Catalog.hero_by_id(Game.selected_hero_id).display_name
+
+
+func _cycle_mission(button: Button) -> void:
+	var ids := Catalog.mission_list()
+	var index := ids.find(Game.selected_mission_id)
+	index = (index + 1) % ids.size()
+	Game.selected_mission_id = ids[index]
+	button.text = "Миссия: %s" % Catalog.mission_title(Game.selected_mission_id)
 
 
 func _on_new_game() -> void:

@@ -28,6 +28,15 @@ func _ready() -> void:
 		player.max_hp = 1000000.0
 		player.hp = 1000000.0
 		_spawn_bench_units(int(bench))
+		encounter.start(0)
+		return
+
+	if DisplayServer.get_name().to_lower() == "headless":
+		encounter.start(start_stage)
+	elif Game.continue_from_save and start_stage > 0:
+		encounter.start(start_stage)
+	else:
+		_play_intro_then_start()
 
 
 func _warmup() -> void:
@@ -88,10 +97,21 @@ func _spawn_tower(x: float, team: int) -> Tower:
 
 func _spawn_encounter() -> void:
 	encounter = EncounterRunner.new()
-	encounter.encounter = Catalog.encounter_demo()
+	encounter.encounter = Catalog.mission_by_id(Game.selected_mission_id)
 	encounter.tower = enemy_tower
 	add_child(encounter)
-	encounter.start(start_stage)
+
+
+func _play_intro_then_start() -> void:
+	var dlg := DialogueUI.new()
+	add_child(dlg)
+	get_tree().paused = true
+	dlg.finished.connect(func() -> void:
+		get_tree().paused = false
+		if encounter != null:
+			encounter.start(0)
+	)
+	dlg.play(Catalog.dialogue_intro(Game.selected_mission_id))
 
 
 func _load_checkpoint() -> void:
@@ -101,6 +121,7 @@ func _load_checkpoint() -> void:
 	if data.is_empty():
 		return
 
+	Game.selected_mission_id = str(data.get("mission", Game.selected_mission_id))
 	start_stage = clampi(int(data.get("stage", 0)), 0, 3)
 	var pos := player.spawn_point
 	var raw = data.get("player_pos", [])
@@ -115,6 +136,7 @@ func _load_checkpoint() -> void:
 func _on_stage_checkpoint(index: int, _total: int, title: String) -> void:
 	SaveGame.write({
 		"stage": index,
+		"mission": Game.selected_mission_id,
 		"player_pos": [player.global_position.x, player.global_position.z],
 		"hp": player.hp,
 		"mana": player.mana,

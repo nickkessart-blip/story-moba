@@ -137,12 +137,21 @@ static func _spawn(kind: SpawnDef.Kind, count: int, at: Vector3, spread := 1.5, 
 	return s
 
 
-static func _stage(title: String, delay: float, spawns: Array[SpawnDef], tower := false) -> EncounterStage:
+static func _stage(
+	title: String,
+	delay: float,
+	spawns: Array[SpawnDef],
+	kind := EncounterStage.Kind.SPAWNS,
+	hold_seconds := 45.0,
+	wave_interval := 9.0
+) -> EncounterStage:
 	var st := EncounterStage.new()
 	st.title = title
 	st.delay = delay
 	st.spawns = spawns
-	st.requires_tower_death = tower
+	st.kind = kind
+	st.hold_seconds = hold_seconds
+	st.wave_interval = wave_interval
 	return st
 
 
@@ -151,6 +160,8 @@ static func encounter_demo() -> EncounterDef:
 	var e := EncounterDef.new()
 	e.id = &"prologue"
 	e.display_name = "Пролог: прорыв"
+	e.mission_id = "prologue"
+	e.title = "Прорыв"
 
 	var s1: Array[SpawnDef] = [
 		_spawn(SpawnDef.Kind.MINION, 4, Vector3(-9.0, 0.0, -1.0), 2.5),
@@ -174,6 +185,100 @@ static func encounter_demo() -> EncounterDef:
 	stages.append(_stage("Передовой отряд", 2.0, s1))
 	stages.append(_stage("Элита", 2.0, s2))
 	stages.append(_stage("Страж", 2.0, s3))
-	stages.append(_stage("Разрушь башню", 1.0, s4, true))
+	stages.append(_stage("Разрушь башню", 1.0, s4, EncounterStage.Kind.TOWER))
 	e.stages = stages
 	return e
+
+
+## Миссия 2: удержать ядро 45 секунд, затем убить стража.
+static func mission_defense() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"defense"
+	e.display_name = "Оборона ядра"
+	e.mission_id = "defense"
+	e.title = "Оборона"
+
+	var hold: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.MINION, 3, Vector3(-6.0, 0.0, 0.0), 2.6),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-12.0, 0.0, 1.0), 1.5, 0),
+	]
+	var boss: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.BOSS, 1, Vector3(-4.0, 0.0, 0.0), 0.5),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-8.0, 0.0, 1.0), 1.5),
+	]
+
+	var stages: Array[EncounterStage] = []
+	stages.append(_stage("Держи ядро", 1.0, hold, EncounterStage.Kind.HOLD, 45.0, 9.0))
+	stages.append(_stage("Страж ядра", 2.0, boss))
+	e.stages = stages
+	return e
+
+
+## Миссия 3: только босс и свита, без башни.
+static func mission_warden() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"warden"
+	e.display_name = "Страж"
+	e.mission_id = "warden"
+	e.title = "Страж"
+
+	var spawns: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.BOSS, 1, Vector3(-4.0, 0.0, 0.0), 0.5),
+		_spawn(SpawnDef.Kind.MINION, 3, Vector3(-9.0, 0.0, 1.2), 1.8),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-11.0, 0.0, -0.8), 1.5, 0),
+	]
+	var stages: Array[EncounterStage] = []
+	stages.append(_stage("Убей стража", 1.0, spawns))
+	e.stages = stages
+	return e
+
+
+static func mission_list() -> Array[String]:
+	return ["prologue", "defense", "warden"]
+
+
+static func mission_title(id: String) -> String:
+	match id:
+		"defense":
+			return "Оборона"
+		"warden":
+			return "Страж"
+		_:
+			return "Прорыв"
+
+
+static func mission_by_id(id: String) -> EncounterDef:
+	match id:
+		"defense":
+			return mission_defense()
+		"warden":
+			return mission_warden()
+		_:
+			return encounter_demo()
+
+
+static func _line(speaker: String, text: String) -> DialogueLine:
+	var l := DialogueLine.new()
+	l.speaker = speaker
+	l.text = text
+	return l
+
+
+## Интро-диалог миссии. Мир — Aethermoor / Эмпайр-Сити, ядра Нексусов, разломы.
+static func dialogue_intro(mission_id: String) -> Array[DialogueLine]:
+	var out: Array[DialogueLine] = []
+	match mission_id:
+		"defense":
+			out.append(_line("Атлас", "Ядро под нами. Если оно треснет — квартал уйдёт в разлом."))
+			out.append(_line("Рин", "Волны идут каждые несколько секунд. Держим сорок пять."))
+			out.append(_line("Кэнта", "Страж проснётся, как только стихнет последняя волна. Не расслабляйтесь."))
+		"warden":
+			out.append(_line("Кэнта", "Страж ядра не спит. Он ждал нас у самого разлома."))
+			out.append(_line("Атлас", "Тогда не дадим ему дожить до второй фазы."))
+			out.append(_line("Рин", "Бейте по трещинам на броне. Я прикрою."))
+		_:
+			out.append(_line("Рин", "Разлом снова открылся к северу от Эмпайр-Сити. Ядро Нексуса ещё тёплое."))
+			out.append(_line("Атлас", "Значит, успеваем. Держим линию, не пускаем дронов к ядру."))
+			out.append(_line("Кэнта", "Я обойду с фланга. Не жди меня у башни."))
+			out.append(_line("Атлас", "Вперёд. Башня откроется после стража."))
+	return out
