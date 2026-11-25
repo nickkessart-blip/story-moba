@@ -62,6 +62,7 @@ verify.bat      проверка без окна
 - [TECH](docs/TECH.md) — архитектура, производительность, сборка, тесты.
 - [ART](docs/ART.md) — Blender→glTF, бюджеты трис/текстур, draw calls.
 - [ASSETS](docs/ASSETS.md) — бесплатные ассеты, плагины, лицензии, топ-12.
+- [ASHVEIL_NOTES](docs/ASHVEIL_NOTES.md) — какие правила и числа забрать из прошлой MOBA.
 - [COOP](docs/COOP.md) — кооп 2–4 без сервера (после альфы).
 - [QA](docs/QA.md) — матрица проверок и релизные ворота.
 
