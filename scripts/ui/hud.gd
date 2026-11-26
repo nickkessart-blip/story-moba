@@ -31,6 +31,7 @@ var _summary_sub: Label
 var _summary_stats: Label
 var _summary_hint: Label
 var _best_before := 0.0
+var _minimap: Minimap
 var _ui_time := 0.0
 
 var _danger: TextureRect
@@ -197,6 +198,12 @@ func _ready() -> void:
 	_build_summary(root)
 	_best_before = Progress.best_time(Game.selected_mission_id)
 
+	_minimap = Minimap.new()
+	_minimap.position = Vector2(1100, 16)
+	_minimap.size = Vector2(164, 110)
+	_minimap.local_hero = player
+	root.add_child(_minimap)
+
 	EventBus.match_ended.connect(_on_match_ended)
 	EventBus.encounter_stage.connect(_on_stage)
 	EventBus.encounter_hint.connect(_on_hint)
@@ -346,6 +353,9 @@ func _process(delta: float) -> void:
 	if _acc < 0.1:
 		return
 	_acc = 0.0
+	if _minimap != null:
+		_minimap.local_hero = player
+		_minimap.queue_redraw()
 
 	if _toast_time > 0.0:
 		_toast_time -= 0.1
