@@ -13,6 +13,7 @@ var net_mode := "solo"
 var net_seed := 1
 var net_epoch := 0
 var choice_pending := false
+var modifier: Dictionary = {}
 var skin_index := 0
 var quest_mission := ""
 var host_hero := "atlas"

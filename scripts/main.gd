@@ -30,6 +30,10 @@ func _ready() -> void:
 	_build_hud()
 	Net.mark_in_game()
 	Game.start_match(Game.net_seed)
+	Game.modifier = Catalog.random_modifier()
+	if Game.net_mode == "solo":
+		player.apply_modifier(Game.modifier)
+		hud.set_modifier(str(Game.modifier.get("title", "")))
 	Music.play_battle()
 	Telemetry.begin(Game.selected_mission_id, Game.selected_hero_id)
 	Telemetry.event("start", {"mission": Game.selected_mission_id, "hero": Game.selected_hero_id})

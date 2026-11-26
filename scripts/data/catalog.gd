@@ -242,6 +242,21 @@ static func relic_pool() -> Array[RelicDef]:
 	return out
 
 
+static func random_modifier() -> Dictionary:
+	var pool := modifier_pool()
+	return pool[Game.rng.randi_range(0, pool.size() - 1)]
+
+
+static func modifier_pool() -> Array[Dictionary]:
+	return [
+		{"id": "normal", "title": "Обычная вылазка", "damage": 1.0, "hp": 1.0, "speed": 1.0},
+		{"id": "rage", "title": "Ярость разлома: +25% урона, −15% HP", "damage": 1.25, "hp": 0.85, "speed": 1.0},
+		{"id": "tough", "title": "Стойкость: +25% HP, −10% урона", "damage": 0.90, "hp": 1.25, "speed": 1.0},
+		{"id": "swift", "title": "Быстрый шаг: +15% скорости, −10% HP", "damage": 1.0, "hp": 0.90, "speed": 1.15},
+		{"id": "glass", "title": "Стеклянный клинок: +40% урона, −25% HP", "damage": 1.40, "hp": 0.75, "speed": 1.0},
+	]
+
+
 static func random_item() -> ItemDef:
 	var pool := item_pool()
 	return pool[Game.rng.randi_range(0, pool.size() - 1)]

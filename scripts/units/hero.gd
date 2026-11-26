@@ -33,6 +33,7 @@ var item_damage := 1.0
 var item_hp := 0.0
 var item_cooldown := 1.0
 var item_heal := 1.0
+var modifier_hp := 1.0
 
 const MANA_REGEN := 10.0
 const MAX_LEVEL := 15
@@ -174,6 +175,20 @@ func apply_relic(relic: RelicDef) -> void:
 			dash_damage += relic.value
 
 
+func apply_modifier(modifier: Dictionary) -> void:
+	if modifier.is_empty():
+		return
+	damage_mult *= float(modifier.get("damage", 1.0))
+	heal_mult *= 1.0
+	move_speed *= float(modifier.get("speed", 1.0))
+	modifier_hp = float(modifier.get("hp", 1.0))
+	if hero_def != null:
+		max_hp = hero_def.max_hp * modifier_hp + item_hp
+		hp = max_hp
+		if _bar:
+			_bar.set_ratio(1.0)
+
+
 func apply_item(item: ItemDef) -> void:
 	equipment[item.slot] = item
 	item_damage = 1.0
@@ -187,7 +202,7 @@ func apply_item(item: ItemDef) -> void:
 		item_cooldown *= it.cooldown
 		item_heal *= it.heal
 	if hero_def != null:
-		max_hp = hero_def.max_hp + item_hp
+		max_hp = hero_def.max_hp * modifier_hp + item_hp
 		hp = minf(hp, max_hp)
 		if _bar:
 			_bar.set_ratio(hp / maxf(max_hp, 1.0))

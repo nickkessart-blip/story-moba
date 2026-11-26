@@ -16,6 +16,7 @@ var _xp: ProgressBar
 var _slots: Array[Label] = []
 var _result: Label
 var _toast: Label
+var _modifier: Label
 var _toast_time := 0.0
 var _acc := 0.0
 
@@ -35,6 +36,10 @@ func _ready() -> void:
 	_hint = _make_label(root, Vector2(16, 68), Vector2(700, 22), 14)
 	_hint.add_theme_color_override("font_color", Color(0.75, 0.8, 0.85))
 	_hint.text = ""
+
+	_modifier = _make_label(root, Vector2(16, 92), Vector2(700, 22), 14)
+	_modifier.add_theme_color_override("font_color", Color(0.9, 0.65, 0.4))
+	_modifier.visible = false
 
 	_hp_text = _make_label(root, Vector2(24, 566), Vector2(320, 22), 15)
 	_hp = _make_bar(root, Vector2(24, 592), Vector2(300, 20), Color(0.85, 0.28, 0.24))
@@ -229,6 +234,11 @@ func _on_item_equipped(item: ItemDef) -> void:
 	_toast.text = "Экипировано: %s" % item.title
 	_toast.visible = true
 	_toast_time = 3.0
+
+
+func set_modifier(text: String) -> void:
+	_modifier.text = text
+	_modifier.visible = text != ""
 
 
 func _on_match_ended(winner_team: int) -> void:
