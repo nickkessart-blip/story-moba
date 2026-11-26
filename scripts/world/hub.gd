@@ -1,0 +1,220 @@
+extends Node3D
+## Лагерь между миссиями: герой ходит по площадке, у обелисков — миссии.
+## Пробел — войти в ближайшую миссию, M — меню.
+
+const MISSIONS := [
+	"prologue", "tutorial", "defense", "escort",
+	"siege", "warden", "oracle", "ritual",
+]
+
+const COLORS := [
+	Color(0.45, 0.7, 1.0), Color(0.5, 1.0, 0.65), Color(0.9, 0.8, 0.4), Color(0.8, 0.5, 1.0),
+	Color(1.0, 0.55, 0.35), Color(0.4, 0.9, 0.9), Color(1.0, 0.7, 0.3), Color(1.0, 0.5, 0.7),
+]
+
+var player: Hero
+var camera: CameraRig
+var _pylons: Array[Dictionary] = []
+var _near := ""
+var _prompt: Label
+var _status: Label
+
+
+func _ready() -> void:
+	Game.net_mode = "solo"
+	Game.start_match(1)
+	_spawn_player()
+	_spawn_pylons()
+	_spawn_campfire()
+	_build_ui()
+	Music.play_calm()
+
+	var capture := OS.get_environment("CAPTURE")
+	if capture != "":
+		await get_tree().create_timer(1.4).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(capture)
+		print("CAPTURE %s" % capture)
+		get_tree().quit()
+
+
+func _spawn_player() -> void:
+	player = Hero.new()
+	player.hero_def = Catalog.hero_by_id(Game.selected_hero_id)
+	player.team = 0
+	player.is_player = true
+	player.is_local = true
+	add_child(player)
+	player.global_position = Vector3(0.0, 0.0, 6.0)
+
+	camera = CameraRig.new()
+	camera.target = player
+	camera.offset = Vector3(0.0, 12.0, 9.0)
+	add_child(camera)
+
+	for cover in ["Cover1", "Cover2", "Cover3", "Cover4"]:
+		var node := get_node_or_null("Arena/" + cover)
+		if node != null:
+			node.queue_free()
+
+
+func _spawn_pylons() -> void:
+	var count := MISSIONS.size()
+	var center := Vector3(0.0, 0.0, -6.0)
+	for i in count:
+		var id: String = MISSIONS[i]
+		var angle := TAU * float(i) / float(count)
+		var pos := center + Vector3(cos(angle) * 9.0, 0.0, sin(angle) * 9.0)
+		var color: Color = COLORS[i % COLORS.size()]
+
+		var base := MeshInstance3D.new()
+		var bm := CylinderMesh.new()
+		bm.top_radius = 0.45
+		bm.bottom_radius = 0.75
+		bm.height = 1.2
+		base.mesh = bm
+		base.material_override = MatLib.solid(Color(0.12, 0.14, 0.16))
+		add_child(base)
+		base.global_position = pos + Vector3(0.0, 0.6, 0.0)
+
+		var crystal := MeshInstance3D.new()
+		var cm := SphereMesh.new()
+		cm.radius = 0.35
+		cm.height = 0.9
+		crystal.mesh = cm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = 0.8
+		crystal.material_override = mat
+		add_child(crystal)
+		crystal.global_position = pos + Vector3(0.0, 1.9, 0.0)
+
+		var label := Label3D.new()
+		label.text = Catalog.mission_title(id)
+		label.font_size = 42
+		label.outline_size = 10
+		label.modulate = color
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = false
+		label.pixel_size = 0.006
+		add_child(label)
+		label.global_position = pos + Vector3(0.0, 3.0, 0.0)
+
+		_pylons.append({"id": id, "pos": pos, "label": label})
+
+
+func _spawn_campfire() -> void:
+	var base := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 0.9
+	bm.bottom_radius = 1.1
+	bm.height = 0.2
+	base.mesh = bm
+	base.material_override = MatLib.solid(Color(0.1, 0.1, 0.11))
+	add_child(base)
+	base.global_position = Vector3(0.0, 0.1, 0.0)
+
+	var flame := MeshInstance3D.new()
+	var fm := SphereMesh.new()
+	fm.radius = 0.45
+	fm.height = 0.9
+	flame.mesh = fm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.55, 0.2)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.45, 0.1)
+	mat.emission_energy_multiplier = 1.4
+	flame.material_override = mat
+	add_child(flame)
+	flame.global_position = Vector3(0.0, 0.7, 0.0)
+	flame.name = "Flame"
+
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var title := Label.new()
+	title.text = "ЛАГЕРЬ"
+	title.position = Vector2(24, 18)
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	root.add_child(title)
+
+	_status = Label.new()
+	_status.position = Vector2(24, 54)
+	_status.add_theme_font_size_override("font_size", 14)
+	_status.add_theme_color_override("font_color", Color(0.7, 0.75, 0.8))
+	root.add_child(_status)
+	_update_status()
+
+	var hint := Label.new()
+	hint.text = "ПКМ — идти · Пробел — войти · M — меню"
+	hint.position = Vector2(24, 78)
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.65))
+	root.add_child(hint)
+
+	_prompt = Label.new()
+	_prompt.position = Vector2(340, 640)
+	_prompt.size = Vector2(600, 36)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.add_theme_font_size_override("font_size", 20)
+	_prompt.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_prompt.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_prompt.add_theme_constant_override("shadow_offset_x", 1)
+	_prompt.add_theme_constant_override("shadow_offset_y", 1)
+	_prompt.visible = false
+	root.add_child(_prompt)
+
+
+func _update_status() -> void:
+	var done := 0
+	for id in MISSIONS:
+		if Progress.completed(id):
+			done += 1
+	_status.text = "Пройдено миссий: %d / %d" % [done, MISSIONS.size()]
+
+
+func _process(_delta: float) -> void:
+	if player == null:
+		return
+	var flame := get_node_or_null("Flame")
+	if flame != null:
+		var s := 1.0 + sin(Time.get_ticks_msec() * 0.008) * 0.08
+		flame.scale = Vector3(s, s, s)
+	var best := 3.0
+	var near := ""
+	for pylon in _pylons:
+		var d: float = player.global_position.distance_to(pylon["pos"])
+		if d < best:
+			best = d
+			near = pylon["id"]
+
+	if near != _near:
+		_near = near
+		_prompt.visible = near != ""
+		if near != "":
+			_prompt.text = "Пробел — начать: %s" % Catalog.mission_title(near)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	match event.keycode:
+		KEY_SPACE:
+			if _near != "":
+				Game.selected_mission_id = _near
+				get_tree().change_scene_to_file("res://main.tscn")
+		KEY_M:
+			get_tree().change_scene_to_file("res://menu.tscn")

@@ -53,6 +53,10 @@ func _ready() -> void:
 	mission_button.pressed.connect(_open_missions.bind(mission_button))
 	box.add_child(mission_button)
 
+	var hub_button := _button("Лагерь")
+	hub_button.pressed.connect(_on_hub)
+	box.add_child(hub_button)
+
 	var host_button := _button("Кооп: хост")
 	host_button.pressed.connect(_on_coop_host)
 	box.add_child(host_button)
@@ -154,6 +158,12 @@ func _open_missions(button: Button) -> void:
 	select.closed.connect(func() -> void:
 		button.text = "Миссия: %s" % Catalog.mission_title(Game.selected_mission_id)
 	)
+
+
+func _on_hub() -> void:
+	Net.leave()
+	Game.net_mode = "solo"
+	get_tree().change_scene_to_file("res://scenes/world/hub.tscn")
 
 
 func _on_coop_host() -> void:

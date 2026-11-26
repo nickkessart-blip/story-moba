@@ -71,6 +71,12 @@ verify.bat      проверка без окна
 Остальные экраны: [меню](docs/screenshots/menu.png), [выбор миссии](docs/screenshots/missions.png),
 [обучение](docs/screenshots/tutorial.png), [эскорт](docs/screenshots/escort.png), [Оракул](docs/screenshots/oracle.png).
 
+## Лагерь
+
+`menu` → «Лагерь»: герой ходит по площадке, у обелисков — миссии.
+Пробел — войти в ближайшую, M — меню, Enter после миссии — вернуться в лагерь.
+Подробнее — `docs/OPEN_WORLD.md`.
+
 ## Гимназия босса
 
 Двойной клик `boss-gym.bat` или `.\run.bat res://scenes/gyms/boss_gym.tscn`.
@@ -94,6 +100,7 @@ verify.bat      проверка без окна
 - [REFERENCE_BOARD](docs/REFERENCE_BOARD.md) — ориентиры, палитра, арт-библия.
 - [REFERENCES](docs/REFERENCES.md) — Prime World, LoL, Mobile Legends: что берём.
 - [LORE](docs/LORE.md) — мир, фракции, герои, хронология акта.
+- [OPEN_WORLD](docs/OPEN_WORLD.md) — лагерь между миссиями и как его расширять.
 
 ## Бюджеты железа
 
