@@ -102,6 +102,7 @@ verify.bat      проверка без окна
 - [LORE](docs/LORE.md) — мир, фракции, герои, хронология акта.
 - [OPEN_WORLD](docs/OPEN_WORLD.md) — лагерь между миссиями и как его расширять.
 - [BUILD](docs/BUILD.md) — экспорт Windows, шаблоны, подпись, чек-лист.
+- [GAMEPLAY_IDEAS](docs/GAMEPLAY_IDEAS.md) — RPG-слой, сочный бой, референсы.
 
 ## Бюджеты железа
 

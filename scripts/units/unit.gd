@@ -135,10 +135,18 @@ func take_damage(amount: float, source: Node = null) -> void:
 		return
 	if not alive or invulnerable:
 		return
-	hp = maxf(hp - amount, 0.0)
+	var damage := amount
+	var crit := false
+	if source is Hero:
+		if Game.rng.randf() < 0.12:
+			damage *= 1.5
+			crit = true
+		Juice.damage_number(global_position + Vector3(0.0, 1.5, 0.0), damage, crit)
+		Juice.hitstop()
+	hp = maxf(hp - damage, 0.0)
 	if _bar:
 		_bar.set_ratio(hp / maxf(max_hp, 1.0))
-	EventBus.unit_damaged.emit(self, amount, source)
+	EventBus.unit_damaged.emit(self, damage, source)
 	if hp <= 0.0:
 		_die(source)
 
