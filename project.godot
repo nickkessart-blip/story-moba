@@ -19,6 +19,7 @@ SaveGame="*res://scripts/core/save_game.gd"
 Telemetry="*res://scripts/core/telemetry.gd"
 Sfx="*res://scripts/core/sfx.gd"
 Music="*res://scripts/core/music.gd"
+Ambience="*res://scripts/core/ambience.gd"
 Net="*res://scripts/net/net.gd"
 
 [display]

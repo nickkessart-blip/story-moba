@@ -40,6 +40,7 @@ func _ready() -> void:
 		player.apply_modifier(Game.modifier)
 		hud.set_modifier(str(Game.modifier.get("title", "")))
 	Music.play_mission(Game.selected_mission_id)
+	Ambience.play_arena()
 	Telemetry.begin(Game.selected_mission_id, Game.selected_hero_id)
 	Telemetry.event("start", {"mission": Game.selected_mission_id, "hero": Game.selected_hero_id})
 	if OS.get_environment("FORCE_END") != "":

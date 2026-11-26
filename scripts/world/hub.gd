@@ -35,6 +35,7 @@ func _ready() -> void:
 	_spawn_gate()
 	_build_ui()
 	Music.play_hub(region == "ruins")
+	Ambience.play_hub(region == "ruins")
 	if OS.get_environment("SHOW_UI") == "shop":
 		_open_shop.call_deferred()
 

@@ -19,6 +19,7 @@ var _time := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Music.play_menu()
+	Ambience.play_menu()
 	_build_background()
 
 	# Полупрозрачная панель под кнопками: читаемость на светлом арте.
