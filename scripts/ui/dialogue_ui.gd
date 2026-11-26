@@ -1,13 +1,13 @@
 class_name DialogueUI
 extends CanvasLayer
-## Оверлей диалога. Ставит дерево на паузу, поэтому process_mode = ALWAYS.
-## Пробел / Enter / ЛКМ — следующая реплика.
+## Оверлей диалога с портретом спикера. Ставит дерево на паузу.
 
 signal finished
 
 var _lines: Array[DialogueLine] = []
 var _index := 0
 
+var _portrait: TextureRect
 var _speaker: Label
 var _text: Label
 var _hint: Label
@@ -37,9 +37,20 @@ func _ready() -> void:
 	panel.offset_top = -210
 	panel.offset_bottom = -30
 
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	panel.add_child(row)
+
+	_portrait = TextureRect.new()
+	_portrait.custom_minimum_size = Vector2(110, 110)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(_portrait)
+
 	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
+	row.add_child(box)
 
 	_speaker = Label.new()
 	_speaker.add_theme_font_size_override("font_size", 20)
@@ -78,6 +89,10 @@ func _render() -> void:
 	_speaker.text = line.speaker
 	_text.text = line.text
 	_hint.text = "%d / %d   ·   Пробел / ЛКМ" % [_index + 1, _lines.size()]
+
+	var texture := Portraits.for_hero(Portraits.id_for_speaker(line.speaker))
+	_portrait.texture = texture
+	_portrait.visible = texture != null
 
 
 func _advance() -> void:

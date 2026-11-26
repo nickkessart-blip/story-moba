@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#1b2c3a"/>
+      <stop offset="100%" stop-color="#070a0e"/>
+    </radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5d86c9"/>
+      <stop offset="100%" stop-color="#24406f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <path d="M70 512 Q110 360 190 330 L322 330 Q402 360 442 512 Z" fill="url(#steel)"/>
+  <path d="M120 512 Q150 390 210 360 L302 360 Q362 390 392 512 Z" fill="#16233a"/>
+  <rect x="226" y="268" width="60" height="84" rx="18" fill="#8a6b52"/>
+  <ellipse cx="256" cy="214" rx="78" ry="90" fill="#a98363"/>
+  <path d="M178 214 Q178 112 256 100 Q334 112 334 214 L318 224 Q256 178 194 224 Z" fill="url(#steel)"/>
+  <path d="M196 146 Q150 112 148 62 Q196 84 216 132 Z" fill="#d8c07a"/>
+  <path d="M316 146 Q362 112 364 62 Q316 84 296 132 Z" fill="#d8c07a"/>
+  <rect x="192" y="198" width="128" height="26" rx="9" fill="#0b1422"/>
+  <circle cx="224" cy="211" r="5" fill="#7fd4ff"/>
+  <circle cx="288" cy="211" r="5" fill="#7fd4ff"/>
+  <path d="M212 272 Q256 322 300 272 Q296 322 256 334 Q216 322 212 272 Z" fill="#33251d"/>
+</svg>

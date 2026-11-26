@@ -1,5 +1,8 @@
 extends Control
-## Главное меню: продолжить / новая игра / выход.
+## Главное меню: портрет героя, продолжение, новая игра, выбор героя и миссии.
+
+var _portrait: TextureRect
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -17,6 +20,13 @@ func _ready() -> void:
 	box.custom_minimum_size = Vector2(340, 0)
 	box.add_theme_constant_override("separation", 12)
 	center.add_child(box)
+
+	_portrait = TextureRect.new()
+	_portrait.custom_minimum_size = Vector2(190, 190)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	box.add_child(_portrait)
+	_update_portrait()
 
 	var title := Label.new()
 	title.text = "STORY MOBA"
@@ -64,6 +74,24 @@ func _ready() -> void:
 	hint.add_theme_font_size_override("font_size", 13)
 	box.add_child(hint)
 
+	var capture := OS.get_environment("CAPTURE")
+	if capture != "":
+		_capture(capture)
+
+
+func _update_portrait() -> void:
+	var texture := Portraits.for_hero(Game.selected_hero_id)
+	_portrait.texture = texture
+	_portrait.visible = texture != null
+
+
+func _capture(path: String) -> void:
+	await get_tree().create_timer(0.4).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	print("CAPTURE %s" % path)
+	get_tree().quit()
+
 
 func _button(text: String) -> Button:
 	var b := Button.new()
@@ -85,6 +113,7 @@ func _cycle_hero(button: Button) -> void:
 	index = (index + 1) % ids.size()
 	Game.selected_hero_id = ids[index]
 	button.text = "Герой: %s" % Catalog.hero_by_id(Game.selected_hero_id).display_name
+	_update_portrait()
 
 
 func _cycle_mission(button: Button) -> void:
