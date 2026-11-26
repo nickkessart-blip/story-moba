@@ -13,6 +13,7 @@ const PORT := 27015
 
 var is_host := false
 var in_game := false
+var _started_peers: Dictionary = {}
 
 
 func _ready() -> void:
@@ -59,6 +60,9 @@ func leave() -> void:
 
 func mark_in_game() -> void:
 	in_game = true
+	if is_host and Game.net_mode == "host":
+		for id in multiplayer.get_peers():
+			send_start(id)
 
 
 func peer_count() -> int:
@@ -88,6 +92,9 @@ func rpc_start(mission: String, seed: int, host_hero: String, client_hero: Strin
 
 
 func send_start(peer_id: int) -> void:
+	if _started_peers.has(peer_id):
+		return
+	_started_peers[peer_id] = true
 	rpc_start.rpc_id(peer_id, Game.selected_mission_id, Game.net_seed, Game.host_hero, Game.client_hero)
 
 
@@ -101,6 +108,7 @@ func _on_peer_connected(id: int) -> void:
 
 func _on_peer_disconnected(id: int) -> void:
 	print("NET peer left %d" % id)
+	_started_peers.erase(id)
 	peer_left.emit(id)
 
 
@@ -127,6 +135,9 @@ func _dev_host() -> void:
 	Game.host_hero = "atlas"
 	Game.client_hero = "rin"
 	get_tree().change_scene_to_file("res://main.tscn")
+	await get_tree().create_timer(25.0).timeout
+	print("NET host done")
+	get_tree().quit()
 
 
 func _dev_join() -> void:

@@ -2,6 +2,7 @@ extends Node3D
 ## Точка входа: арена, герои, башни, авторский энкаунтер, HUD.
 
 var player: Hero
+var player2: Hero
 var enemy: Hero
 var hud: Hud
 var camera: CameraRig
@@ -20,9 +21,11 @@ func _ready() -> void:
 	EventBus.encounter_finished.connect(_on_encounter_done)
 	EventBus.unit_died.connect(_on_unit_grant_xp)
 	EventBus.hero_leveled.connect(_on_hero_leveled)
+	Net.action_received.connect(_on_net_action)
 	_spawn_encounter()
 	_build_hud()
-	Game.start_match()
+	Net.mark_in_game()
+	Game.start_match(Game.net_seed)
 	Telemetry.begin(Game.selected_mission_id, Game.selected_hero_id)
 	Telemetry.event("start", {"mission": Game.selected_mission_id, "hero": Game.selected_hero_id})
 
@@ -69,19 +72,37 @@ func _warmup() -> void:
 	p.global_position = Vector3(0.0, -60.0, 0.0)
 
 	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	ring.queue_free()
 	p.queue_free()
 
 
 func _spawn_heroes() -> void:
+	var host_id: String = Game.host_hero if Game.net_mode != "solo" else Game.selected_hero_id
 	player = Hero.new()
-	player.hero_def = Catalog.hero_by_id(Game.selected_hero_id)
+	player.hero_def = Catalog.hero_by_id(host_id)
 	player.team = 0
 	player.is_player = true
+	player.is_local = Game.net_mode != "client"
+	player.net_owner = "host"
 	player.spawn_point = Vector3(-12.0, 0.0, 0.0)
 	add_child(player)
 	player.global_position = player.spawn_point
+
+	if Game.net_mode != "solo":
+		player2 = Hero.new()
+		player2.hero_def = Catalog.hero_by_id(Game.client_hero)
+		player2.team = 0
+		player2.is_player = true
+		player2.is_local = Game.net_mode == "client"
+		player2.net_owner = "client"
+		player2.spawn_point = Vector3(-15.0, 0.0, 0.0)
+		add_child(player2)
+		player2.global_position = player2.spawn_point
 
 	enemy = Hero.new()
 	enemy.hero_def = Catalog.hero_by_id("kenta")
@@ -92,7 +113,7 @@ func _spawn_heroes() -> void:
 	enemy.global_position = enemy.spawn_point
 
 	camera = CameraRig.new()
-	camera.target = player
+	camera.target = player2 if Game.net_mode == "client" else player
 	add_child(camera)
 
 
@@ -136,6 +157,8 @@ func _play_intro_then_start() -> void:
 
 
 func _load_checkpoint() -> void:
+	if Game.net_mode != "solo":
+		return
 	if not Game.continue_from_save:
 		return
 	var data := SaveGame.read()
@@ -195,7 +218,7 @@ func _on_unit_grant_xp(unit: Node, _killer: Node) -> void:
 	elif dead is Hero:
 		kind = "hero"
 	Telemetry.event("kill", {"unit": kind, "team": dead.team, "xp": dead.xp_reward, "enemy": dead.team != player.team})
-	for h in [player, enemy]:
+	for h in [player, player2, enemy]:
 		if h != null and is_instance_valid(h) and h.alive and h.team != dead.team:
 			if h.global_position.distance_to(dead.global_position) <= 18.0:
 				h.gain_xp(dead.xp_reward)
@@ -205,9 +228,15 @@ func _on_hero_leveled(hero: Node, level: int) -> void:
 	Telemetry.event("level", {"level": level, "player": hero == player})
 
 
+func _on_net_action(sender: int, action: String, data: Array) -> void:
+	var hero: Hero = player if sender == 1 else player2
+	if hero != null and is_instance_valid(hero):
+		hero.apply_net_action(action, data)
+
+
 func _build_hud() -> void:
 	hud = Hud.new()
-	hud.player = player
+	hud.player = player2 if Game.net_mode == "client" else player
 	add_child(hud)
 	add_child(DebugOverlay.new())
 

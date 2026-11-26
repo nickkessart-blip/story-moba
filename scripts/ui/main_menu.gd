@@ -18,11 +18,11 @@ func _ready() -> void:
 
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(340, 0)
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 8)
 	center.add_child(box)
 
 	_portrait = TextureRect.new()
-	_portrait.custom_minimum_size = Vector2(190, 190)
+	_portrait.custom_minimum_size = Vector2(150, 150)
 	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	box.add_child(_portrait)
@@ -51,6 +51,14 @@ func _ready() -> void:
 	var mission_button := _button("Миссия: %s" % Catalog.mission_title(Game.selected_mission_id))
 	mission_button.pressed.connect(_open_missions.bind(mission_button))
 	box.add_child(mission_button)
+
+	var host_button := _button("Кооп: хост")
+	host_button.pressed.connect(_on_coop_host)
+	box.add_child(host_button)
+
+	var join_button := _button("Кооп: подключиться")
+	join_button.pressed.connect(_on_coop_join)
+	box.add_child(join_button)
 
 	if OS.get_environment("MISSIONS") == "1":
 		_open_missions(mission_button)
@@ -125,6 +133,20 @@ func _open_missions(button: Button) -> void:
 	select.closed.connect(func() -> void:
 		button.text = "Миссия: %s" % Catalog.mission_title(Game.selected_mission_id)
 	)
+
+
+func _on_coop_host() -> void:
+	if Net.host_game() != OK:
+		return
+	Game.net_mode = "host"
+	Game.net_seed = randi()
+	Game.host_hero = Game.selected_hero_id
+	Game.client_hero = "rin" if Game.host_hero != "rin" else "atlas"
+	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func _on_coop_join() -> void:
+	Net.join_game()
 
 
 func _on_new_game() -> void:
