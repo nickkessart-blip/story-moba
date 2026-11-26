@@ -27,6 +27,7 @@ var attack_cd := 0.0
 var target: Unit = null
 var visual_root: Node3D
 var net_id := 0
+var _anim_t := 0.0
 
 var _bar: HealthBar3D
 
@@ -54,6 +55,15 @@ func _ready() -> void:
 	_bar.position = Vector3(0.0, body_height + 0.55, 0.0)
 	_bar.set_team_color(team)
 	_bar.set_ratio(1.0)
+
+
+func _process(delta: float) -> void:
+	if not alive or visual_root == null:
+		return
+	if self is Tower:
+		return
+	_anim_t += delta
+	visual_root.position.y = sin(_anim_t * 2.6) * 0.03
 
 
 func _physics_process(delta: float) -> void:

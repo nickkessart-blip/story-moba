@@ -71,11 +71,21 @@ func _ready() -> void:
 		key_label.add_theme_color_override("font_color", Color(0.7, 0.72, 0.76))
 		panel.add_child(key_label)
 
+		var symbol := Label.new()
+		symbol.text = _glyph(i)
+		symbol.position = Vector2(8, 12)
+		symbol.size = Vector2(40, 30)
+		symbol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		symbol.add_theme_font_size_override("font_size", 22)
+		if player != null and i < player.abilities.size():
+			symbol.add_theme_color_override("font_color", player.abilities[i].def.color)
+		panel.add_child(symbol)
+
 		var cd_label := Label.new()
-		cd_label.position = Vector2(0, 20)
-		cd_label.size = Vector2(56, 22)
+		cd_label.position = Vector2(0, 38)
+		cd_label.size = Vector2(56, 16)
 		cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cd_label.add_theme_font_size_override("font_size", 18)
+		cd_label.add_theme_font_size_override("font_size", 11)
 		panel.add_child(cd_label)
 		_slots.append(cd_label)
 
@@ -165,6 +175,24 @@ func _on_stage(index: int, total: int, title: String) -> void:
 
 func _on_hint(text: String) -> void:
 	_hint.text = text
+
+
+func _glyph(index: int) -> String:
+	if player == null or index >= player.abilities.size():
+		return "·"
+	match player.abilities[index].def.cast_type:
+		AbilityDef.CastType.PROJECTILE:
+			return "➤"
+		AbilityDef.CastType.GROUND_AOE:
+			return "◎"
+		AbilityDef.CastType.DASH:
+			return "»"
+		AbilityDef.CastType.SELF:
+			return "✦"
+		AbilityDef.CastType.TEAM_HEAL:
+			return "✚"
+		_:
+			return "·"
 
 
 func _on_encounter_finished() -> void:

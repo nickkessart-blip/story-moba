@@ -6,6 +6,7 @@ var _portrait: TextureRect
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Music.play_calm()
 
 	var bg := ColorRect.new()
 	bg.color = Color(0.055, 0.07, 0.085)

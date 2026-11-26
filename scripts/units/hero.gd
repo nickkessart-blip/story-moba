@@ -104,7 +104,8 @@ func _build_target_ring() -> void:
 	add_child(_target_ring)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	super._process(delta)
 	if not is_player:
 		return
 

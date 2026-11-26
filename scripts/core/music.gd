@@ -1,26 +1,48 @@
 extends Node
-## Фоновая музыка. Оригинальный трек AshVeil (ash-drift.ogg), не чужая музыка.
+## Музыка: спокойная для меню и боевая для миссий. Оба трека оригинальные.
 ## Автолоад: Music.
 
-const TRACK := "res://assets/audio/music/ash-drift.ogg"
+const CALM := "res://assets/audio/music/ash-drift.ogg"
+const BATTLE := "res://assets/audio/music/battle.wav"
 
 var _player: AudioStreamPlayer
+var _current := ""
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if DisplayServer.get_name().to_lower() == "headless":
 		return
-	var stream = load(TRACK)
+	_player = AudioStreamPlayer.new()
+	_player.volume_db = -16.0
+	add_child(_player)
+	_player.finished.connect(_on_finished)
+
+
+func play_calm() -> void:
+	_play(CALM)
+
+
+func play_battle() -> void:
+	_play(BATTLE)
+
+
+func _play(path: String) -> void:
+	if _player == null or _current == path:
+		return
+	var stream = load(path)
 	if stream == null:
 		return
 	if stream is AudioStreamOggVorbis:
 		stream.loop = true
-	_player = AudioStreamPlayer.new()
 	_player.stream = stream
-	_player.volume_db = -16.0
-	add_child(_player)
 	_player.play()
+	_current = path
+
+
+func _on_finished() -> void:
+	if _player != null and _player.stream != null:
+		_player.play()
 
 
 func _exit_tree() -> void:

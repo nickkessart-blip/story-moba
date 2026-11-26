@@ -415,8 +415,59 @@ static func mission_oracle() -> EncounterDef:
 	return e
 
 
+## Осада: две волны, элита, затем башни.
+static func mission_siege() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"siege"
+	e.display_name = "Осада"
+	e.mission_id = "siege"
+	e.title = "Осада"
+
+	var s1: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.MINION, 4, Vector3(-9.0, 0.0, -1.0), 2.5),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-13.0, 0.0, 0.9), 1.5, 0),
+	]
+	var s2: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.ELITE, 1, Vector3(-6.0, 0.0, 0.0), 0.5),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-8.0, 0.0, 1.0), 1.5),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-12.0, 0.0, -0.9), 1.4, 0),
+	]
+	var s3: Array[SpawnDef] = [_spawn(SpawnDef.Kind.MINION, 4, Vector3(-12.0, 0.0, 0.8), 1.6, 0)]
+
+	var stages: Array[EncounterStage] = []
+	stages.append(_hinted(_stage("Внешний двор", 1.5, s1), "Пробейтесь через двор, не теряя союзную волну."))
+	stages.append(_hinted(_stage("Ворота", 2.0, s2), "Элита держит ворота. Снимите её."))
+	stages.append(_hinted(_stage("Разрушь башни", 1.0, s3, EncounterStage.Kind.TOWER), "Без волны башня получает только 45% урона."))
+	e.stages = stages
+	return e
+
+
+## Ритуал: удержать алтарь 30 секунд, затем Оракул.
+static func mission_ritual() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"ritual"
+	e.display_name = "Ритуал"
+	e.mission_id = "ritual"
+	e.title = "Ритуал"
+
+	var hold: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.MINION, 3, Vector3(-6.0, 0.0, 0.0), 2.6),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-12.0, 0.0, 1.0), 1.5, 0),
+	]
+	var boss: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.ORACLE, 1, Vector3(-3.0, 0.0, 0.0), 0.5),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-7.0, 0.0, 1.0), 1.5),
+	]
+
+	var stages: Array[EncounterStage] = []
+	stages.append(_hinted(_stage("Держи алтарь", 1.0, hold, EncounterStage.Kind.HOLD, 30.0, 7.0), "Продержитесь 30 секунд. Волны идут чаще."))
+	stages.append(_hinted(_stage("Оракул", 2.0, boss), "Оракул бьёт по площади. Уходите с метки."))
+	e.stages = stages
+	return e
+
+
 static func mission_list() -> Array[String]:
-	return ["prologue", "tutorial", "defense", "escort", "warden", "oracle"]
+	return ["prologue", "tutorial", "defense", "escort", "siege", "warden", "oracle", "ritual"]
 
 
 static func mission_title(id: String) -> String:
@@ -431,6 +482,10 @@ static func mission_title(id: String) -> String:
 			return "Страж"
 		"oracle":
 			return "Оракул"
+		"siege":
+			return "Осада"
+		"ritual":
+			return "Ритуал"
 		_:
 			return "Прорыв"
 
@@ -447,6 +502,10 @@ static func mission_description(id: String) -> String:
 			return "Босс со слэмом по площади"
 		"oracle":
 			return "Дальний босс с метками"
+		"siege":
+			return "Две волны и башни"
+		"ritual":
+			return "Удержать алтарь, затем Оракул"
 		_:
 			return "Волны, элита, босс и башни"
 
@@ -463,6 +522,10 @@ static func mission_tags(id: String) -> String:
 			return "босс · телеграф"
 		"oracle":
 			return "босс · дальний бой"
+		"siege":
+			return "волны · элита · башни"
+		"ritual":
+			return "удержание · босс"
 		_:
 			return "волны · элита · босс · башни"
 
@@ -479,6 +542,10 @@ static func mission_by_id(id: String) -> EncounterDef:
 			return mission_warden()
 		"oracle":
 			return mission_oracle()
+		"siege":
+			return mission_siege()
+		"ritual":
+			return mission_ritual()
 		_:
 			return encounter_demo()
 
@@ -506,6 +573,14 @@ static func dialogue_intro(mission_id: String) -> Array[DialogueLine]:
 			out.append(_line("Кэнта", "Оракул видит нас. И бьёт туда, где мы стоим."))
 			out.append(_line("Рин", "Метки на земле. Увидел — ушёл, потом бей."))
 			out.append(_line("Атлас", "Держим дистанцию и не собираемся в одну точку."))
+		"siege":
+			out.append(_line("Атлас", "Двор, ворота, башни. Классика, только без зрителей."))
+			out.append(_line("Гром", "Я снесу ворота. Прикройте от элиты."))
+			out.append(_line("Рин", "Волна идёт с нами. Без неё башни почти не пробить."))
+		"ritual":
+			out.append(_line("Мира", "Алтарь держится на нашем дыхании. Тридцать секунд."))
+			out.append(_line("Тень", "Оракул придёт, когда круг замкнётся. Я встречу."))
+			out.append(_line("Атлас", "Стоим плотно, но не в одной точке."))
 		"defense":
 			out.append(_line("Атлас", "Ядро под нами. Если оно треснет — квартал уйдёт в разлом."))
 			out.append(_line("Рин", "Волны идут каждые несколько секунд. Держим сорок пять."))

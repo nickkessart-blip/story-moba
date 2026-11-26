@@ -93,6 +93,7 @@ verify.bat      проверка без окна
 - [STUDIOIGOR_NOTES](docs/STUDIOIGOR_NOTES.md) — практики Studio Igor и гайда Ori.
 - [REFERENCE_BOARD](docs/REFERENCE_BOARD.md) — ориентиры, палитра, арт-библия.
 - [REFERENCES](docs/REFERENCES.md) — Prime World, LoL, Mobile Legends: что берём.
+- [LORE](docs/LORE.md) — мир, фракции, герои, хронология акта.
 
 ## Бюджеты железа
 

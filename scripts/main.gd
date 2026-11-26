@@ -28,6 +28,7 @@ func _ready() -> void:
 	_build_hud()
 	Net.mark_in_game()
 	Game.start_match(Game.net_seed)
+	Music.play_battle()
 	Telemetry.begin(Game.selected_mission_id, Game.selected_hero_id)
 	Telemetry.event("start", {"mission": Game.selected_mission_id, "hero": Game.selected_hero_id})
 
