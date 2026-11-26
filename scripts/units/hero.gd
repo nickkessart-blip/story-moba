@@ -10,8 +10,11 @@ var spawn_point := Vector3.ZERO
 
 var move_target := Vector3.ZERO
 var has_move_target := false
+var net_owner := ""
+var is_local := false
 
 var _retarget := 0.0
+var _bot_cast_cd := 0.0
 var _torso: MeshInstance3D
 var _preview: CastPreview
 var _preview_index := -1
@@ -179,6 +182,7 @@ func _player_tick() -> void:
 
 func _bot_tick(delta: float) -> void:
 	_retarget -= delta
+	_bot_cast_cd -= delta
 	if _retarget <= 0.0:
 		_retarget = 0.3
 		target = Targeting.nearest_enemy(self, team, 11.0)
@@ -189,14 +193,15 @@ func _bot_tick(delta: float) -> void:
 		else:
 			velocity = Vector3.ZERO
 			do_attack()
-			if abilities.size() > 0 and abilities[0].is_ready() and randf() < delta * 0.7:
+			if abilities.size() > 0 and abilities[0].is_ready() and _bot_cast_cd <= 0.0:
 				cast_ability(0, target.global_position)
+				_bot_cast_cd = 2.5
 	else:
 		_move_toward(Vector3.ZERO)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_player or not alive:
+	if not is_player or not is_local or not alive:
 		return
 
 	if event is InputEventMouseButton and event.pressed:
@@ -221,6 +226,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if event.pressed:
 					has_move_target = false
 					velocity = Vector3.ZERO
+					Net.broadcast_action("stop", [])
 				return
 
 		if index < 0:
@@ -231,7 +237,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_preview_index = index
 				_update_preview()
 		elif _preview_index == index:
-			cast_ability(index, _aim_point())
+			var aim := _aim_point()
+			cast_ability(index, aim)
+			Net.broadcast_action("cast", [index, aim])
 			_preview_index = -1
 			if _preview:
 				_preview.clear_shapes()
@@ -249,6 +257,7 @@ func _right_click(screen_pos: Vector2) -> void:
 		move_target = p
 		has_move_target = true
 		target = null
+		Net.broadcast_action("move", [p])
 		Fx.ring(get_parent(), p, 0.5, Color(0.4, 0.85, 1.0), 0.3)
 
 
@@ -417,6 +426,23 @@ func _perform_attack(victim: Unit) -> void:
 		_torso.scale = Vector3(1.15, 0.95, 1.15)
 		var tw := create_tween()
 		tw.tween_property(_torso, "scale", Vector3.ONE, 0.12)
+
+
+func apply_net_action(action: String, data: Array) -> void:
+	if not alive:
+		return
+	match action:
+		"move":
+			if data.size() >= 1:
+				move_target = data[0]
+				has_move_target = true
+				target = null
+		"cast":
+			if data.size() >= 2:
+				cast_ability(int(data[0]), data[1])
+		"stop":
+			has_move_target = false
+			velocity = Vector3.ZERO
 
 
 func _die(killer: Node) -> void:

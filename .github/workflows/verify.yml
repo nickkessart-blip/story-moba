@@ -35,13 +35,3 @@ jobs:
             echo "Script errors during smoke test"
             exit 1
           fi
-
-      - name: Upload logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: godot-logs
-          path: |
-            import.log
-            smoke.log
-          if-no-files-found: ignore

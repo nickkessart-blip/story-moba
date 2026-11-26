@@ -55,7 +55,7 @@ func _spawn_group(stage: EncounterStage) -> int:
 		for n in s.count:
 			var u := _make(s)
 			add_child(u)
-			var offset := Vector3(randf_range(-s.spread, s.spread), 0.0, randf_range(-s.spread, s.spread))
+			var offset := Vector3(Game.rng.randf_range(-s.spread, s.spread), 0.0, Game.rng.randf_range(-s.spread, s.spread))
 			u.global_position = s.at + offset
 			if u.team != 0:
 				_remaining += 1

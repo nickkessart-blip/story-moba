@@ -9,6 +9,11 @@ var winner_team := -1
 var continue_from_save := false
 var selected_hero_id := "atlas"
 var selected_mission_id := "prologue"
+var net_mode := "solo"
+var net_seed := 1
+var host_hero := "atlas"
+var client_hero := "rin"
+var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -24,10 +29,12 @@ func _process(delta: float) -> void:
 		match_time += delta
 
 
-func start_match() -> void:
+func start_match(seed := 0) -> void:
 	state = State.RUNNING
 	match_time = 0.0
 	winner_team = -1
+	net_seed = seed if seed != 0 else 1
+	rng.seed = net_seed
 
 
 func end_match(team: int) -> void:

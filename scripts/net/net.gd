@@ -1,22 +1,25 @@
 extends Node
 ## Сетевой слой. Автолоад: Net.
-## Шаг 1: host/join на ENet и учёт пиров. Синхронизация мира — следующий шаг.
+## Host-authoritative фундамент: ENet host/join, старт матча, RPC действий героя.
+## Синхронизация всех юнитов и коррекция дрейфа — следующий шаг.
 
 signal peer_joined(id: int)
 signal peer_left(id: int)
 signal connected
 signal connection_failed
+signal action_received(sender: int, action: String, data: Array)
 
 const PORT := 27015
 
 var is_host := false
+var in_game := false
 
 
 func _ready() -> void:
-	var mode := OS.get_environment("NET")
-	if mode == "host":
+	var coop := OS.get_environment("COOP")
+	if coop == "host":
 		call_deferred("_dev_host")
-	elif mode == "join":
+	elif coop == "join":
 		call_deferred("_dev_join")
 
 
@@ -51,15 +54,49 @@ func join_game(address := "127.0.0.1") -> Error:
 func leave() -> void:
 	multiplayer.multiplayer_peer = null
 	is_host = false
+	in_game = false
+
+
+func mark_in_game() -> void:
+	in_game = true
 
 
 func peer_count() -> int:
 	return multiplayer.get_peers().size()
 
 
+func broadcast_action(action: String, data: Array) -> void:
+	if multiplayer.multiplayer_peer == null:
+		return
+	rpc_action.rpc(multiplayer.get_unique_id(), action, data)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_action(sender: int, action: String, data: Array) -> void:
+	action_received.emit(sender, action, data)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_start(mission: String, seed: int, host_hero: String, client_hero: String) -> void:
+	Game.net_mode = "client"
+	Game.selected_mission_id = mission
+	Game.net_seed = seed
+	Game.host_hero = host_hero
+	Game.client_hero = client_hero
+	Game.continue_from_save = false
+	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func send_start(peer_id: int) -> void:
+	rpc_start.rpc_id(peer_id, Game.selected_mission_id, Game.net_seed, Game.host_hero, Game.client_hero)
+
+
 func _on_peer_connected(id: int) -> void:
 	print("NET peer joined %d" % id)
 	peer_joined.emit(id)
+	if Game.net_mode == "host" and in_game:
+		send_start(id)
+		get_tree().reload_current_scene()
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -82,15 +119,20 @@ func _on_server_disconnected() -> void:
 
 
 func _dev_host() -> void:
-	host_game()
-	await get_tree().create_timer(12.0).timeout
-	print("NET host done peers=%d" % peer_count())
-	get_tree().quit()
+	if host_game() != OK:
+		get_tree().quit()
+		return
+	Game.net_mode = "host"
+	Game.net_seed = 424242
+	Game.host_hero = "atlas"
+	Game.client_hero = "rin"
+	get_tree().change_scene_to_file("res://main.tscn")
 
 
 func _dev_join() -> void:
-	await get_tree().create_timer(0.5).timeout
-	join_game()
-	await get_tree().create_timer(5.0).timeout
-	print("NET client done")
+	if join_game() != OK:
+		get_tree().quit()
+		return
+	await get_tree().create_timer(15.0).timeout
+	print("NET client timeout")
 	get_tree().quit()
