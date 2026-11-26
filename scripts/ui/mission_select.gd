@@ -64,7 +64,7 @@ func _rebuild() -> void:
 		var done := Progress.completed(id)
 		var prefix := "✓ " if done else ("• " if selected else "")
 		var card := Button.new()
-		card.custom_minimum_size = Vector2(230, 118)
+		card.custom_minimum_size = Vector2(230, 132)
 		card.add_theme_font_size_override("font_size", 14)
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color(0.15, 0.145, 0.11) if selected else Color(0.1, 0.11, 0.12)
@@ -72,11 +72,16 @@ func _rebuild() -> void:
 		style.set_border_width_all(2 if selected else 1)
 		style.set_corner_radius_all(4)
 		card.add_theme_stylebox_override("normal", style)
-		card.text = "%s%s\n%s\n%s" % [
+		var best := Progress.best_time(id)
+		var time_line := ""
+		if best > 0.0:
+			time_line = "\nлучшее: %d с" % int(best)
+		card.text = "%s%s\n%s\n%s%s" % [
 			prefix,
 			Catalog.mission_title(id),
 			Catalog.mission_description(id),
 			Catalog.mission_tags(id),
+			time_line,
 		]
 		card.pressed.connect(_select.bind(id))
 		_grid.add_child(card)

@@ -15,7 +15,7 @@ var camera: CameraRig
 var _missions: Array[String] = []
 var _pylons: Array[Dictionary] = []
 var _near := ""
-var _npc_pos := Vector3(2.2, 0.0, 1.2)
+var _npc_pos := Vector3(-4.0, 0.0, 3.5)
 var _gate_pos := Vector3(0.0, 0.0, -15.0)
 var _prompt: Label
 var _status: Label
@@ -30,6 +30,7 @@ func _ready() -> void:
 	_spawn_player()
 	_spawn_pylons()
 	_spawn_campfire()
+	_spawn_props()
 	_spawn_npc()
 	_spawn_gate()
 	_build_ui()
@@ -69,7 +70,7 @@ func _spawn_pylons() -> void:
 	var center := Vector3(0.0, 0.0, -5.0)
 	for i in count:
 		var id: String = _missions[i]
-		var angle := TAU * float(i) / float(count)
+		var angle := TAU * float(i) / float(count) + PI * 0.25
 		var pos := center + Vector3(cos(angle) * 8.0, 0.0, sin(angle) * 8.0)
 		var color: Color = COLORS[i % COLORS.size()]
 
@@ -143,6 +144,60 @@ func _spawn_campfire() -> void:
 	add_child(flame)
 	flame.global_position = Vector3(0.0, 0.7, 0.0)
 	flame.name = "Flame"
+
+
+func _spawn_props() -> void:
+	var crystal_color := Color(0.35, 0.9, 0.85) if region == "camp" else Color(0.75, 0.4, 1.0)
+	var braziers := [
+		Vector3(-7.0, 0.0, 0.0), Vector3(7.0, 0.0, 0.0),
+		Vector3(-7.0, 0.0, -9.0), Vector3(7.0, 0.0, -9.0),
+	]
+	for pos in braziers:
+		var base := MeshInstance3D.new()
+		var bm := CylinderMesh.new()
+		bm.top_radius = 0.35
+		bm.bottom_radius = 0.5
+		bm.height = 0.9
+		base.mesh = bm
+		base.material_override = MatLib.solid(Color(0.14, 0.13, 0.12))
+		add_child(base)
+		base.global_position = pos + Vector3(0.0, 0.45, 0.0)
+
+		var flame := MeshInstance3D.new()
+		var fm := SphereMesh.new()
+		fm.radius = 0.22
+		fm.height = 0.44
+		flame.mesh = fm
+		var fm_mat := StandardMaterial3D.new()
+		fm_mat.albedo_color = Color(1.0, 0.55, 0.2)
+		fm_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm_mat.emission_enabled = true
+		fm_mat.emission = Color(1.0, 0.5, 0.15)
+		fm_mat.emission_energy_multiplier = 1.0
+		flame.material_override = fm_mat
+		add_child(flame)
+		flame.global_position = pos + Vector3(0.0, 1.05, 0.0)
+
+	var shards := [
+		Vector3(-13.0, 0.0, -4.0), Vector3(13.0, 0.0, -4.0),
+		Vector3(-9.0, 0.0, -16.0), Vector3(9.0, 0.0, -16.0),
+	]
+	for i in shards.size():
+		var pos: Vector3 = shards[i]
+		var shard := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(0.5, 2.2, 0.5)
+		shard.mesh = sm
+		shard.rotation_degrees = Vector3(0.0, float(i) * 37.0, 12.0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = crystal_color
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.emission_enabled = true
+		mat.emission = crystal_color
+		mat.emission_energy_multiplier = 0.6
+		shard.material_override = mat
+		add_child(shard)
+		shard.global_position = pos + Vector3(0.0, 1.1, 0.0)
 
 
 func _spawn_npc() -> void:
