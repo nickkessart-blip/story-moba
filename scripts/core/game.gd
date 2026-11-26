@@ -12,6 +12,7 @@ var selected_mission_id := "prologue"
 var net_mode := "solo"
 var net_seed := 1
 var net_epoch := 0
+var choice_pending := false
 var skin_index := 0
 var quest_mission := ""
 var host_hero := "atlas"
@@ -42,6 +43,7 @@ func start_match(seed := 0) -> void:
 	winner_team = -1
 	net_seed = seed if seed != 0 else 1
 	rng.seed = net_seed
+	choice_pending = false
 
 
 func end_match(team: int) -> void:

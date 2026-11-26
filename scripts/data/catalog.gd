@@ -220,6 +220,28 @@ static func skin_name(id: String, index: int) -> String:
 			return "Стандарт"
 
 
+static func _relic(id: String, title: String, description: String, kind: RelicDef.Kind, value: float) -> RelicDef:
+	var r := RelicDef.new()
+	r.id = id
+	r.title = title
+	r.description = description
+	r.kind = kind
+	r.value = value
+	return r
+
+
+static func relic_pool() -> Array[RelicDef]:
+	var out: Array[RelicDef] = []
+	out.append(_relic("damage", "Осколок ярости", "+15% урона способностей", RelicDef.Kind.DAMAGE, 0.15))
+	out.append(_relic("damage2", "Клинок разлома", "+10% урона способностей", RelicDef.Kind.DAMAGE, 0.10))
+	out.append(_relic("cooldown", "Песочные часы", "−12% кулдаунов", RelicDef.Kind.COOLDOWN, 0.12))
+	out.append(_relic("heal", "Тёплый уголь", "+25% лечения", RelicDef.Kind.HEAL, 0.25))
+	out.append(_relic("heal2", "Сердце очага", "+15% лечения", RelicDef.Kind.HEAL, 0.15))
+	out.append(_relic("dash", "Шипастый шаг", "Блинк бьёт врагов вокруг точки", RelicDef.Kind.DASH_DAMAGE, 40.0))
+	out.append(_relic("dash2", "Тяжёлый шаг", "Блинк бьёт сильнее", RelicDef.Kind.DASH_DAMAGE, 25.0))
+	return out
+
+
 static func skin_color(id: String, index: int) -> Color:
 	var base: Color = hero_by_id(id).body_color
 	match index % 3:

@@ -49,6 +49,11 @@ func start(from_stage := 0) -> void:
 			_:
 				await _run_spawns(stage)
 
+		if i < encounter.stages.size() - 1:
+			EventBus.stage_reward.emit(i)
+			while Game.choice_pending and is_inside_tree():
+				await get_tree().process_frame
+
 	EventBus.encounter_finished.emit()
 	print("ENCOUNTER finished")
 	_clear_marker()

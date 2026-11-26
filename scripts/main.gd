@@ -23,6 +23,7 @@ func _ready() -> void:
 	EventBus.unit_died.connect(_on_unit_grant_xp)
 	EventBus.hero_leveled.connect(_on_hero_leveled)
 	EventBus.match_ended.connect(_on_match_ended_progress)
+	EventBus.stage_reward.connect(_on_stage_reward)
 	Net.action_received.connect(_on_net_action)
 	Net.peer_left.connect(_on_peer_left)
 	_spawn_encounter()
@@ -251,6 +252,24 @@ func _on_peer_left(_id: int) -> void:
 	if Game.net_mode == "host" and player2 != null:
 		player2.queue_free()
 		player2 = null
+
+
+func _on_stage_reward(_index: int) -> void:
+	if Game.net_mode != "solo" or player == null:
+		return
+	if DisplayServer.get_name().to_lower() == "headless":
+		var pool := Catalog.relic_pool()
+		player.apply_relic(pool[0])
+		return
+	Game.choice_pending = true
+	get_tree().paused = true
+	var ui := RelicChoiceUI.new()
+	add_child(ui)
+	ui.chosen.connect(func(relic: RelicDef) -> void:
+		player.apply_relic(relic)
+		Game.choice_pending = false
+		get_tree().paused = false
+	)
 
 
 func _on_match_ended_progress(winner: int) -> void:

@@ -24,6 +24,10 @@ var _target_ring: MeshInstance3D
 var level := 1
 var xp := 0.0
 var xp_to_next := 60.0
+var damage_mult := 1.0
+var cooldown_scale := 1.0
+var heal_mult := 1.0
+var dash_damage := 0.0
 
 const MANA_REGEN := 10.0
 const MAX_LEVEL := 15
@@ -150,7 +154,19 @@ func gain_xp(amount: float) -> void:
 
 ## Каждый уровень — +5% к урону автоатак и способностей.
 func ability_power() -> float:
-	return 1.0 + 0.05 * float(level - 1)
+	return (1.0 + 0.05 * float(level - 1)) * damage_mult
+
+
+func apply_relic(relic: RelicDef) -> void:
+	match relic.kind:
+		RelicDef.Kind.DAMAGE:
+			damage_mult += relic.value
+		RelicDef.Kind.COOLDOWN:
+			cooldown_scale = maxf(0.4, cooldown_scale * (1.0 - relic.value))
+		RelicDef.Kind.HEAL:
+			heal_mult += relic.value
+		RelicDef.Kind.DASH_DAMAGE:
+			dash_damage += relic.value
 
 
 func is_ability_unlocked(index: int) -> bool:
@@ -362,6 +378,13 @@ func cast_ability(index: int, aim: Vector3) -> void:
 			_ground_aoe(point, def, power)
 		AbilityDef.CastType.DASH:
 			global_position = point
+			if dash_damage > 0.0:
+				for n in get_tree().get_nodes_in_group("units"):
+					if n is Unit:
+						var u := n as Unit
+						if u.alive and u.team != team and u.global_position.distance_to(point) <= 3.0:
+							u.take_damage(dash_damage, self)
+				Fx.ring(get_parent(), point, 3.0, Color(0.7, 0.85, 1.0), 0.35)
 		AbilityDef.CastType.SELF:
 			_self_cast(def, power)
 		AbilityDef.CastType.TEAM_HEAL:
@@ -369,6 +392,7 @@ func cast_ability(index: int, aim: Vector3) -> void:
 
 	mana -= def.mana_cost
 	rt.start()
+	rt.cooldown_left *= cooldown_scale
 	Sfx.play("heal" if def.cast_type == AbilityDef.CastType.SELF else "cast")
 	EventBus.ability_cast.emit(self, def.id)
 
@@ -399,7 +423,7 @@ func _ground_aoe(point: Vector3, def: AbilityDef, dmg: float) -> void:
 
 
 func _self_cast(def: AbilityDef, dmg: float) -> void:
-	hp = minf(hp + dmg * 3.0, max_hp)
+	hp = minf(hp + dmg * 3.0 * heal_mult, max_hp)
 	if _bar:
 		_bar.set_ratio(hp / maxf(max_hp, 1.0))
 	for n in get_tree().get_nodes_in_group("units"):
@@ -463,7 +487,7 @@ func apply_net_action(action: String, data: Array) -> void:
 
 
 func _team_heal(def: AbilityDef, dmg: float) -> void:
-	var amount := dmg * 2.0
+	var amount := dmg * 2.0 * heal_mult
 	hp = minf(hp + amount, max_hp)
 	if _bar:
 		_bar.set_ratio(hp / maxf(max_hp, 1.0))
