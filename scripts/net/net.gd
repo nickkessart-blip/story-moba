@@ -270,9 +270,7 @@ func rpc_snapshot(data: Array, match_epoch: int, sent_ms: int) -> void:
 		var is_alive := int(rec[6]) == 1
 		var was_alive: bool = unit.alive
 		unit.set_hp(float(rec[4]))
-		unit.alive = is_alive
-		unit.visible = is_alive
-		unit.collision_layer = 1 if is_alive else 0
+		unit.apply_remote_alive(is_alive)
 		if unit is Hero and int(rec[5]) > 0:
 			unit.level = int(rec[5])
 		_last_seen[id] = now

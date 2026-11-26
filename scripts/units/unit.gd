@@ -687,6 +687,9 @@ func _free_after_death() -> void:
 		return
 	await tree.create_timer(DEATH_TIME + 0.06).timeout
 	if is_inside_tree():
+		if Net.is_host and multiplayer.multiplayer_peer != null:
+			# Деспавн после анимации: клиент успевает показать растворение.
+			Net.broadcast_despawn(net_id)
 		queue_free()
 
 
@@ -724,6 +727,22 @@ func set_hp(value: float) -> void:
 		_on_hurt()
 
 
+## Состояние жизни из снапшота (клиент): включает растворение и сброс после респавна.
+func apply_remote_alive(value: bool) -> void:
+	if alive == value:
+		if value:
+			visible = true
+		return
+	alive = value
+	if value:
+		visible = true
+		collision_layer = 1
+		_reset_visual_state()
+	else:
+		collision_layer = 0
+		_begin_death_visual()
+
+
 func _exit_tree() -> void:
 	Net.unregister_unit(self)
 
@@ -747,8 +766,6 @@ func _die(killer: Node) -> void:
 			heal_drop.heal = 250.0
 			get_parent().add_child(heal_drop)
 			heal_drop.global_position = global_position + Vector3(1.2, 0.3, 0.0)
-	if Net.is_host and multiplayer.multiplayer_peer != null:
-		Net.broadcast_despawn(net_id)
 	_begin_death_visual()
 	_free_after_death()
 
