@@ -5,6 +5,8 @@ extends Unit
 
 var _retarget := 0.0
 
+const VISUAL := preload("res://scenes/units/tower_body.tscn")
+
 
 func _ready() -> void:
 	max_hp = 1900.0
@@ -15,14 +17,16 @@ func _ready() -> void:
 	body_height = 3.4
 	body_radius = 0.9
 	xp_reward = 200.0
+	visual_scene = VISUAL
 	super._ready()
 
-	var range_ring := Fx.ring_node(attack_range, Color(1.0, 0.4, 0.3, 0.14))
+	var ring_color := Color(0.35, 0.55, 1.0, 0.12) if team == 0 else Color(1.0, 0.4, 0.3, 0.14)
+	var range_ring := Fx.ring_node(attack_range, ring_color)
 	range_ring.position.y = 0.015
 	add_child(range_ring)
 
 
-func _build_body() -> void:
+func _build_collision() -> void:
 	var shape := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
 	cyl.radius = body_radius
@@ -31,6 +35,8 @@ func _build_body() -> void:
 	shape.position.y = body_height * 0.5
 	add_child(shape)
 
+
+func _build_visuals() -> void:
 	var base := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
 	bm.top_radius = 1.1

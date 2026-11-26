@@ -41,6 +41,19 @@ func _ready() -> void:
 	else:
 		_play_intro_then_start()
 
+	var capture := OS.get_environment("CAPTURE")
+	if capture != "":
+		_capture_frame(capture)
+
+
+func _capture_frame(path: String) -> void:
+	await get_tree().create_timer(1.5).timeout
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(path)
+	print("CAPTURE %s" % path)
+	get_tree().quit()
+
 
 func _warmup() -> void:
 	# Компиляция шейдеров колец/снарядов на первом касте — главный источник фризов.
@@ -65,7 +78,7 @@ func _spawn_heroes() -> void:
 	player.hero_def = Catalog.hero_by_id(Game.selected_hero_id)
 	player.team = 0
 	player.is_player = true
-	player.spawn_point = Vector3(-15.0, 0.0, 0.0)
+	player.spawn_point = Vector3(-12.0, 0.0, 0.0)
 	add_child(player)
 	player.global_position = player.spawn_point
 
@@ -83,7 +96,7 @@ func _spawn_heroes() -> void:
 
 
 func _spawn_towers() -> void:
-	var blue := _spawn_tower(-13.0, 0)
+	var blue := _spawn_tower(-10.0, 0)
 	blue.invulnerable = true
 	enemy_tower = _spawn_tower(13.0, 1)
 	enemy_tower.invulnerable = true
@@ -108,9 +121,11 @@ func _spawn_encounter() -> void:
 func _play_intro_then_start() -> void:
 	var dlg := DialogueUI.new()
 	add_child(dlg)
+	hud.visible = false
 	get_tree().paused = true
 	dlg.finished.connect(func() -> void:
 		get_tree().paused = false
+		hud.visible = true
 		if encounter != null:
 			encounter.start(0)
 	)

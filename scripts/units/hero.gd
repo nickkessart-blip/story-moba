@@ -24,6 +24,7 @@ var xp_to_next := 60.0
 
 const MANA_REGEN := 10.0
 const MAX_LEVEL := 15
+const VISUAL := preload("res://scenes/units/hero_body.tscn")
 const ARENA_LIMIT := Vector3(19.0, 0.0, 11.0)
 
 
@@ -38,8 +39,11 @@ func _ready() -> void:
 		body_color = hero_def.body_color
 		for a in hero_def.abilities:
 			abilities.append(AbilityRuntime.new(a))
+	visual_scene = VISUAL
 	super._ready()
 	xp_reward = 100.0
+	if _torso == null and visual_root != null:
+		_torso = visual_root.get_node_or_null("Torso")
 
 	_build_range_ring()
 	_build_target_ring()
@@ -47,7 +51,7 @@ func _ready() -> void:
 	add_child(_preview)
 
 
-func _build_body() -> void:
+func _build_collision() -> void:
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = body_radius
@@ -56,6 +60,8 @@ func _build_body() -> void:
 	shape.position.y = body_height * 0.5
 	add_child(shape)
 
+
+func _build_visuals() -> void:
 	_torso = MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.62, 0.85, 0.42)

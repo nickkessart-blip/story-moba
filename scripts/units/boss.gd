@@ -10,6 +10,8 @@ const SLAM_INTERVAL := 6.0
 var _retarget := 0.0
 var _slam_cd := 3.0
 
+const VISUAL := preload("res://scenes/units/boss_body.tscn")
+
 
 func _ready() -> void:
 	max_hp = 1600.0
@@ -20,10 +22,11 @@ func _ready() -> void:
 	body_height = 2.4
 	body_radius = 0.8
 	xp_reward = 400.0
+	visual_scene = VISUAL
 	super._ready()
 
 
-func _build_body() -> void:
+func _build_collision() -> void:
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = body_radius
@@ -32,6 +35,8 @@ func _build_body() -> void:
 	shape.position.y = body_height * 0.5
 	add_child(shape)
 
+
+func _build_visuals() -> void:
 	var torso := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(1.3, 1.7, 0.95)

@@ -8,6 +8,8 @@ var _retarget := 0.0
 
 @export var tier: float = 1.0
 
+const VISUAL := preload("res://scenes/units/minion_body.tscn")
+
 
 func _ready() -> void:
 	var s := sqrt(tier)
@@ -19,7 +21,10 @@ func _ready() -> void:
 	body_height = 0.9 * s
 	body_radius = 0.3 * s
 	xp_reward = 25.0 * tier
+	visual_scene = VISUAL
 	super._ready()
+	if visual_root:
+		visual_root.scale = Vector3(s, s, s)
 
 
 func _tick_ai(delta: float) -> void:

@@ -1,8 +1,8 @@
 class_name Unit
 extends CharacterBody3D
 ## База для всех юнитов: HP, команда, атака, смерть.
-## Вся логика поведения вынесена в _tick_ai(), чтобы подклассы не ломали
-## общий цикл (тик кулдауна атаки).
+## Визуал берётся из visual_scene (.tscn) либо строится примитивами как fallback.
+## Коллизия всегда строится кодом: размеры зависят от статов.
 
 signal died(unit: Unit)
 
@@ -18,12 +18,14 @@ signal died(unit: Unit)
 @export var body_color: Color = Color.WHITE
 @export var body_height: float = 1.6
 @export var body_radius: float = 0.45
+@export var visual_scene: PackedScene
 
 var hp: float = 100.0
 var mana: float = 0.0
 var alive := true
 var attack_cd := 0.0
 var target: Unit = null
+var visual_root: Node3D
 
 var _bar: HealthBar3D
 
@@ -33,7 +35,15 @@ func _ready() -> void:
 	mana = max_mana
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	add_to_group("units")
-	_build_body()
+	_build_collision()
+	if visual_scene != null:
+		var node := visual_scene.instantiate()
+		if node is Node3D:
+			visual_root = node
+			add_child(visual_root)
+			_apply_visual_tint(visual_root)
+	if visual_root == null:
+		_build_visuals()
 	_add_team_ring()
 	_bar = HealthBar3D.new()
 	add_child(_bar)
@@ -52,8 +62,8 @@ func _tick_ai(_delta: float) -> void:
 	pass
 
 
-## Переопределяется в Hero/Tower для собственной геометрии.
-func _build_body() -> void:
+## Коллизия зависит от body_height/body_radius; переопределяется в Tower.
+func _build_collision() -> void:
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = body_radius
@@ -62,6 +72,9 @@ func _build_body() -> void:
 	shape.position.y = body_height * 0.5
 	add_child(shape)
 
+
+## Fallback, если визуальной сцены нет.
+func _build_visuals() -> void:
 	var mi := MeshInstance3D.new()
 	var mesh := CapsuleMesh.new()
 	mesh.radius = body_radius
@@ -70,6 +83,20 @@ func _build_body() -> void:
 	mi.position.y = body_height * 0.5
 	mi.material_override = MatLib.solid(body_color)
 	add_child(mi)
+
+
+## Красит меши сцены цветом команды. Метаданные tint: >1 светлее, <1 темнее.
+func _apply_visual_tint(root: Node) -> void:
+	for child in root.get_children():
+		if child is MeshInstance3D:
+			var tint := float(child.get_meta("tint", 1.0))
+			var color := body_color
+			if tint > 1.0:
+				color = color.lightened(tint - 1.0)
+			elif tint < 1.0:
+				color = color.darkened(1.0 - tint)
+			child.material_override = MatLib.solid(color)
+		_apply_visual_tint(child)
 
 
 ## Цветное кольцо под юнитом: команда читается мгновенно, даже на примитивах.
