@@ -155,6 +155,8 @@ func _load_checkpoint() -> void:
 
 
 func _on_stage_checkpoint(index: int, _total: int, title: String) -> void:
+	if index > 0:
+		player.gain_xp(80.0)
 	Telemetry.event("stage", {"index": index, "title": title})
 	Telemetry.flush("running")
 	SaveGame.write({
@@ -192,7 +194,7 @@ func _on_unit_grant_xp(unit: Node, _killer: Node) -> void:
 		kind = "tower"
 	elif dead is Hero:
 		kind = "hero"
-	Telemetry.event("kill", {"kind": kind, "team": dead.team, "xp": dead.xp_reward})
+	Telemetry.event("kill", {"unit": kind, "team": dead.team, "xp": dead.xp_reward, "enemy": dead.team != player.team})
 	for h in [player, enemy]:
 		if h != null and is_instance_valid(h) and h.alive and h.team != dead.team:
 			if h.global_position.distance_to(dead.global_position) <= 18.0:

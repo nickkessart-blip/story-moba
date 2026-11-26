@@ -24,7 +24,7 @@ func begin(mission: String, hero: String) -> void:
 func event(kind: String, data := {}) -> void:
 	if _meta.is_empty() or _events.size() >= MAX_EVENTS:
 		return
-	var entry := {"t": Time.get_ticks_msec() - _start_ms, "kind": kind}
+	var entry := {"t": int(Game.match_time * 1000.0), "kind": kind}
 	for key in data:
 		entry[String(key)] = data[key]
 	_events.append(entry)

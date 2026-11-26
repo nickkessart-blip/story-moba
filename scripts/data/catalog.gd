@@ -319,6 +319,38 @@ static func mission_title(id: String) -> String:
 			return "Прорыв"
 
 
+static func mission_description(id: String) -> String:
+	match id:
+		"tutorial":
+			return "Манекены и приёмы"
+		"defense":
+			return "Удержите ядро 45 секунд"
+		"escort":
+			return "Проведите ядро через засады"
+		"warden":
+			return "Босс со слэмом по площади"
+		"oracle":
+			return "Дальний босс с метками"
+		_:
+			return "Волны, элита, босс и башни"
+
+
+static func mission_tags(id: String) -> String:
+	match id:
+		"tutorial":
+			return "обучение · манекены"
+		"defense":
+			return "удержание · волны · босс"
+		"escort":
+			return "эскорт · засады"
+		"warden":
+			return "босс · телеграф"
+		"oracle":
+			return "босс · дальний бой"
+		_:
+			return "волны · элита · босс · башни"
+
+
 static func mission_by_id(id: String) -> EncounterDef:
 	match id:
 		"tutorial":

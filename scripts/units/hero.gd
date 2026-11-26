@@ -135,7 +135,7 @@ func gain_xp(amount: float) -> void:
 	while xp >= xp_to_next and level < MAX_LEVEL:
 		xp -= xp_to_next
 		level += 1
-		xp_to_next = 60.0 + float(level - 1) * 25.0
+		xp_to_next = 60.0 + float(level - 1) * 20.0
 		EventBus.hero_leveled.emit(self, level)
 		Sfx.play("level")
 		if hero_def:

@@ -21,7 +21,7 @@ func _ready() -> void:
 	attack_interval = 1.4
 	body_height = 2.4
 	body_radius = 0.8
-	xp_reward = 400.0
+	xp_reward = 450.0
 	visual_scene = VISUAL
 	super._ready()
 
