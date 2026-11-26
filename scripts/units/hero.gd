@@ -567,6 +567,14 @@ func _team_heal(def: AbilityDef, dmg: float) -> void:
 	Fx.ring(get_parent(), global_position, def.radius, def.color, 0.45)
 
 
+func refresh_skin() -> void:
+	if hero_def == null:
+		return
+	body_color = Catalog.skin_color(hero_def.id, Game.skin_index)
+	if visual_root:
+		_apply_visual_tint(visual_root)
+
+
 func _cycle_skin() -> void:
 	if hero_def == null:
 		return

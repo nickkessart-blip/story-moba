@@ -289,6 +289,8 @@ func _on_stage_reward(_index: int) -> void:
 func _on_match_ended_progress(winner: int) -> void:
 	if winner == 0 and Game.selected_mission_id == Game.quest_mission:
 		Game.quest_mission = ""
+	if winner == 0:
+		Progress.add_embers(2 + int(player.level / 3.0))
 	Progress.record(
 		Game.selected_mission_id,
 		"victory" if winner == 0 else "defeat",

@@ -323,7 +323,7 @@ func _build_ui() -> void:
 	_update_status()
 
 	var hint := Label.new()
-	hint.text = "ПКМ — идти · Пробел — войти · M — меню"
+	hint.text = "ПКМ — идти · Пробел — войти · K — скины · M — меню"
 	hint.position = Vector2(24, 78)
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.65))
@@ -353,12 +353,22 @@ func _refresh_quest() -> void:
 		ring.visible = active
 
 
+func _open_shop() -> void:
+	var shop := SkinShopUI.new()
+	add_child(shop)
+	shop.closed.connect(func() -> void:
+		if player != null:
+			player.refresh_skin()
+		_update_status()
+	)
+
+
 func _update_status() -> void:
 	var done := 0
 	for id in _missions:
 		if Progress.completed(id):
 			done += 1
-	var text := "Пройдено миссий: %d / %d · всего %d" % [done, _missions.size(), Progress.completed_count()]
+	var text := "Пройдено миссий: %d / %d · всего %d · угли: %d" % [done, _missions.size(), Progress.completed_count(), Progress.embers()]
 	if Game.quest_mission != "":
 		text += " · задание: %s" % Catalog.mission_title(Game.quest_mission)
 	_status.text = text
@@ -416,3 +426,5 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_tree().change_scene_to_file("res://main.tscn")
 		KEY_M:
 			get_tree().change_scene_to_file("res://menu.tscn")
+		KEY_K:
+			_open_shop()

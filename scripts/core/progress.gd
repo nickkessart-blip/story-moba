@@ -5,7 +5,7 @@ extends Node
 const PATH := "user://progress.json"
 const VERSION := 1
 
-var data: Dictionary = {"version": VERSION, "skins": {}, "missions": {}}
+var data: Dictionary = {"version": VERSION, "skins": {}, "missions": {}, "embers": 0, "unlocked": {}}
 
 
 func _ready() -> void:
@@ -14,6 +14,34 @@ func _ready() -> void:
 
 func skin_index(hero_id: String) -> int:
 	return int(data.get("skins", {}).get(hero_id, 0))
+
+
+func embers() -> int:
+	return int(data.get("embers", 0))
+
+
+func add_embers(amount: int) -> void:
+	data["embers"] = embers() + amount
+	_save()
+
+
+func skin_unlocked(hero_id: String, index: int) -> bool:
+	if index <= 0:
+		return true
+	return int(data.get("unlocked", {}).get(hero_id, 0)) >= index
+
+
+func unlock_skin(hero_id: String, index: int, cost: int) -> bool:
+	if skin_unlocked(hero_id, index):
+		return true
+	if embers() < cost:
+		return false
+	data["embers"] = embers() - cost
+	var unlocked: Dictionary = data.get("unlocked", {})
+	unlocked[hero_id] = index
+	data["unlocked"] = unlocked
+	_save()
+	return true
 
 
 func set_skin(hero_id: String, index: int) -> void:
@@ -73,6 +101,10 @@ func _load() -> void:
 		data["skins"] = {}
 	if not data.has("missions"):
 		data["missions"] = {}
+	if not data.has("embers"):
+		data["embers"] = 0
+	if not data.has("unlocked"):
+		data["unlocked"] = {}
 
 
 func _save() -> void:
