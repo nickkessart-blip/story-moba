@@ -21,6 +21,10 @@
 | **Звёздный** | [Jotaro Kujo — JoJo Wiki](https://jojo.fandom.com/wiki/Jotaro_Kujo) | Тёмный камзол, фуражка, цепь, мощные плечи; за спиной полупрозрачный фиолетово-золотой «стенд». |
 | **Ассасин** | [Ezio Auditore — Assassin's Creed Wiki](https://assassinscreed.fandom.com/wiki/Ezio_Auditore_da_Firenze) | Белый капюшон и роба, красный кушак, скрытые клинки, короткий плащ; казнь раненых. |
 | **Лис** | [Naruto Uzumaki — Naruto Wiki](https://naruto.fandom.com/wiki/Naruto_Uzumaki) | Оранжево-чёрный костюм ниндзя, светлые торчащие волосы, повязка, кунаи и энергетический шар; теневой клон. |
+| **Жало** | [Scorpion — Mortal Kombat Wiki](https://mortalkombat.fandom.com/wiki/Scorpion) | Жёлто-чёрный ниндзя, маска, гарпун/цепь, огонь; стяжка и добивание. |
+| **Милосердие** | [Mercy — Overwatch Wiki](https://overwatch.fandom.com/wiki/Mercy) | Бело-золотая броня, нимб, крылья из света, посох; рывок к раненому союзнику. |
+| **Пепел** | [Kratos — God of War Wiki](https://godofwar.fandom.com/wiki/Kratos) | Пепельная кожа, красная татуировка, цепные клинки, шипы; ярость и вампиризм. |
+| **Клинок** | [Levi Ackerman — Attack on Titan Wiki](https://attackontitan.fandom.com/wiki/Levi_Ackerman) | Короткие тёмные волосы, оливковая куртка, белый шарф, два клинка, крюк-кошка; рывок и усиленный удар. |
 
 Правила: лица не прорисовываем — только глаза/визор/маска. Гуманоид читается
 по плечам, локтям, коленям и стопам; суставы темнее плит и выступают.

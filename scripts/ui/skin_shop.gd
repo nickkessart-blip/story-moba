@@ -5,11 +5,14 @@ extends CanvasLayer
 signal closed
 
 const COST := 3
+const SkinPreviewView := preload("res://scripts/ui/skin_preview.gd")
 
 var _hero_id := ""
 var _embers: Label
 var _buttons: Array[Button] = []
 var _swatches: Array[ColorRect] = []
+var _preview: SkinPreviewView
+var _preview_caption: Label
 
 
 func _ready() -> void:
@@ -38,6 +41,7 @@ func _ready() -> void:
 
 	var portrait_frame := PanelContainer.new()
 	UiStyle.apply_container(portrait_frame, "portrait")
+	portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(portrait_frame)
 
 	var portrait := TextureRect.new()
@@ -46,6 +50,26 @@ func _ready() -> void:
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.texture = Portraits.for_hero(_hero_id)
 	portrait_frame.add_child(portrait)
+
+	# 3D-превью скина: собственная маленькая сцена, не задевает мир лагеря.
+	var preview_frame := PanelContainer.new()
+	UiStyle.apply_container(preview_frame, "portrait")
+	preview_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(preview_frame)
+
+	var preview_box := VBoxContainer.new()
+	preview_box.add_theme_constant_override("separation", 4)
+	preview_frame.add_child(preview_box)
+
+	_preview = SkinPreviewView.new()
+	preview_box.add_child(_preview)
+	_preview.setup(_hero_id, Game.skin_index)
+
+	_preview_caption = Label.new()
+	_preview_caption.add_theme_font_size_override("font_size", 11)
+	UiStyle.apply_label(_preview_caption, "gold")
+	_preview_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_box.add_child(_preview_caption)
 
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(400, 0)
@@ -130,6 +154,10 @@ func _pick(index: int) -> void:
 
 func _refresh() -> void:
 	_embers.text = "Угли: %d   ·   открыть скин: %d" % [Progress.embers(), COST]
+	if _preview != null:
+		_preview.set_skin(Game.skin_index)
+	if _preview_caption != null:
+		_preview_caption.text = "Превью · %s" % Catalog.skin_name(_hero_id, Game.skin_index)
 	for i in _buttons.size():
 		var b := _buttons[i]
 		var unlocked := Progress.skin_unlocked(_hero_id, i)

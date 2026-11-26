@@ -4,7 +4,7 @@
 волны, элита, боссы и финальная структура. Godot 4.7.2, GDScript, рендерер **GL Compatibility**.
 Цель — играбельная альфа на слабом железе: 1280×720, 30–60 fps, GeForce GT 620M.
 
-**Статус: pre-alpha.** Девять миссий, двенадцать героев, кооп и cel-shaded графика;
+**Статус: pre-alpha.** Девять миссий, шестнадцать героев, кооп и cel-shaded графика;
 не хватает финальных моделей, озвучки и полировки альфы.
 
 ## Сейчас в игре
@@ -19,8 +19,8 @@
   LAN на двух ПК — ещё не проверялся.
 - CI: импорт, 30-секундный smoke и петлевой кооп-тест на Linux, зелёный.
 - Герой: клик-ту-мув, ПКМ по врагу = автоатака, удержание Q/W/E/R = прицел, отпускание = каст.
-- Двенадцать героев по мотивам популярных аниме/игр (свои имена и силуэты), у каждого
-  уникальная механика и 2 скина + стандарт (F4); скины меняют тело, свечение и VFX.
+- Шестнадцать героев по мотивам популярных аниме/игр (свои имена и силуэты), у каждого
+  уникальная механика и 2 скина + стандарт (F4); скины — отдельные модели, оружие и текстуры.
 - Графика: cel-shading + handpainted-текстуры, суставы/анимации (idle/шаг/атака/смерть/спавн),
   toon-вода, трава с ветром, магические кольца, тени, HP-бары, key art в меню.
 - Лечебные сферы с элит и боссов; подбираются союзным героем.
@@ -84,7 +84,7 @@ coop-check.bat  петлевой кооп-тест (хост+клиент)
 Остальные экраны: [меню](docs/screenshots/menu.png), [выбор миссии](docs/screenshots/missions.png),
 [обучение](docs/screenshots/tutorial.png), [эскорт](docs/screenshots/escort.png), [Оракул](docs/screenshots/oracle.png),
 [лагерь](docs/screenshots/hub.png), [руины](docs/screenshots/hub_ruins.png), [Колосс](docs/screenshots/colossus.png), [итог миссии](docs/screenshots/victory.png),
-[пауза](docs/screenshots/pause.png), [навыки](docs/screenshots/skills.png), [скины](docs/screenshots/shop.png),
+[пауза](docs/screenshots/pause.png), [навыки](docs/screenshots/skills.png), [скины](docs/screenshots/shop.png), [3D-скин Жало](docs/screenshots/skins_zhalo.png),
 [настройки](docs/screenshots/settings.png).
 
 ## Лагерь

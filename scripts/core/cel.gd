@@ -10,8 +10,17 @@ const MAGIC_SHADER := preload("res://assets/shaders/magic.gdshader")
 const OUTLINE_SHADER := preload("res://assets/shaders/outline.gdshader")
 const STONE_TEX := preload("res://assets/textures/cel_stone.png")
 const PAINT_TEX := preload("res://assets/textures/cel_paint.png")
+const SKIN_TEX_PATHS := {
+	"gold": "res://assets/textures/skins/skin_gold.png",
+	"obsidian": "res://assets/textures/skins/skin_obsidian.png",
+	"ivory": "res://assets/textures/skins/skin_ivory.png",
+	"ember": "res://assets/textures/skins/skin_ember.png",
+	"jade": "res://assets/textures/skins/skin_jade.png",
+	"frost": "res://assets/textures/skins/skin_frost.png",
+}
 
 static var _cache: Dictionary = {}
+static var _skin_tex_cache: Dictionary = {}
 static var _water_cache: Dictionary = {}
 static var _foliage_cache: Dictionary = {}
 static var _magic_cache: Dictionary = {}
@@ -45,12 +54,34 @@ static func material(
 				strength = 0.30
 			if scale < 0.0:
 				scale = 0.55
-		_:
+		"flat":
 			use_texture = false
 			if strength < 0.0:
 				strength = 0.0
 			if scale < 0.0:
 				scale = 0.2
+		_:
+			# skin kinds: gold / obsidian / ivory / ember / jade / frost
+			if strength < 0.0:
+				strength = 0.85
+			if scale < 0.0:
+				scale = 0.5
+	# Тёмные скин-материалы (obsidian/ember) иначе уходят в чёрный: поднимаем тинт.
+	var lift := 1.0
+	match kind:
+		"obsidian":
+			lift = 2.55
+		"ember":
+			lift = 1.75
+		"jade":
+			lift = 1.30
+	if lift != 1.0:
+		tint = Color(
+			minf(tint.r * lift, 1.0),
+			minf(tint.g * lift, 1.0),
+			minf(tint.b * lift, 1.0),
+			tint.a
+		)
 	var key := "%s|%s|%.3f|%.3f|%s|%.2f|%.2f|%s|%s|%s" % [
 		kind, tint.to_html(), strength, scale, str(vertex_color), bands, rim,
 		str(triplanar), str(uv_tiles), str(triplanar_object)
@@ -61,7 +92,7 @@ static func material(
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter("use_texture", use_texture)
-	m.set_shader_parameter("albedo_tex", STONE_TEX if kind == "stone" else PAINT_TEX)
+	m.set_shader_parameter("albedo_tex", _texture_for(kind))
 	m.set_shader_parameter("texture_strength", strength)
 	m.set_shader_parameter("triplanar", triplanar)
 	m.set_shader_parameter("triplanar_object", triplanar_object)
@@ -73,6 +104,22 @@ static func material(
 	m.set_shader_parameter("uv_tiles", uv_tiles)
 	_cache[key] = m
 	return m
+
+
+static func _texture_for(kind: String) -> Texture2D:
+	if kind == "stone":
+		return STONE_TEX
+	if kind == "paint" or kind == "flat":
+		return PAINT_TEX
+	if _skin_tex_cache.has(kind):
+		return _skin_tex_cache[kind]
+	var path: String = SKIN_TEX_PATHS.get(kind, "")
+	if path != "" and ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex != null:
+			_skin_tex_cache[kind] = tex
+			return tex
+	return PAINT_TEX
 
 
 ## Стилизованная вода для прудов/рек. Один материал на водоём.

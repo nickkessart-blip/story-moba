@@ -21,6 +21,7 @@ var _range_ring: MeshInstance3D
 var _target_ring: MeshInstance3D
 var _echo_t := 0.0
 var _clone_t := 0.0
+var _dash_buff_t := 0.0
 var _skin_accent := Color.WHITE
 var _skin_vfx := Color.WHITE
 var _skin_ring: MeshInstance3D
@@ -80,8 +81,8 @@ func _ready() -> void:
 		hero_id = String(hero_def.id)
 		_attack_style = 1 if hero_def.ranged else 0
 		_dual_attack = hero_def.id == &"kenta" or hero_def.id == &"ten" or hero_def.id == &"assassin"
-	Silhouette.build_hero(visual_root, body_color, hero_id)
-	Silhouette.apply_skin(visual_root, body_color, _skin_accent)
+	Silhouette.build_hero(visual_root, body_color, hero_id, Game.skin_index)
+	Silhouette.apply_skin(visual_root, body_color, _skin_accent, Game.skin_index)
 	_apply_visual_tint(visual_root)
 	_refresh_visual_cache()
 	_cache_rig()
@@ -169,6 +170,7 @@ func _process(delta: float) -> void:
 func _tick_ai(delta: float) -> void:
 	_echo_t = maxf(_echo_t - delta, 0.0)
 	_clone_t = maxf(_clone_t - delta, 0.0)
+	_dash_buff_t = maxf(_dash_buff_t - delta, 0.0)
 	mana = minf(mana + MANA_REGEN * delta, max_mana)
 	for a in abilities:
 		a.tick(delta)
@@ -584,6 +586,45 @@ func _hero_after_cast(index: int, def: AbilityDef, point: Vector3, _power: float
 			if index == 2:
 				_clone_t = 5.0
 				Fx.ring(get_parent(), global_position, 2.0, Color(0.6, 0.85, 1.0), 0.4)
+		"zhalo":
+			if index == 0:
+				var pulled := 0
+				for n in get_tree().get_nodes_in_group("units"):
+					if n is Unit:
+						var u := n as Unit
+						if u.alive and u.team != team and u.global_position.distance_to(point) <= 2.6:
+							u.global_position = u.global_position.lerp(global_position, 0.45)
+							u.stun(0.25)
+							pulled += 1
+				if pulled > 0:
+					Fx.ring(get_parent(), point, 2.6, Color(1.0, 0.65, 0.18), 0.35)
+			elif index == 3:
+				_execute_nearby(5.0, 0.30, 200.0)
+		"milost":
+			if index == 2:
+				var best: Hero = null
+				var best_ratio := 1.0
+				for n in get_tree().get_nodes_in_group("units"):
+					if n is Hero and n != self:
+						var ally := n as Hero
+						if not ally.alive or ally.team != team:
+							continue
+						var ratio := ally.hp / maxf(ally.max_hp, 1.0)
+						if ratio < best_ratio and global_position.distance_to(ally.global_position) <= 9.0:
+							best_ratio = ratio
+							best = ally
+				if best != null:
+					var off := (global_position - best.global_position)
+					off.y = 0.0
+					if off.length() < 0.1:
+						off = Vector3(0.0, 0.0, 1.0)
+					global_position = best.global_position + off.normalized() * 1.6
+					best.set_hp(minf(best.hp + 180.0, best.max_hp))
+					Fx.ring(get_parent(), best.global_position, 2.2, Color(1.0, 0.92, 0.65), 0.5)
+		"klinok":
+			if index == 1:
+				_dash_buff_t = 4.0
+				Fx.ring(get_parent(), global_position, 2.2, Color(0.7, 0.95, 0.6), 0.35)
 
 
 func _repeat_cast(index: int, def: AbilityDef, point: Vector3, dmg: float) -> void:
@@ -633,6 +674,13 @@ func _perform_attack(victim: Unit) -> void:
 			"varg":
 				if hp / maxf(max_hp, 1.0) < 0.40:
 					damage *= 1.10
+			"pepel":
+				if hp / maxf(max_hp, 1.0) < 0.50:
+					damage *= 1.20
+			"klinok":
+				if _dash_buff_t > 0.0:
+					damage *= 1.50
+					_dash_buff_t = 0.0
 
 	if hero_def != null and not hero_def.ranged:
 		victim.take_damage(damage, self)
@@ -640,6 +688,8 @@ func _perform_attack(victim: Unit) -> void:
 			victim.take_damage(damage * 0.45, self)
 		if hero_def.id == &"varg":
 			set_hp(minf(hp + damage * 0.12, max_hp))
+		if hero_def.id == &"pepel":
+			set_hp(minf(hp + damage * 0.10, max_hp))
 		if _echo_t > 0.0:
 			victim.take_damage(damage * 0.4, self)
 			Fx.hit_flash(get_parent(), victim.global_position + Vector3(0.0, 0.9, 0.0), Color(0.76, 0.5, 1.0))
@@ -717,6 +767,20 @@ func _update_skin_ring() -> void:
 	_skin_ring.material_override = Fx.ring_material(_skin_accent)
 
 
+func _rebuild_hero_visual() -> void:
+	if visual_root == null or hero_def == null:
+		return
+	var old := visual_root.find_child("Silhouette", true, false)
+	if old != null:
+		visual_root.remove_child(old)
+		old.queue_free()
+	Silhouette.build_hero(visual_root, body_color, String(hero_def.id), Game.skin_index)
+	Silhouette.apply_skin(visual_root, body_color, _skin_accent, Game.skin_index)
+	_apply_visual_tint(visual_root)
+	_refresh_visual_cache()
+	_cache_rig()
+
+
 func _apply_skin_palette() -> void:
 	if hero_def == null:
 		return
@@ -725,8 +789,7 @@ func _apply_skin_palette() -> void:
 	_skin_accent = pal["accent"]
 	_skin_vfx = pal["vfx"]
 	if visual_root:
-		_apply_visual_tint(visual_root)
-		Silhouette.apply_skin(visual_root, body_color, _skin_accent)
+		_rebuild_hero_visual()
 	_update_skin_ring()
 
 

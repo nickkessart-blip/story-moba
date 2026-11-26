@@ -295,6 +295,110 @@ static func lis() -> HeroDef:
 	return h
 
 
+## Жало: адский ниндзя с гарпуном. Уникальное: гарпун стягивает врагов, добивание.
+static func zhalo_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Гарпун", "Q", AbilityDef.CastType.PROJECTILE, 6.0, 25.0, 60.0, 10.0, 0.5, Color(1.0, 0.72, 0.18)))
+	out.append(_ability(&"w", "Огненное дыхание", "W", AbilityDef.CastType.GROUND_AOE, 9.0, 35.0, 55.0, 6.0, 2.6, Color(1.0, 0.42, 0.12)))
+	out.append(_ability(&"e", "Тень преисподней", "E", AbilityDef.CastType.DASH, 8.0, 20.0, 0.0, 6.0, 0.0, Color(1.0, 0.82, 0.4)))
+	out.append(_ability(&"r", "Фаталити", "R", AbilityDef.CastType.SELF, 22.0, 70.0, 130.0, 0.0, 3.0, Color(0.95, 0.2, 0.1), 6))
+	return out
+
+
+## Милосердие: ангел-хранитель. Уникальное: рывок к раненому союзнику и лечение.
+static func milost_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Луч света", "Q", AbilityDef.CastType.PROJECTILE, 3.5, 20.0, 45.0, 9.0, 0.5, Color(0.85, 0.95, 1.0)))
+	out.append(_ability(&"w", "Благодать", "W", AbilityDef.CastType.SELF, 11.0, 35.0, 85.0, 0.0, 3.0, Color(1.0, 0.88, 0.55)))
+	out.append(_ability(&"e", "Ангел-хранитель", "E", AbilityDef.CastType.DASH, 12.0, 30.0, 0.0, 8.0, 0.0, Color(1.0, 0.95, 0.8)))
+	out.append(_ability(&"r", "Хор небес", "R", AbilityDef.CastType.TEAM_HEAL, 24.0, 80.0, 100.0, 0.0, 5.5, Color(0.9, 1.0, 0.75), 6))
+	return out
+
+
+## Пепел: спартанский берсерк. Уникальное: вампиризм и ярость при низком HP.
+static func pepel_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Клинки Хаоса", "Q", AbilityDef.CastType.GROUND_AOE, 4.5, 25.0, 65.0, 5.0, 2.8, Color(0.95, 0.38, 0.22)))
+	out.append(_ability(&"w", "Ярость", "W", AbilityDef.CastType.SELF, 12.0, 40.0, 80.0, 0.0, 2.5, Color(1.0, 0.5, 0.3)))
+	out.append(_ability(&"e", "Рывок спартанца", "E", AbilityDef.CastType.DASH, 9.0, 25.0, 0.0, 6.0, 0.0, Color(1.0, 0.75, 0.55)))
+	out.append(_ability(&"r", "Пепел войны", "R", AbilityDef.CastType.SELF, 25.0, 85.0, 120.0, 0.0, 4.0, Color(0.9, 0.25, 0.15), 6))
+	return out
+
+
+## Клинок: разведчик с крюком. Уникальное: после рывка следующий удар усилен.
+static func klinok_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Двойной разрез", "Q", AbilityDef.CastType.PROJECTILE, 3.0, 20.0, 60.0, 4.5, 0.4, Color(0.82, 0.92, 0.78)))
+	out.append(_ability(&"w", "Крюк-кошка", "W", AbilityDef.CastType.DASH, 7.0, 20.0, 0.0, 7.5, 0.0, Color(0.75, 0.9, 0.7)))
+	out.append(_ability(&"e", "Вертушка", "E", AbilityDef.CastType.GROUND_AOE, 8.0, 35.0, 55.0, 4.0, 2.4, Color(0.7, 0.95, 0.6)))
+	out.append(_ability(&"r", "Клинок свободы", "R", AbilityDef.CastType.SELF, 22.0, 80.0, 120.0, 0.0, 3.2, Color(0.55, 0.9, 0.5), 6))
+	return out
+
+
+static func zhalo() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"zhalo"
+	h.display_name = "Жало"
+	h.max_hp = 560.0
+	h.max_mana = 240.0
+	h.move_speed = 6.2
+	h.attack_range = 2.2
+	h.attack_damage = 54.0
+	h.attack_interval = 0.8
+	h.ranged = false
+	h.body_color = Color(0.88, 0.70, 0.20)
+	h.abilities = zhalo_kit()
+	return h
+
+
+static func milost() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"milost"
+	h.display_name = "Милосердие"
+	h.max_hp = 540.0
+	h.max_mana = 380.0
+	h.move_speed = 5.2
+	h.attack_range = 7.0
+	h.attack_damage = 38.0
+	h.attack_interval = 1.0
+	h.ranged = true
+	h.body_color = Color(0.92, 0.90, 0.82)
+	h.abilities = milost_kit()
+	return h
+
+
+static func pepel() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"pepel"
+	h.display_name = "Пепел"
+	h.max_hp = 900.0
+	h.max_mana = 220.0
+	h.move_speed = 5.3
+	h.attack_range = 2.3
+	h.attack_damage = 50.0
+	h.attack_interval = 0.9
+	h.ranged = false
+	h.body_color = Color(0.74, 0.62, 0.56)
+	h.abilities = pepel_kit()
+	return h
+
+
+static func klinok() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"klinok"
+	h.display_name = "Клинок"
+	h.max_hp = 540.0
+	h.max_mana = 240.0
+	h.move_speed = 6.4
+	h.attack_range = 2.2
+	h.attack_damage = 56.0
+	h.attack_interval = 0.75
+	h.ranged = false
+	h.body_color = Color(0.42, 0.48, 0.36)
+	h.abilities = klinok_kit()
+	return h
+
+
 static func mira() -> HeroDef:
 	var h := HeroDef.new()
 	h.id = &"mira"
@@ -347,6 +451,7 @@ static func hero_list() -> Array[String]:
 	return [
 		"atlas", "kenta", "rin", "mira", "grom", "ten", "varg",
 		"tkach", "bagram", "zvezdny", "assassin", "lis",
+		"zhalo", "milost", "pepel", "klinok",
 	]
 
 
@@ -374,6 +479,14 @@ static func hero_by_id(id: String) -> HeroDef:
 			return assassin()
 		"lis":
 			return lis()
+		"zhalo":
+			return zhalo()
+		"milost":
+			return milost()
+		"pepel":
+			return pepel()
+		"klinok":
+			return klinok()
 		_:
 			return atlas()
 
@@ -395,6 +508,10 @@ const SKIN_NAMES := {
 	"zvezdny": ["Звёздный стенд", "Фиолетовое эхо"],
 	"assassin": ["Белое братство", "Призрак Венеции"],
 	"lis": ["Оранжевый лис", "Лунный клон"],
+	"zhalo": ["Адское пламя", "Жёлтый демон"],
+	"milost": ["Небесная", "Золотой хор"],
+	"pepel": ["Пепел Спарты", "Багровый пепел"],
+	"klinok": ["Разведкорпус", "Ночной клинок"],
 }
 
 
@@ -912,6 +1029,8 @@ static func dialogue_intro(mission_id: String) -> Array[DialogueLine]:
 			out.append(_line("Атлас", "Тогда не дадим ему дожить до второй фазы."))
 			out.append(_line("Рин", "Бейте по трещинам на броне. Я прикрою."))
 		_:
+			out.append(_line("Рин", "В разломе снова видели чужаков. Попаданцы — из миров, которых здесь нет."))
+			out.append(_line("Атлас", "Их эхо дерётся вместе с ними. Не спрашивай, откуда мы это знаем."))
 			out.append(_line("Рин", "Разлом снова открылся к северу от Эмпайр-Сити. Ядро Нексуса ещё тёплое."))
 			out.append(_line("Атлас", "Значит, успеваем. Держим линию, не пускаем дронов к ядру."))
 			out.append(_line("Кэнта", "Я обойду с фланга. Не жди меня у башни."))

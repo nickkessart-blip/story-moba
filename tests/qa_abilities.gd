@@ -14,7 +14,12 @@ func _ready() -> void:
 	await _test_zvezdny()
 	await _test_assassin()
 	await _test_lis()
+	await _test_zhalo()
+	await _test_milost()
+	await _test_pepel()
+	await _test_klinok()
 	await _test_joints()
+	await _test_skins()
 
 	print("QA_ABILITIES %s fails=%d" % ["PASS" if fails == 0 else "FAIL", fails])
 	get_tree().quit()
@@ -104,6 +109,57 @@ func _test_assassin() -> void:
 	await get_tree().process_frame
 
 
+func _test_zhalo() -> void:
+	var h := _spawn("zhalo")
+	var e := _dummy()
+	e.global_position = Vector3(5.0, 0.0, 0.0)
+	var before := h.global_position.distance_to(e.global_position)
+	await _cast(h, 0, e.global_position)
+	_check("zhalo pull", h.global_position.distance_to(e.global_position) < before - 0.8)
+	h.queue_free()
+	e.queue_free()
+	await get_tree().process_frame
+
+
+func _test_milost() -> void:
+	var h := _spawn("milost")
+	var ally := _spawn("mira")
+	ally.global_position = Vector3(3.0, 0.0, 0.0)
+	ally.hp = 200.0
+	await _cast(h, 2, ally.global_position)
+	_check("milost heal", ally.hp > 260.0)
+	h.queue_free()
+	ally.queue_free()
+	await get_tree().process_frame
+
+
+func _test_pepel() -> void:
+	var h := _spawn("pepel")
+	var e := _dummy()
+	h.hp = 300.0
+	h._perform_attack(e)
+	_check("pepel lifesteal", h.hp > 300.0)
+	h.queue_free()
+	e.queue_free()
+	await get_tree().process_frame
+
+
+func _test_klinok() -> void:
+	var h := _spawn("klinok")
+	var e := _dummy()
+	h.mana = 9999.0
+	h.abilities[1].cooldown_left = 0.0
+	h.cast_ability(1, e.global_position)
+	_check("klinok dash buff", h._dash_buff_t > 0.0)
+	var before := e.hp
+	h._perform_attack(e)
+	_check("klinok buffed hit", e.hp < before - h.attack_damage * 1.2)
+	await get_tree().process_frame
+	h.queue_free()
+	e.queue_free()
+	await get_tree().process_frame
+
+
 func _test_joints() -> void:
 	for id in Catalog.hero_list():
 		var h := _spawn(id)
@@ -117,6 +173,30 @@ func _test_joints() -> void:
 			_check("%s knee bend" % id, h._knee_l.rotation.x > base + 0.1)
 		h.queue_free()
 		await get_tree().process_frame
+
+
+func _test_skins() -> void:
+	for skin in Catalog.skin_count():
+		Game.skin_index = skin
+		for id in Catalog.hero_list():
+			var h := _spawn(id)
+			await get_tree().process_frame
+			var sil := h.visual_root.find_child("Silhouette", true, false) if h.visual_root != null else null
+			_check("%s skin %d" % [id, skin], sil != null)
+			h.queue_free()
+			await get_tree().process_frame
+	var h := _spawn("atlas")
+	await get_tree().process_frame
+	Game.skin_index = 1
+	h.refresh_skin()
+	await get_tree().process_frame
+	_check("skin rebuild 1", h.visual_root.find_child("Silhouette", true, false) != null)
+	Game.skin_index = 2
+	h.refresh_skin()
+	await get_tree().process_frame
+	_check("skin rebuild 2", h.visual_root.find_child("Silhouette", true, false) != null)
+	h.queue_free()
+	Game.skin_index = 0
 
 
 func _test_lis() -> void:
