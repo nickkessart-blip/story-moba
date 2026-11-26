@@ -79,7 +79,8 @@ coop-check.bat  петлевой кооп-тест (хост+клиент)
 
 Остальные экраны: [меню](docs/screenshots/menu.png), [выбор миссии](docs/screenshots/missions.png),
 [обучение](docs/screenshots/tutorial.png), [эскорт](docs/screenshots/escort.png), [Оракул](docs/screenshots/oracle.png),
-[лагерь](docs/screenshots/hub.png), [руины](docs/screenshots/hub_ruins.png), [итог миссии](docs/screenshots/victory.png).
+[лагерь](docs/screenshots/hub.png), [руины](docs/screenshots/hub_ruins.png), [итог миссии](docs/screenshots/victory.png),
+[пауза](docs/screenshots/pause.png), [навыки](docs/screenshots/skills.png), [скины](docs/screenshots/shop.png).
 
 ## Лагерь
 

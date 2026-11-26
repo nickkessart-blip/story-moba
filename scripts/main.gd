@@ -5,6 +5,7 @@ var player: Hero
 var player2: Hero
 var enemy: Hero
 var hud: Hud
+var pause_menu: PauseMenu
 var camera: CameraRig
 var encounter: EncounterRunner
 var enemy_outer: Tower
@@ -69,6 +70,12 @@ func _ready() -> void:
 	var capture := OS.get_environment("CAPTURE")
 	if capture != "":
 		_capture_frame(capture)
+
+	var show_ui := OS.get_environment("SHOW_UI")
+	if show_ui == "skills":
+		_open_skills.call_deferred()
+	elif show_ui == "pause" and pause_menu != null:
+		pause_menu.open.call_deferred()
 
 
 func _capture_frame(path: String) -> void:
@@ -340,7 +347,8 @@ func _build_hud() -> void:
 	hud.player = player2 if Game.net_mode == "client" else player
 	add_child(hud)
 	add_child(DebugOverlay.new())
-	add_child(PauseMenu.new())
+	pause_menu = PauseMenu.new()
+	add_child(pause_menu)
 
 
 func _spawn_bench_units(count: int) -> void:

@@ -59,6 +59,7 @@
 | `COOP_SECONDS=20` | длительность headless-сегмента кооп-проверки |
 | `NET_DEBUG=1` | лог NETDBG: задержка буфера, спейсинг, тонкие буферы |
 | `FORCE_END=6` | QA: завершить матч победой через N секунд (скриншот итога) |
+| `SHOW_UI=skills` / `shop` / `pause` | QA: открыть экран навыков/магазина/паузы для скриншота |
 | `QA_READONLY=1` | не писать progress/save/telemetry во время QA-прогонов |
 | `BENCH_UNITS=40`, `BENCH_SECONDS=12` | замер FPS |
 
