@@ -13,6 +13,9 @@ var start_stage := 0
 
 
 func _ready() -> void:
+	if Game.net_mode != "solo":
+		# В сети никогда не наследуем паузу от интро/диалога предыдущей сцены.
+		get_tree().paused = false
 	Net.reset_ids()
 	_build_environment()
 	_warmup()
@@ -78,7 +81,8 @@ func _capture_frame(path: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
 	print("CAPTURE %s" % path)
-	get_tree().quit()
+	if OS.get_environment("CAPTURE_KEEP") != "1":
+		get_tree().quit()
 
 
 ## QA-хук: досрочно завершить матч победой (для скриншота итогового экрана).

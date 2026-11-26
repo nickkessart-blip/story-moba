@@ -55,6 +55,7 @@ var interp_frames := 0
 var starved_frames := 0
 var _stats_start_ms := 0
 var _debug_acc := 0.0
+var _host_dbg_acc := 0.0
 var _net_debug_on := false
 
 
@@ -62,8 +63,16 @@ func _ready() -> void:
 	_net_debug_on = OS.get_environment("NET_DEBUG") == "1"
 	var coop := OS.get_environment("COOP")
 	if coop == "host":
+		# Синхронно до загрузки стартовой сцены: иначе main.tscn успевает
+		# показать интро и поставить дерево на паузу, и снапшоты не идут.
+		Game.net_mode = "host"
+		Game.net_seed = 424242
+		Game.host_hero = "atlas"
+		Game.client_hero = "rin"
 		call_deferred("_dev_host")
 	elif coop == "join":
+		# Пока идёт коннект, не играем соло-интро; rpc_start перезагрузит сцену.
+		Game.net_mode = "client"
 		call_deferred("_dev_join")
 
 
@@ -158,6 +167,14 @@ func unregister_unit(unit: Unit) -> void:
 
 
 func _process(delta: float) -> void:
+	if _net_debug_on and is_host:
+		_host_dbg_acc += delta
+		if _host_dbg_acc >= 1.0:
+			_host_dbg_acc = 0.0
+			print("HOSTDBG mode=%s in_game=%s peers=%d sent=%d units=%d paused=%s" % [
+				Game.net_mode, in_game, multiplayer.get_peers().size(), snapshots_sent,
+				get_tree().get_nodes_in_group("units").size(), get_tree().paused,
+			])
 	if Game.net_mode == "solo" or multiplayer.multiplayer_peer == null or not in_game:
 		return
 	if is_host:
@@ -519,6 +536,7 @@ func restart_all() -> void:
 	epoch += 1
 	_started_peers.clear()
 	Game.net_epoch = epoch
+	get_tree().paused = false
 	for id in multiplayer.get_peers():
 		send_start(id)
 	get_tree().reload_current_scene()
