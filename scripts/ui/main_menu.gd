@@ -154,6 +154,19 @@ func _build_portrait(box: VBoxContainer) -> void:
 	_portrait_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_holder.add_child(_portrait_glow)
 
+	# Тёмная рамка с золотым кантом: портрет читается как карточка героя.
+	var frame := Panel.new()
+	frame.position = Vector2(114.0, -2.0)
+	frame.size = Vector2(132.0, 132.0)
+	var frame_style := StyleBoxFlat.new()
+	frame_style.bg_color = Color(0.02, 0.035, 0.05, 0.92)
+	frame_style.border_color = Color(0.85, 0.7, 0.3, 0.55)
+	frame_style.set_border_width_all(2)
+	frame_style.set_corner_radius_all(10)
+	frame.add_theme_stylebox_override("panel", frame_style)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portrait_holder.add_child(frame)
+
 	_portrait = TextureRect.new()
 	_portrait.position = Vector2(122.0, 6.0)
 	_portrait.size = Vector2(116.0, 116.0)
