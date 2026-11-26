@@ -67,6 +67,7 @@ func _ready() -> void:
 	var players: Array[AudioStreamPlayer] = [_player_a, _player_b, _stinger]
 	for player in players:
 		player.volume_db = SILENT_DB
+		player.bus = "Music"
 		add_child(player)
 	_stinger.finished.connect(_on_stinger_finished)
 	EventBus.boss_engaged.connect(_on_boss_engaged)

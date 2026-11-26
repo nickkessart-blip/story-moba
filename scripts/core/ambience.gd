@@ -23,6 +23,7 @@ func _ready() -> void:
 	_b = AudioStreamPlayer.new()
 	for p in [_a, _b]:
 		p.volume_db = SILENT_DB
+		p.bus = "Ambience"
 		add_child(p)
 
 

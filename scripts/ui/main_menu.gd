@@ -87,6 +87,10 @@ func _ready() -> void:
 	join_button.pressed.connect(_on_coop_join)
 	box.add_child(join_button)
 
+	var settings_button := _button("Настройки")
+	settings_button.pressed.connect(_on_settings)
+	box.add_child(settings_button)
+
 	if OS.get_environment("MISSIONS") == "1":
 		_open_missions(mission_button)
 
@@ -118,6 +122,8 @@ func _ready() -> void:
 	var capture := OS.get_environment("CAPTURE")
 	if capture != "":
 		_capture(capture)
+	if OS.get_environment("SHOW_UI") == "settings":
+		_on_settings.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -526,6 +532,11 @@ func _on_coop_host() -> void:
 
 func _on_coop_join() -> void:
 	Net.join_game()
+
+
+func _on_settings() -> void:
+	var ui := SettingsUI.new()
+	add_child(ui)
 
 
 func _on_new_game() -> void:

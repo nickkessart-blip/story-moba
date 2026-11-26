@@ -7,6 +7,7 @@ const GOLD := Color(0.85, 0.7, 0.3)
 
 var _panel: PanelContainer
 var _time_label: Label
+var _settings_open := false
 
 
 func _ready() -> void:
@@ -74,6 +75,7 @@ func _ready() -> void:
 	box.add_child(_button("Продолжить", _resume, true))
 	box.add_child(_button("В лагерь", _to_hub))
 	box.add_child(_button("В меню", _to_menu))
+	box.add_child(_button("Настройки", _open_settings))
 	box.add_child(_button("Выход", func() -> void: get_tree().quit()))
 
 	var hint := Label.new()
@@ -118,6 +120,8 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _settings_open:
+		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	if event.keycode != KEY_ESCAPE:
@@ -147,6 +151,13 @@ func open() -> void:
 func _to_hub() -> void:
 	_resume()
 	get_tree().change_scene_to_file("res://scenes/world/hub.tscn")
+
+
+func _open_settings() -> void:
+	var ui := SettingsUI.new()
+	_settings_open = true
+	ui.closed.connect(func() -> void: _settings_open = false)
+	add_child(ui)
 
 
 func _to_menu() -> void:

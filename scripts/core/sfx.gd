@@ -31,6 +31,7 @@ func _ready() -> void:
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -8.0
+		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
 

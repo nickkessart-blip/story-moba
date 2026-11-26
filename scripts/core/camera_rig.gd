@@ -39,9 +39,10 @@ func _process(delta: float) -> void:
 	_trauma = maxf(_trauma - delta * 2.6, 0.0)
 
 	var t := Time.get_ticks_msec() * 0.001
-	var amp := _trauma * _trauma * 0.30
+	var shake := Settings.shake
+	var amp := _trauma * _trauma * 0.30 * shake
 	if _low_hp > 0.001:
-		amp += _low_hp * 0.032 * (0.55 + 0.45 * sin(t * 4.4))
+		amp += _low_hp * 0.032 * shake * (0.55 + 0.45 * sin(t * 4.4))
 	var ox := sin(t * 37.0) * amp
 	var oy := sin(t * 29.0 + 1.7) * amp * 0.55
 	var oz := cos(t * 41.0) * amp * 0.75
@@ -49,7 +50,7 @@ func _process(delta: float) -> void:
 	rotation_degrees = Vector3(
 		-56.0 + sin(t * 23.0) * amp * 2.0,
 		sin(t * 19.0 + 0.8) * amp * 1.2,
-		sin(t * 31.0) * (_trauma * 0.35 + _low_hp * 0.05)
+		sin(t * 31.0) * (_trauma * 0.35 + _low_hp * 0.05) * shake
 	)
 
 
