@@ -70,6 +70,7 @@ func _button(text: String) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 44)
 	b.add_theme_font_size_override("font_size", 18)
+	b.pressed.connect(func() -> void: Sfx.play("click"))
 	return b
 
 

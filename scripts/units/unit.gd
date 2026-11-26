@@ -102,6 +102,7 @@ func _die(killer: Node) -> void:
 	collision_layer = 0
 	EventBus.unit_died.emit(self, killer)
 	died.emit(self)
+	Sfx.play("death")
 	queue_free()
 
 

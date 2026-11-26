@@ -15,6 +15,7 @@ EventBus="*res://scripts/core/event_bus.gd"
 Game="*res://scripts/core/game.gd"
 SaveGame="*res://scripts/core/save_game.gd"
 Telemetry="*res://scripts/core/telemetry.gd"
+Sfx="*res://scripts/core/sfx.gd"
 Music="*res://scripts/core/music.gd"
 
 [display]

@@ -51,5 +51,6 @@ func _on_body_entered(body: Node3D) -> void:
 	if u == owner_unit or u.team == team or not u.alive:
 		return
 	u.take_damage(damage, owner_unit)
+	Sfx.play("hit")
 	Fx.flash(get_parent(), global_position, Color(1.0, 0.85, 0.4))
 	queue_free()

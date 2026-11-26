@@ -131,6 +131,7 @@ func gain_xp(amount: float) -> void:
 		level += 1
 		xp_to_next = 60.0 + float(level - 1) * 25.0
 		EventBus.hero_leveled.emit(self, level)
+		Sfx.play("level")
 		if hero_def:
 			print("LEVEL %d %s" % [level, hero_def.display_name])
 	if level >= MAX_LEVEL:
@@ -342,6 +343,7 @@ func cast_ability(index: int, aim: Vector3) -> void:
 
 	mana -= def.mana_cost
 	rt.start()
+	Sfx.play("heal" if def.cast_type == AbilityDef.CastType.SELF else "cast")
 	EventBus.ability_cast.emit(self, def.id)
 
 
