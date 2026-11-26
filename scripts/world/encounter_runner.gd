@@ -8,6 +8,7 @@ var encounter: EncounterDef
 var towers: Array[Tower] = []
 
 var _remaining := 0
+var _marker: MeshInstance3D
 
 
 func start(from_stage := 0) -> void:
@@ -25,6 +26,7 @@ func start(from_stage := 0) -> void:
 		if stage.hint != "":
 			EventBus.encounter_hint.emit(stage.hint)
 		Net.broadcast_stage(i, encounter.stages.size(), stage.title, stage.hint)
+		_set_marker(stage)
 		print("ENCOUNTER %d/%d: %s" % [i + 1, encounter.stages.size(), stage.title])
 
 		if stage.delay > 0.0:
@@ -49,8 +51,34 @@ func start(from_stage := 0) -> void:
 
 	EventBus.encounter_finished.emit()
 	print("ENCOUNTER finished")
+	_clear_marker()
 	Net.broadcast_finish(0)
 	Game.end_match(0)
+
+
+func _set_marker(stage: EncounterStage) -> void:
+	_clear_marker()
+	var point = null
+	if stage.kind == EncounterStage.Kind.TOWER:
+		for t in towers:
+			if t != null and t.alive:
+				point = t.global_position
+				break
+	elif stage.kind == EncounterStage.Kind.ESCORT and not stage.escort_path.is_empty():
+		point = stage.escort_path[stage.escort_path.size() - 1]
+	elif not stage.spawns.is_empty():
+		point = stage.spawns[0].at
+	if point == null:
+		return
+	_marker = Fx.ring_node(1.6, Color(0.85, 0.7, 0.3, 0.45))
+	add_child(_marker)
+	_marker.global_position = point + Vector3(0.0, 0.04, 0.0)
+
+
+func _clear_marker() -> void:
+	if _marker != null and is_instance_valid(_marker):
+		_marker.queue_free()
+	_marker = null
 
 
 func _spawn_group(stage: EncounterStage) -> int:
