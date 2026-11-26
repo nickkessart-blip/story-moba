@@ -14,6 +14,7 @@ func _ready() -> void:
 	await _test_zvezdny()
 	await _test_assassin()
 	await _test_lis()
+	await _test_joints()
 
 	print("QA_ABILITIES %s fails=%d" % ["PASS" if fails == 0 else "FAIL", fails])
 	get_tree().quit()
@@ -101,6 +102,21 @@ func _test_assassin() -> void:
 	h.queue_free()
 	e.queue_free()
 	await get_tree().process_frame
+
+
+func _test_joints() -> void:
+	for id in Catalog.hero_list():
+		var h := _spawn(id)
+		await get_tree().process_frame
+		_check("%s rig" % id, h._arm_l != null and h._elbow_l != null and h._leg_l != null and h._knee_l != null and h._foot_l != null)
+		if h._knee_l != null:
+			var base: float = h._base_rot[h._knee_l].x
+			h._gait = 1.0
+			h._walk_phase = -PI * 0.5
+			h._animate_limbs()
+			_check("%s knee bend" % id, h._knee_l.rotation.x > base + 0.1)
+		h.queue_free()
+		await get_tree().process_frame
 
 
 func _test_lis() -> void:
