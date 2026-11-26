@@ -14,6 +14,11 @@ const PORT := 27015
 var is_host := false
 var in_game := false
 var _started_peers: Dictionary = {}
+var _next_id := 0
+var _units: Dictionary = {}
+var _last_seen: Dictionary = {}
+var _snap_acc := 0.0
+var _cleanup_acc := 0.0
 
 
 func _ready() -> void:
@@ -63,6 +68,98 @@ func mark_in_game() -> void:
 	if is_host and Game.net_mode == "host":
 		for id in multiplayer.get_peers():
 			send_start(id)
+
+
+func reset_ids() -> void:
+	_next_id = 0
+	_units.clear()
+	_last_seen.clear()
+
+
+func next_unit_id() -> int:
+	_next_id += 1
+	return _next_id
+
+
+func register_unit(unit: Unit) -> void:
+	_units[unit.net_id] = unit
+
+
+func unregister_unit(unit: Unit) -> void:
+	_units.erase(unit.net_id)
+
+
+func _process(delta: float) -> void:
+	if multiplayer.multiplayer_peer == null or not in_game:
+		return
+	if is_host:
+		_snap_acc += delta
+		if _snap_acc >= 0.05:
+			_snap_acc = 0.0
+			_send_snapshot()
+	else:
+		_cleanup_acc += delta
+		if _cleanup_acc >= 1.0:
+			_cleanup_acc = 0.0
+			_cleanup_units()
+
+
+func _send_snapshot() -> void:
+	var data: Array = []
+	for node in get_tree().get_nodes_in_group("units"):
+		if node is Unit:
+			var lvl := 0
+			if node is Hero:
+				lvl = node.level
+			data.append([
+				node.net_id,
+				node.global_position.x,
+				node.global_position.y,
+				node.global_position.z,
+				node.hp,
+				lvl,
+			])
+	if data.is_empty():
+		return
+	rpc_snapshot.rpc(data)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_snapshot(data: Array) -> void:
+	if is_host:
+		return
+	var now := Time.get_ticks_msec()
+	for rec in data:
+		var id := int(rec[0])
+		var unit = _units.get(id)
+		if unit == null or not is_instance_valid(unit):
+			continue
+		var pos := Vector3(float(rec[1]), float(rec[2]), float(rec[3]))
+		if unit is Hero and unit.is_local:
+			if unit.global_position.distance_to(pos) > 2.5:
+				unit.global_position = pos
+			else:
+				unit.global_position = unit.global_position.lerp(pos, 0.25)
+		else:
+			unit.global_position = unit.global_position.lerp(pos, 0.4)
+		unit.set_hp(float(rec[4]))
+		if unit is Hero and int(rec[5]) > 0:
+			unit.level = int(rec[5])
+		_last_seen[id] = now
+
+
+func _cleanup_units() -> void:
+	var now := Time.get_ticks_msec()
+	for id in _units.keys():
+		var unit = _units[id]
+		if unit == null or not is_instance_valid(unit):
+			_units.erase(id)
+			continue
+		if unit is Hero and unit.is_local:
+			continue
+		if now - int(_last_seen.get(id, now)) > 2500:
+			unit.queue_free()
+			_units.erase(id)
 
 
 func peer_count() -> int:

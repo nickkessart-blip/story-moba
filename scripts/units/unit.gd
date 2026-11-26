@@ -26,11 +26,14 @@ var alive := true
 var attack_cd := 0.0
 var target: Unit = null
 var visual_root: Node3D
+var net_id := 0
 
 var _bar: HealthBar3D
 
 
 func _ready() -> void:
+	net_id = Net.next_unit_id()
+	Net.register_unit(self)
 	hp = max_hp
 	mana = max_mana
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -120,6 +123,16 @@ func take_damage(amount: float, source: Node = null) -> void:
 	EventBus.unit_damaged.emit(self, amount, source)
 	if hp <= 0.0:
 		_die(source)
+
+
+func set_hp(value: float) -> void:
+	hp = clampf(value, 0.0, max_hp)
+	if _bar:
+		_bar.set_ratio(hp / maxf(max_hp, 1.0))
+
+
+func _exit_tree() -> void:
+	Net.unregister_unit(self)
 
 
 func _die(killer: Node) -> void:

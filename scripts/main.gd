@@ -13,6 +13,7 @@ var start_stage := 0
 
 
 func _ready() -> void:
+	Net.reset_ids()
 	_warmup()
 	_spawn_heroes()
 	_spawn_towers()
@@ -38,7 +39,9 @@ func _ready() -> void:
 		encounter.start(0)
 		return
 
-	if DisplayServer.get_name().to_lower() == "headless":
+	if Game.net_mode != "solo":
+		encounter.start(start_stage)
+	elif DisplayServer.get_name().to_lower() == "headless":
 		encounter.start(start_stage)
 	elif Game.continue_from_save and start_stage > 0:
 		encounter.start(start_stage)
