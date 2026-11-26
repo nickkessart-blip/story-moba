@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set "QA_READONLY=1"
 
 set "GODOT=%CD%\..\..\tools\godot\Godot_v4.7.2-stable_win64_console.exe"
 if not exist "%GODOT%" set "GODOT=%USERPROFILE%\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe"

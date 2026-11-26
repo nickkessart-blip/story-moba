@@ -34,6 +34,7 @@ func _ready() -> void:
 	# Сигнал добавляет UI-агент; проверка не даёт упасть, если он ещё не подключён.
 	if EventBus.has_signal("boss_engaged"):
 		EventBus.boss_engaged.emit(display_name)
+	Sfx.play("roar")
 
 
 func _build_collision() -> void:

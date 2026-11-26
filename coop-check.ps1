@@ -9,6 +9,7 @@ param(
 
 $project = $PSScriptRoot
 $ErrorActionPreference = 'Stop'
+$env:QA_READONLY = '1'
 
 if (-not (Test-Path $GodotConsole)) {
 	$GodotConsole = Join-Path $env:USERPROFILE 'Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'

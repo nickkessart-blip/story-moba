@@ -108,6 +108,8 @@ func _load() -> void:
 
 
 func _save() -> void:
+	if OS.get_environment("QA_READONLY") == "1":
+		return
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null:
 		return

@@ -24,6 +24,13 @@ var _toast: Label
 var _modifier: Label
 var _toast_time := 0.0
 var _acc := 0.0
+var _summary: Control
+var _summary_panel: PanelContainer
+var _summary_title: Label
+var _summary_sub: Label
+var _summary_stats: Label
+var _summary_hint: Label
+var _best_before := 0.0
 var _ui_time := 0.0
 
 var _danger: TextureRect
@@ -186,6 +193,9 @@ func _ready() -> void:
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
 	_toast.visible = false
+
+	_build_summary(root)
+	_best_before = Progress.best_time(Game.selected_mission_id)
 
 	EventBus.match_ended.connect(_on_match_ended)
 	EventBus.encounter_stage.connect(_on_stage)
@@ -491,8 +501,104 @@ func set_modifier(text: String) -> void:
 
 
 func _on_match_ended(winner_team: int) -> void:
-	_result.visible = true
-	_result.text = "ПОБЕДА" if winner_team == 0 else "ПОРАЖЕНИЕ"
+	_result.visible = false
+	_show_summary(winner_team)
 	_boss_root.visible = false
 	_boss = null
 	_danger.visible = false
+
+
+## Итог миссии: заголовок, время, уровень, угли и лучшее время.
+func _build_summary(root: Control) -> void:
+	_summary = Control.new()
+	_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_summary.visible = false
+	root.add_child(_summary)
+	_summary.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.012, 0.018, 0.028, 0.78)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_summary.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_summary.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_summary_panel = PanelContainer.new()
+	_summary_panel.custom_minimum_size = Vector2(470, 0)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.045, 0.06, 0.08, 0.97)
+	style.border_color = Color(0.85, 0.7, 0.3, 0.6)
+	style.set_border_width_all(1)
+	style.border_width_top = 3
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(24)
+	style.shadow_color = Color(0, 0, 0, 0.6)
+	style.shadow_size = 20
+	_summary_panel.add_theme_stylebox_override("panel", style)
+	center.add_child(_summary_panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_summary_panel.add_child(box)
+
+	_summary_title = Label.new()
+	_summary_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_summary_title.add_theme_font_size_override("font_size", 44)
+	box.add_child(_summary_title)
+
+	_summary_sub = Label.new()
+	_summary_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_summary_sub.add_theme_font_size_override("font_size", 15)
+	_summary_sub.add_theme_color_override("font_color", Color(0.7, 0.76, 0.82))
+	box.add_child(_summary_sub)
+
+	var rule := ColorRect.new()
+	rule.color = Color(0.85, 0.7, 0.3, 0.28)
+	rule.custom_minimum_size = Vector2(0, 1)
+	box.add_child(rule)
+
+	_summary_stats = Label.new()
+	_summary_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_summary_stats.add_theme_font_size_override("font_size", 15)
+	_summary_stats.add_theme_color_override("font_color", Color(0.9, 0.94, 0.98))
+	_summary_stats.add_theme_constant_override("line_spacing", 6)
+	box.add_child(_summary_stats)
+
+	_summary_hint = Label.new()
+	_summary_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_summary_hint.add_theme_font_size_override("font_size", 12)
+	_summary_hint.add_theme_color_override("font_color", Color(0.55, 0.62, 0.7))
+	box.add_child(_summary_hint)
+
+
+func _show_summary(winner_team: int) -> void:
+	if _summary == null:
+		return
+	var won := winner_team == 0
+	_summary.visible = true
+	_summary_title.text = "ПОБЕДА" if won else "ПОРАЖЕНИЕ"
+	_summary_title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.35) if won else Color(0.9, 0.36, 0.32))
+	_summary_sub.text = Catalog.mission_title(Game.selected_mission_id)
+
+	var t := int(Game.match_time)
+	var time_text := "%02d:%02d" % [int(t / 60.0), t % 60]
+	var lines: Array[String] = ["Время: %s" % time_text]
+	if player != null and is_instance_valid(player):
+		lines.append("Уровень: %d" % player.level)
+	if won:
+		lines.append("Угли: +%d" % (2 + int((player.level if player != null else 1) / 3.0)))
+	if won and _best_before <= 0.0:
+		lines.append("Первая победа в миссии")
+	elif won and float(t) < _best_before:
+		lines.append("Новое лучшее время! (было %d с)" % int(_best_before))
+	elif _best_before > 0.0:
+		lines.append("Лучшее время: %d с" % int(_best_before))
+	_summary_stats.text = "\n".join(lines)
+	_summary_hint.text = "Enter — в лагерь · Esc — пауза" if Game.net_mode == "solo" else "Enter — выйти в меню"
+	_summary.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(_summary, "modulate:a", 1.0, 0.28)

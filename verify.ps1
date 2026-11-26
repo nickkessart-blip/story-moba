@@ -11,6 +11,7 @@ param(
 
 $project = $PSScriptRoot
 $ErrorActionPreference = 'Stop'
+$env:QA_READONLY = '1'
 
 if (-not $SkipImport) {
 	& $GodotConsole --headless --import --path $project

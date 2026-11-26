@@ -69,6 +69,7 @@ var _flash_on := false
 var _face_yaw := 0.0
 var _gait := 0.0
 var _walk_phase := 0.0
+var _step_t := 0.0
 var _last_anim_pos := Vector3.ZERO
 var _observed_speed := 0.0
 var _observed_step := Vector3.ZERO
@@ -302,6 +303,7 @@ func _tick_anim(delta: float) -> void:
 	_observed_speed = minf(_observed_step.length() / maxf(delta, 0.001), move_speed * 2.5 + 1.0)
 	_update_facing(delta)
 	_update_gait(delta)
+	_tick_steps(delta)
 	_update_attack_state(delta)
 	_tick_slam(delta)
 	if _hurt_t > 0.0:
@@ -359,6 +361,21 @@ func _update_gait(delta: float) -> void:
 	_walk_phase += delta * (2.0 + 6.5 * minf(speed, move_speed + 1.0))
 	if _walk_phase > TAU * 100.0:
 		_walk_phase = fmod(_walk_phase, TAU)
+
+
+## Шаги только у героев и боссов: 40 крипов не должны забивать SFX-пул.
+func _tick_steps(delta: float) -> void:
+	if not (self is Hero or self is Boss or self is Colossus):
+		return
+	if _gait < 0.3 or _observed_speed < 0.7:
+		_step_t = 0.0
+		return
+	_step_t -= delta
+	if _step_t > 0.0:
+		return
+	var heavy := self is Boss or self is Colossus
+	_step_t = 0.62 if heavy else 0.34
+	Sfx.play("step")
 
 
 func _update_attack_state(delta: float) -> void:

@@ -14,6 +14,8 @@ func has_save() -> bool:
 
 
 func write(payload: Dictionary) -> void:
+	if OS.get_environment("QA_READONLY") == "1":
+		return
 	payload["version"] = VERSION
 	var f := FileAccess.open(TMP, FileAccess.WRITE)
 	if f == null:
@@ -57,6 +59,8 @@ func read() -> Dictionary:
 
 
 func clear() -> void:
+	if OS.get_environment("QA_READONLY") == "1":
+		return
 	var d := DirAccess.open("user://")
 	if d == null:
 		return

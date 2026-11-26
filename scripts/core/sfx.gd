@@ -12,6 +12,8 @@ const PATHS := {
 	"heal": "res://assets/audio/sfx/heal.wav",
 	"death": "res://assets/audio/sfx/death.wav",
 	"level": "res://assets/audio/sfx/level.wav",
+	"step": "res://assets/audio/sfx/step.wav",
+	"roar": "res://assets/audio/sfx/roar.wav",
 }
 
 const POOL_SIZE := 8

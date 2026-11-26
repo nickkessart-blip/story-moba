@@ -105,9 +105,41 @@ def heal():
     return out
 
 
+def step():
+    dur = 0.09
+    n = int(SR * dur)
+    random.seed(11)
+    out = []
+    for i in range(n):
+        t = i / SR
+        thump = 0.5 * tone(95.0 - 25.0 * (t / dur), t) * env(t, dur, 2.4)
+        noise = random.uniform(-1.0, 1.0) * 0.18 * env(t, dur, 4.0)
+        out.append(thump + noise)
+    return out
+
+
+def roar():
+    dur = 0.9
+    n = int(SR * dur)
+    random.seed(13)
+    out = []
+    phase = 0.0
+    for i in range(n):
+        t = i / SR
+        freq = 85.0 + 18.0 * math.sin(2.0 * math.pi * 3.1 * t) - 20.0 * t
+        phase += 2.0 * math.pi * freq / SR
+        growl = 0.35 * math.sin(phase) + 0.18 * math.sin(phase * 2.01) + 0.09 * math.sin(phase * 3.02)
+        trem = 0.75 + 0.25 * math.sin(2.0 * math.pi * 11.0 * t)
+        noise = random.uniform(-1.0, 1.0) * 0.06
+        out.append((growl * trem + noise) * env(t, dur, 1.6) * 1.2)
+    return out
+
+
 write_wav("click", click())
 write_wav("hit", hit())
 write_wav("cast", cast())
 write_wav("death", death())
 write_wav("level", level())
 write_wav("heal", heal())
+write_wav("step", step())
+write_wav("roar", roar())

@@ -28,6 +28,9 @@ func _ready() -> void:
 	_refresh_visual_cache()
 	_cache_rig()
 	_add_aura(Color(0.5, 0.7, 1.0, 0.26), 1.6)
+	if EventBus.has_signal("boss_engaged"):
+		EventBus.boss_engaged.emit("Колосс")
+	Sfx.play("roar")
 
 
 func _tick_ai(delta: float) -> void:

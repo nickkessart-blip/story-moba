@@ -38,6 +38,8 @@ func _ready() -> void:
 	Music.play_mission(Game.selected_mission_id)
 	Telemetry.begin(Game.selected_mission_id, Game.selected_hero_id)
 	Telemetry.event("start", {"mission": Game.selected_mission_id, "hero": Game.selected_hero_id})
+	if OS.get_environment("FORCE_END") != "":
+		_force_end()
 
 	var bench := OS.get_environment("BENCH_UNITS")
 	if bench != "":
@@ -77,6 +79,17 @@ func _capture_frame(path: String) -> void:
 	img.save_png(path)
 	print("CAPTURE %s" % path)
 	get_tree().quit()
+
+
+## QA-хук: досрочно завершить матч победой (для скриншота итогового экрана).
+func _force_end() -> void:
+	var delay := 1.0
+	var raw := OS.get_environment("FORCE_END")
+	if raw.is_valid_float():
+		delay = maxf(raw.to_float(), 0.1)
+	await get_tree().create_timer(delay).timeout
+	if Game.state == Game.State.RUNNING:
+		Game.end_match(0)
 
 
 ## Арена: процедурное небо/туман, камень, дорожки, стены, факелы и пропы.
