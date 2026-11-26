@@ -118,7 +118,7 @@ func _build_visuals() -> void:
 
 
 func _build_range_ring() -> void:
-	_range_ring = Fx.ring_node(attack_range, Color(0.45, 0.7, 1.0, 0.22))
+	_range_ring = Fx.ring_node(attack_range, Color(0.45, 0.7, 1.0, 0.14))
 	_range_ring.position = Vector3(0.0, 0.03, 0.0)
 	add_child(_range_ring)
 
@@ -476,6 +476,7 @@ func cast_ability(index: int, aim: Vector3) -> void:
 	rt.cooldown_left *= cooldown_scale * item_cooldown * skill_cooldown
 	Sfx.play("heal" if def.cast_type == AbilityDef.CastType.SELF else "cast")
 	EventBus.ability_cast.emit(self, def.id)
+	_play_attack_anim()
 
 
 func _fire_projectile(point: Vector3, def: AbilityDef, dmg: float) -> void:

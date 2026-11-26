@@ -24,13 +24,35 @@ func _ready() -> void:
 	shape.shape = sphere
 	add_child(shape)
 
+	var color := Color(0.55, 0.8, 1.0) if team == 0 else Color(1.0, 0.55, 0.3)
+	if owner_unit is Hero and (owner_unit as Hero).body_color != Color.WHITE:
+		color = (owner_unit as Hero).body_color.lightened(0.35)
 	var mi := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
 	mesh.height = radius * 2.0
 	mi.mesh = mesh
-	mi.material_override = MatLib.solid(Color(1.0, 0.85, 0.35))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 1.4
+	mi.material_override = mat
 	add_child(mi)
+
+	var halo := MeshInstance3D.new()
+	var hm := SphereMesh.new()
+	hm.radius = radius * 1.9
+	hm.height = radius * 3.8
+	halo.mesh = hm
+	var halo_mat := StandardMaterial3D.new()
+	halo_mat.albedo_color = Color(color.r, color.g, color.b, 0.22)
+	halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	halo.material_override = halo_mat
+	add_child(halo)
 
 	body_entered.connect(_on_body_entered)
 
@@ -52,5 +74,5 @@ func _on_body_entered(body: Node3D) -> void:
 		return
 	u.take_damage(damage, owner_unit)
 	Sfx.play("hit")
-	Fx.flash(get_parent(), global_position, Color(1.0, 0.85, 0.4))
+	Fx.hit_flash(get_parent(), global_position, Color(1.0, 0.85, 0.4))
 	queue_free()
