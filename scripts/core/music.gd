@@ -235,6 +235,9 @@ func _configure_loop(stream: AudioStream, loops: bool) -> void:
 	elif stream is AudioStreamWAV:
 		var wav := stream as AudioStreamWAV
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD if loops else AudioStreamWAV.LOOP_DISABLED
+		if loops:
+			wav.loop_begin = 0
+			wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
 
 
 func _trim_for(path: String) -> float:
