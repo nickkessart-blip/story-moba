@@ -33,7 +33,7 @@ func event(kind: String, data := {}) -> void:
 func flush(result: String) -> void:
 	if _meta.is_empty():
 		return
-	var payload := {"meta": _meta, "result": result, "events": _events}
+	var payload := {"meta": _meta, "result": result, "duration": Game.match_time, "events": _events}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null:
 		return

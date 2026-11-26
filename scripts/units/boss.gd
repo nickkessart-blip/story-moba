@@ -3,9 +3,10 @@ extends Unit
 ## Босс: медленный, живучий, раз в 6 секунд бьёт по площади с телеграфом.
 ## Телеграф — кольцо на земле; урон приходит через 1 секунду.
 
-const SLAM_RADIUS := 4.5
-const SLAM_DAMAGE := 80.0
-const SLAM_INTERVAL := 6.0
+@export var slam_radius := 4.5
+@export var slam_damage := 80.0
+@export var slam_interval := 6.0
+@export var telegraph_time := 1.15
 
 var _retarget := 0.0
 var _slam_cd := 3.0
@@ -82,17 +83,17 @@ func _tick_ai(delta: float) -> void:
 
 	_slam_cd -= delta
 	if _slam_cd <= 0.0:
-		_slam_cd = SLAM_INTERVAL
+		_slam_cd = slam_interval
 		_slam()
 
 
 func _slam() -> void:
-	Fx.ring(get_parent(), global_position, SLAM_RADIUS, Color(1.0, 0.3, 0.2), 1.15)
-	await get_tree().create_timer(1.15).timeout
+	Fx.ring(get_parent(), global_position, slam_radius, Color(1.0, 0.3, 0.2), telegraph_time)
+	await get_tree().create_timer(telegraph_time).timeout
 	if not alive or not is_inside_tree():
 		return
 	for n in get_tree().get_nodes_in_group("units"):
 		if n is Unit:
 			var u := n as Unit
-			if u.alive and u.team != team and u.global_position.distance_to(global_position) <= SLAM_RADIUS:
-				u.take_damage(SLAM_DAMAGE, self)
+			if u.alive and u.team != team and u.global_position.distance_to(global_position) <= slam_radius:
+				u.take_damage(slam_damage, self)

@@ -34,7 +34,7 @@ def main():
     print("mission :", meta.get("mission"))
     print("hero    :", meta.get("hero"))
     print("result  :", data.get("result"))
-    print("length  : %.1f s" % duration)
+    print("length  : %.1f s" % float(data.get("duration", duration)))
     print("events  :", len(events))
     print("kills   :", len(kills), dict(units))
     print("deaths  :", len(deaths))
