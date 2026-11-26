@@ -38,6 +38,10 @@ def main():
     print("events  :", len(events))
     print("kills   :", len(kills), dict(units))
     print("deaths  :", len(deaths))
+    last_level = levels[-1][1] if levels else 1
+    print("bot     : level %d, deaths %d, enemy kills %d, %.0fs" % [
+        last_level, len(deaths), len(kills), float(data.get("duration", duration))
+    ])
     print("levels  :", ", ".join("L%d@%.0fs" % (lvl, t / 1000.0) for t, lvl in levels) or "none")
     print("by kind :", dict(kinds))
     return 0

@@ -69,6 +69,12 @@ verify.bat      проверка без окна
 Остальные экраны: [меню](docs/screenshots/menu.png), [выбор миссии](docs/screenshots/missions.png),
 [обучение](docs/screenshots/tutorial.png), [эскорт](docs/screenshots/escort.png), [Оракул](docs/screenshots/oracle.png).
 
+## Гимназия босса
+
+Двойной клик `boss-gym.bat` или `.\run.bat res://scenes/gyms/boss_gym.tscn`.
+Игрок неуязвим, босс не умирает; слайдеры крутят радиус слэма, интервал и время телеграфа.
+Это площадка для настройки ощущения боя, а не часть кампании.
+
 ## Документы
 
 - [GDD](docs/GDD.md) — видение, столпы, цикл игры, контентная планка альфы.
