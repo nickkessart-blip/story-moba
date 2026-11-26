@@ -104,6 +104,7 @@ verify.bat      проверка без окна
 - [OPEN_WORLD](docs/OPEN_WORLD.md) — лагерь между миссиями и как его расширять.
 - [BUILD](docs/BUILD.md) — экспорт Windows, шаблоны, подпись, чек-лист.
 - [GAMEPLAY_IDEAS](docs/GAMEPLAY_IDEAS.md) — RPG-слой, сочный бой, референсы.
+- [HANDOFF](docs/HANDOFF.md) — сжатое состояние проекта для нового чата.
 
 ## Бюджеты железа
 

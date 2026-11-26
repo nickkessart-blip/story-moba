@@ -259,7 +259,28 @@ static func modifier_pool() -> Array[Dictionary]:
 
 static func random_item() -> ItemDef:
 	var pool := item_pool()
-	return pool[Game.rng.randi_range(0, pool.size() - 1)]
+	var item: ItemDef = pool[Game.rng.randi_range(0, pool.size() - 1)]
+	if Game.rng.randf() < 0.65:
+		item = _with_affix(item)
+	return item
+
+
+static func _with_affix(base: ItemDef) -> ItemDef:
+	var item := base.duplicate() as ItemDef
+	match Game.rng.randi_range(0, 3):
+		0:
+			item.damage += 0.05
+			item.title += " +5% урона"
+		1:
+			item.hp += 25.0
+			item.title += " +25 HP"
+		2:
+			item.cooldown *= 0.95
+			item.title += " −5% кд"
+		_:
+			item.heal += 0.05
+			item.title += " +5% лечения"
+	return item
 
 
 static func item_pool() -> Array[ItemDef]:
