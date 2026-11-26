@@ -242,6 +242,35 @@ static func relic_pool() -> Array[RelicDef]:
 	return out
 
 
+static func random_item() -> ItemDef:
+	var pool := item_pool()
+	return pool[Game.rng.randi_range(0, pool.size() - 1)]
+
+
+static func item_pool() -> Array[ItemDef]:
+	var out: Array[ItemDef] = []
+	out.append(_item("blade", "Клинок разлома", "Оружие: +12% урона", ItemDef.Slot.WEAPON, 1.12, 0.0, 1.0, 1.0))
+	out.append(_item("hammer", "Тяжёлый молот", "Оружие: +20% урона", ItemDef.Slot.WEAPON, 1.20, 0.0, 1.0, 1.0))
+	out.append(_item("plate", "Панцирь стража", "Броня: +150 HP", ItemDef.Slot.ARMOR, 1.0, 150.0, 1.0, 1.0))
+	out.append(_item("cloak", "Мантия ветра", "Броня: +80 HP", ItemDef.Slot.ARMOR, 1.0, 80.0, 1.0, 1.0))
+	out.append(_item("hourglass", "Часы Оракула", "Талисман: −10% кулдаунов", ItemDef.Slot.TRINKET, 1.0, 0.0, 0.90, 1.0))
+	out.append(_item("ember", "Сердце очага", "Талисман: +20% лечения", ItemDef.Slot.TRINKET, 1.0, 0.0, 1.0, 1.20))
+	return out
+
+
+static func _item(id: String, title: String, description: String, slot: ItemDef.Slot, damage: float, hp: float, cooldown: float, heal: float) -> ItemDef:
+	var it := ItemDef.new()
+	it.id = id
+	it.title = title
+	it.description = description
+	it.slot = slot
+	it.damage = damage
+	it.hp = hp
+	it.cooldown = cooldown
+	it.heal = heal
+	return it
+
+
 static func skin_color(id: String, index: int) -> Color:
 	var base: Color = hero_by_id(id).body_color
 	match index % 3:

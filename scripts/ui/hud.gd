@@ -15,6 +15,8 @@ var _level: Label
 var _xp: ProgressBar
 var _slots: Array[Label] = []
 var _result: Label
+var _toast: Label
+var _toast_time := 0.0
 var _acc := 0.0
 
 
@@ -108,10 +110,16 @@ func _ready() -> void:
 	_result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_result.visible = false
 
+	_toast = _make_label(root, Vector2(340, 104), Vector2(600, 26), 16)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_toast.visible = false
+
 	EventBus.match_ended.connect(_on_match_ended)
 	EventBus.encounter_stage.connect(_on_stage)
 	EventBus.encounter_hint.connect(_on_hint)
 	EventBus.encounter_finished.connect(_on_encounter_finished)
+	EventBus.item_equipped.connect(_on_item_equipped)
 
 
 func _make_label(parent: Control, pos: Vector2, size: Vector2, font_size: int) -> Label:
@@ -152,6 +160,11 @@ func _process(delta: float) -> void:
 	if _acc < 0.1:
 		return
 	_acc = 0.0
+
+	if _toast_time > 0.0:
+		_toast_time -= 0.1
+		if _toast_time <= 0.0:
+			_toast.visible = false
 
 	if player == null or not is_instance_valid(player):
 		return
@@ -210,6 +223,12 @@ func _glyph(index: int) -> String:
 
 func _on_encounter_finished() -> void:
 	_objective.text = "ВСЕ ЭТАПЫ ПРОЙДЕНЫ"
+
+
+func _on_item_equipped(item: ItemDef) -> void:
+	_toast.text = "Экипировано: %s" % item.title
+	_toast.visible = true
+	_toast_time = 3.0
 
 
 func _on_match_ended(winner_team: int) -> void:

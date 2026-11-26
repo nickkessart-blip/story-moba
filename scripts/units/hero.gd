@@ -28,6 +28,11 @@ var damage_mult := 1.0
 var cooldown_scale := 1.0
 var heal_mult := 1.0
 var dash_damage := 0.0
+var equipment: Dictionary = {}
+var item_damage := 1.0
+var item_hp := 0.0
+var item_cooldown := 1.0
+var item_heal := 1.0
 
 const MANA_REGEN := 10.0
 const MAX_LEVEL := 15
@@ -154,7 +159,7 @@ func gain_xp(amount: float) -> void:
 
 ## Каждый уровень — +5% к урону автоатак и способностей.
 func ability_power() -> float:
-	return (1.0 + 0.05 * float(level - 1)) * damage_mult
+	return (1.0 + 0.05 * float(level - 1)) * damage_mult * item_damage
 
 
 func apply_relic(relic: RelicDef) -> void:
@@ -167,6 +172,25 @@ func apply_relic(relic: RelicDef) -> void:
 			heal_mult += relic.value
 		RelicDef.Kind.DASH_DAMAGE:
 			dash_damage += relic.value
+
+
+func apply_item(item: ItemDef) -> void:
+	equipment[item.slot] = item
+	item_damage = 1.0
+	item_hp = 0.0
+	item_cooldown = 1.0
+	item_heal = 1.0
+	for value in equipment.values():
+		var it := value as ItemDef
+		item_damage *= it.damage
+		item_hp += it.hp
+		item_cooldown *= it.cooldown
+		item_heal *= it.heal
+	if hero_def != null:
+		max_hp = hero_def.max_hp + item_hp
+		hp = minf(hp, max_hp)
+		if _bar:
+			_bar.set_ratio(hp / maxf(max_hp, 1.0))
 
 
 func is_ability_unlocked(index: int) -> bool:
@@ -392,7 +416,7 @@ func cast_ability(index: int, aim: Vector3) -> void:
 
 	mana -= def.mana_cost
 	rt.start()
-	rt.cooldown_left *= cooldown_scale
+	rt.cooldown_left *= cooldown_scale * item_cooldown
 	Sfx.play("heal" if def.cast_type == AbilityDef.CastType.SELF else "cast")
 	EventBus.ability_cast.emit(self, def.id)
 
@@ -423,7 +447,7 @@ func _ground_aoe(point: Vector3, def: AbilityDef, dmg: float) -> void:
 
 
 func _self_cast(def: AbilityDef, dmg: float) -> void:
-	hp = minf(hp + dmg * 3.0 * heal_mult, max_hp)
+	hp = minf(hp + dmg * 3.0 * heal_mult * item_heal, max_hp)
 	if _bar:
 		_bar.set_ratio(hp / maxf(max_hp, 1.0))
 	for n in get_tree().get_nodes_in_group("units"):
@@ -487,7 +511,7 @@ func apply_net_action(action: String, data: Array) -> void:
 
 
 func _team_heal(def: AbilityDef, dmg: float) -> void:
-	var amount := dmg * 2.0 * heal_mult
+	var amount := dmg * 2.0 * heal_mult * item_heal
 	hp = minf(hp + amount, max_hp)
 	if _bar:
 		_bar.set_ratio(hp / maxf(max_hp, 1.0))

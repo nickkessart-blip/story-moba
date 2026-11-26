@@ -8,5 +8,6 @@ signal match_ended(winner_team: int)
 signal encounter_stage(index: int, total: int, title: String)
 signal encounter_hint(text: String)
 signal stage_reward(index: int)
+signal item_equipped(item: ItemDef)
 signal encounter_finished
 signal hero_leveled(hero: Node, level: int)
