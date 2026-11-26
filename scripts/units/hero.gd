@@ -15,7 +15,6 @@ var is_local := false
 
 var _retarget := 0.0
 var _bot_cast_cd := 0.0
-var _torso: MeshInstance3D
 var _preview: CastPreview
 var _preview_index := -1
 var _range_ring: MeshInstance3D
@@ -43,6 +42,7 @@ var skill_cooldown := 1.0
 const MANA_REGEN := 10.0
 const MAX_LEVEL := 15
 const VISUAL := preload("res://scenes/units/hero_body.tscn")
+const Silhouette := preload("res://scripts/units/unit_silhouette.gd")
 const ARENA_LIMIT := Vector3(19.0, 0.0, 11.0)
 
 
@@ -60,8 +60,16 @@ func _ready() -> void:
 	visual_scene = VISUAL
 	super._ready()
 	xp_reward = 100.0
-	if _torso == null and visual_root != null:
-		_torso = visual_root.get_node_or_null("Torso")
+
+	var hero_id := "atlas"
+	if hero_def != null:
+		hero_id = String(hero_def.id)
+		_attack_style = 1 if hero_def.ranged else 0
+		_dual_attack = hero_def.id == &"kenta" or hero_def.id == &"ten"
+	Silhouette.build_hero(visual_root, body_color, hero_id)
+	_apply_visual_tint(visual_root)
+	_refresh_visual_cache()
+	_cache_rig()
 
 	_build_range_ring()
 	_build_target_ring()
@@ -81,34 +89,37 @@ func _build_collision() -> void:
 
 func _build_visuals() -> void:
 	_torso = MeshInstance3D.new()
+	_torso.name = "Torso"
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.62, 0.85, 0.42)
 	_torso.mesh = bm
 	_torso.position.y = 0.85
 	_torso.material_override = MatLib.solid(body_color)
-	add_child(_torso)
+	_pose_root.add_child(_torso)
 
 	var head := MeshInstance3D.new()
+	head.name = "Head"
 	var sm := SphereMesh.new()
 	sm.radius = 0.26
 	sm.height = 0.52
 	head.mesh = sm
 	head.position.y = 1.5
 	head.material_override = MatLib.solid(body_color.lightened(0.25))
-	add_child(head)
+	_pose_root.add_child(head)
 
 	var cloak := MeshInstance3D.new()
+	cloak.name = "Cloak"
 	var cm := BoxMesh.new()
 	cm.size = Vector3(0.92, 0.16, 0.56)
 	cloak.mesh = cm
 	cloak.position.y = 1.24
 	cloak.material_override = MatLib.solid(body_color.darkened(0.4))
-	add_child(cloak)
+	_pose_root.add_child(cloak)
 
 
 func _build_range_ring() -> void:
 	_range_ring = Fx.ring_node(attack_range, Color(0.45, 0.7, 1.0, 0.22))
-	_range_ring.position = Vector3(0.0, 0.015, 0.0)
+	_range_ring.position = Vector3(0.0, 0.03, 0.0)
 	add_child(_range_ring)
 
 
@@ -121,6 +132,8 @@ func _build_target_ring() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if not alive:
+		return
 	if not is_player:
 		return
 
@@ -507,7 +520,7 @@ func _perform_attack(victim: Unit) -> void:
 
 	if hero_def != null and not hero_def.ranged:
 		victim.take_damage(damage, self)
-		Fx.flash(get_parent(), victim.global_position + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.9, 0.6))
+		Fx.hit_flash(get_parent(), victim.global_position + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.9, 0.6))
 	else:
 		var dir := victim.global_position - global_position
 		dir.y = 0.0
@@ -524,11 +537,6 @@ func _perform_attack(victim: Unit) -> void:
 		p.owner_unit = self
 		get_parent().add_child(p)
 		p.global_position = global_position + Vector3(0.0, 1.0, 0.0) + dir * 0.7
-
-	if _torso:
-		_torso.scale = Vector3(1.15, 0.95, 1.15)
-		var tw := create_tween()
-		tw.tween_property(_torso, "scale", Vector3.ONE, 0.12)
 
 
 func apply_net_action(action: String, data: Array) -> void:
@@ -573,6 +581,7 @@ func refresh_skin() -> void:
 	body_color = Catalog.skin_color(hero_def.id, Game.skin_index)
 	if visual_root:
 		_apply_visual_tint(visual_root)
+		Silhouette.apply_skin(visual_root, body_color)
 
 
 func _cycle_skin() -> void:
@@ -582,6 +591,7 @@ func _cycle_skin() -> void:
 	body_color = Catalog.skin_color(hero_def.id, Game.skin_index)
 	if visual_root:
 		_apply_visual_tint(visual_root)
+		Silhouette.apply_skin(visual_root, body_color)
 	Progress.set_skin(hero_def.id, Game.skin_index)
 	Sfx.play("click")
 
@@ -590,17 +600,31 @@ func _die(killer: Node) -> void:
 	if not alive:
 		return
 	alive = false
-	visible = false
 	collision_layer = 0
 	has_move_target = false
 	target = null
 	_preview_index = -1
 	if _preview:
 		_preview.clear_shapes()
+	if _target_ring:
+		_target_ring.visible = false
 	velocity = Vector3.ZERO
 	EventBus.unit_died.emit(self, killer)
 	died.emit(self)
+	Sfx.play("death")
+	_begin_death_visual()
 	_respawn_later()
+	_hide_after_death()
+
+
+func _hide_after_death() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	await tree.create_timer(DEATH_TIME + 0.06).timeout
+	if is_inside_tree() and not alive:
+		visible = false
+		_dying = false
 
 
 func _respawn_later() -> void:
@@ -613,8 +637,10 @@ func _respawn_later() -> void:
 	visible = true
 	collision_layer = 1
 	global_position = spawn_point
+	_reset_visual_state()
 	if _bar:
 		_bar.set_ratio(1.0)
+	call_deferred("_emit_spawn_ring")
 
 
 func restore_state(pos: Vector3, hp_value: float, mana_value: float) -> void:

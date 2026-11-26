@@ -14,9 +14,9 @@ main.tscn          Node3D + main.gd, инстанс Arena
 scenes/arena.tscn  environment, свет, пол, стены, укрытия, разметка
 menu.tscn          главное меню
 scripts/
-  core/            event_bus, game, save_game, mat_lib, camera_rig, fx
+  core/            event_bus, game, save_game, mat_lib, camera_rig, fx, env_kit, prop_flicker, music
   data/            AbilityDef, HeroDef, SpawnDef, EncounterStage, EncounterDef, Catalog
-  units/           Unit, Hero, Minion, Boss, Tower, HealthBar3D
+  units/           Unit, Hero, Minion, Boss, Tower, HealthBar3D, UnitSilhouette
   combat/          Projectile, Targeting
   abilities/       AbilityRuntime
   world/           EncounterRunner, MinionSpawner

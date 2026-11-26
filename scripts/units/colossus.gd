@@ -3,6 +3,7 @@ extends Unit
 ## Третий босс: медленный, много HP, раз в 7 секунд делает рывок по метке.
 
 const VISUAL := preload("res://scenes/units/boss_body.tscn")
+const Silhouette := preload("res://scripts/units/unit_silhouette.gd")
 
 var _retarget := 0.0
 var _charge_cd := 4.0
@@ -20,6 +21,13 @@ func _ready() -> void:
 	xp_reward = 600.0
 	visual_scene = VISUAL
 	super._ready()
+	if visual_root:
+		visual_root.scale = Vector3(1.22, 1.22, 1.22)
+	Silhouette.build_boss(visual_root, body_color, "colossus")
+	_apply_visual_tint(visual_root)
+	_refresh_visual_cache()
+	_cache_rig()
+	_add_aura(Color(0.5, 0.7, 1.0, 0.26), 1.6)
 
 
 func _tick_ai(delta: float) -> void:
@@ -48,12 +56,13 @@ func _charge(point: Vector3) -> void:
 	if offset.length() > 7.0:
 		landing = global_position + offset.normalized() * 7.0
 	landing.y = 0.0
+	_play_slam_anim(0.8)
 	Fx.ring(get_parent(), landing, 3.0, Color(0.7, 0.8, 1.0), 0.8)
 	await get_tree().create_timer(0.8).timeout
 	if not alive or not is_inside_tree():
 		return
 	global_position = landing
-	Fx.ring(get_parent(), landing, 3.0, Color(0.85, 0.9, 1.0), 0.3)
+	Fx.impact_ring(get_parent(), landing, 3.0, Color(0.85, 0.9, 1.0), 0.3)
 	for n in get_tree().get_nodes_in_group("units"):
 		if n is Unit:
 			var u := n as Unit

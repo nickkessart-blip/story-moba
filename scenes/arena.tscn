@@ -1,18 +1,40 @@
 [gd_scene load_steps=14 format=3]
 
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_arena"]
+sky_top_color = Color(0.025, 0.045, 0.085, 1)
+sky_horizon_color = Color(0.46, 0.29, 0.19, 1)
+sky_curve = 0.12
+sky_energy_multiplier = 0.9
+ground_bottom_color = Color(0.012, 0.018, 0.026, 1)
+ground_horizon_color = Color(0.17, 0.13, 0.11, 1)
+ground_curve = 0.12
+sun_angle_max = 18.0
+sun_curve = 0.1
+sun_energy_multiplier = 1.1
+
+[sub_resource type="Sky" id="Sky_arena"]
+sky_material = SubResource("SkyMat_arena")
+
 [sub_resource type="Environment" id="Env_arena"]
-background_mode = 1
-background_color = Color(0.07, 0.09, 0.11, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.55, 0.65, 0.75, 1)
-ambient_light_energy = 0.75
+background_mode = 2
+sky = SubResource("Sky_arena")
+ambient_light_source = 3
+ambient_light_color = Color(0.28, 0.42, 0.52, 1)
+ambient_light_energy = 0.58
+reflected_light_source = 2
+tonemap_mode = 2
+tonemap_exposure = 0.95
 fog_enabled = true
-fog_light_color = Color(0.07, 0.09, 0.11, 1)
-fog_density = 0.012
+fog_light_color = Color(0.3, 0.24, 0.2, 1)
+fog_light_energy = 0.7
+fog_sun_scatter = 0.15
+fog_density = 0.026
+fog_aerial_perspective = 0.25
+fog_sky_affect = 0.45
 
 [sub_resource type="StandardMaterial3D" id="Mat_ground"]
-albedo_color = Color(0.17, 0.22, 0.19, 1)
-roughness = 0.95
+albedo_color = Color(0.42, 0.5, 0.4, 1)
+roughness = 0.97
 
 [sub_resource type="PlaneMesh" id="Mesh_ground"]
 size = Vector2(40, 24)
@@ -21,8 +43,8 @@ size = Vector2(40, 24)
 size = Vector3(40, 0.5, 24)
 
 [sub_resource type="StandardMaterial3D" id="Mat_wall"]
-albedo_color = Color(0.12, 0.15, 0.14, 1)
-roughness = 0.95
+albedo_color = Color(0.34, 0.38, 0.36, 1)
+roughness = 0.98
 
 [sub_resource type="BoxMesh" id="Mesh_wall_ns"]
 size = Vector3(42, 2, 1)
@@ -42,13 +64,6 @@ size = Vector3(2, 2, 2)
 [sub_resource type="BoxShape3D" id="Shape_cover"]
 size = Vector3(2, 2, 2)
 
-[sub_resource type="StandardMaterial3D" id="Mat_stripe"]
-albedo_color = Color(0.24, 0.3, 0.26, 1)
-roughness = 0.95
-
-[sub_resource type="BoxMesh" id="Mesh_stripe"]
-size = Vector3(36, 0.02, 0.07)
-
 [node name="Arena" type="Node3D"]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
@@ -56,7 +71,9 @@ environment = SubResource("Env_arena")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.959931, -0.610865, 0)
-light_energy = 1.0
+light_color = Color(1, 0.72, 0.44, 1)
+light_energy = 1.05
+light_specular = 0.25
 shadow_enabled = false
 
 [node name="Ground" type="StaticBody3D" parent="."]
@@ -130,13 +147,3 @@ mesh = SubResource("Mesh_cover")
 material_override = SubResource("Mat_wall")
 [node name="Collision" type="CollisionShape3D" parent="Cover4"]
 shape = SubResource("Shape_cover")
-
-[node name="Stripe1" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.011, -1.8)
-mesh = SubResource("Mesh_stripe")
-material_override = SubResource("Mat_stripe")
-
-[node name="Stripe2" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.011, 1.8)
-mesh = SubResource("Mesh_stripe")
-material_override = SubResource("Mat_stripe")

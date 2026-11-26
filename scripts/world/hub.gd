@@ -16,9 +16,10 @@ var _missions: Array[String] = []
 var _pylons: Array[Dictionary] = []
 var _near := ""
 var _npc_pos := Vector3(-4.0, 0.0, 3.5)
-var _gate_pos := Vector3(0.0, 0.0, -15.0)
+var _gate_pos := Vector3(0.0, 0.0, -11.0)
 var _prompt: Label
 var _status: Label
+var _prompt_panel: Panel
 
 
 func _ready() -> void:
@@ -28,21 +29,36 @@ func _ready() -> void:
 	for id in (CAMP_MISSIONS if region == "camp" else RUINS_MISSIONS):
 		_missions.append(str(id))
 	_spawn_player()
+	_build_environment()
 	_spawn_pylons()
-	_spawn_campfire()
-	_spawn_props()
 	_spawn_npc()
 	_spawn_gate()
 	_build_ui()
-	Music.play_calm()
+	Music.play_hub(region == "ruins")
 
 	var capture := OS.get_environment("CAPTURE")
 	if capture != "":
-		await get_tree().create_timer(1.4).timeout
+		var delay := 1.4
+		var raw := OS.get_environment("CAPTURE_DELAY")
+		if raw != "" and raw.is_valid_float():
+			delay = maxf(raw.to_float(), 0.05)
+		await get_tree().create_timer(delay).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(capture)
 		print("CAPTURE %s" % capture)
 		get_tree().quit()
+
+
+## Окружение хаба: небо/туман по региону, камень и процедурный декор EnvKit.
+## Лагерь тёплый (шатры, костёр, фонари), руины холодные (алтарь, обломки, руны).
+func _build_environment() -> void:
+	var arena := get_node_or_null("Arena")
+	if arena != null:
+		var world_env := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
+		EnvKit.apply_environment(world_env, region)
+		EnvKit.apply_base_style(arena, region)
+	EnvKit.apply_lights(self, region)
+	EnvKit.build_hub(self, region, _gate_pos)
 
 
 func _spawn_player() -> void:
@@ -52,11 +68,11 @@ func _spawn_player() -> void:
 	player.is_player = true
 	player.is_local = true
 	add_child(player)
-	player.global_position = Vector3(0.0, 0.0, 6.0)
+	player.global_position = Vector3(0.0, 0.0, 2.5)
 
 	camera = CameraRig.new()
 	camera.target = player
-	camera.offset = Vector3(0.0, 12.0, 9.0)
+	camera.offset = Vector3(0.0, 15.5, 12.0)
 	add_child(camera)
 
 	for cover in ["Cover1", "Cover2", "Cover3", "Cover4"]:
@@ -67,11 +83,13 @@ func _spawn_player() -> void:
 
 func _spawn_pylons() -> void:
 	var count := _missions.size()
-	var center := Vector3(0.0, 0.0, -5.0)
+	var center := Vector3(0.0, 0.0, -4.5)
+	# Угол смещён так, чтобы обелиски не вставали в проход к воротам.
+	var angle_offset := PI * 0.25 if region == "camp" else PI * 0.5
 	for i in count:
 		var id: String = _missions[i]
-		var angle := TAU * float(i) / float(count) + PI * 0.25
-		var pos := center + Vector3(cos(angle) * 8.0, 0.0, sin(angle) * 8.0)
+		var angle := TAU * float(i) / float(count) + angle_offset
+		var pos := center + Vector3(cos(angle) * 7.0, 0.0, sin(angle) * 7.0)
 		var color: Color = COLORS[i % COLORS.size()]
 
 		var base := MeshInstance3D.new()
@@ -80,9 +98,13 @@ func _spawn_pylons() -> void:
 		bm.bottom_radius = 0.75
 		bm.height = 1.2
 		base.mesh = bm
-		base.material_override = MatLib.solid(Color(0.12, 0.14, 0.16))
+		base.material_override = EnvKit.rock_material(region)
 		add_child(base)
 		base.global_position = pos + Vector3(0.0, 0.6, 0.0)
+
+		var base_ring := Fx.ring_node(0.95, Color(color.r, color.g, color.b, 0.32))
+		add_child(base_ring)
+		base_ring.global_position = pos + Vector3(0.0, 0.035, 0.0)
 
 		var crystal := MeshInstance3D.new()
 		var cm := SphereMesh.new()
@@ -116,88 +138,6 @@ func _spawn_pylons() -> void:
 		quest_ring.global_position = pos + Vector3(0.0, 0.03, 0.0)
 		quest_ring.visible = false
 		_pylons[_pylons.size() - 1]["ring"] = quest_ring
-
-
-func _spawn_campfire() -> void:
-	var base := MeshInstance3D.new()
-	var bm := CylinderMesh.new()
-	bm.top_radius = 0.9
-	bm.bottom_radius = 1.1
-	bm.height = 0.2
-	base.mesh = bm
-	base.material_override = MatLib.solid(Color(0.1, 0.1, 0.11))
-	add_child(base)
-	base.global_position = Vector3(0.0, 0.1, 0.0)
-
-	var flame := MeshInstance3D.new()
-	var fm := SphereMesh.new()
-	fm.radius = 0.45
-	fm.height = 0.9
-	flame.mesh = fm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.55, 0.2)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.45, 0.1)
-	mat.emission_energy_multiplier = 1.4
-	flame.material_override = mat
-	add_child(flame)
-	flame.global_position = Vector3(0.0, 0.7, 0.0)
-	flame.name = "Flame"
-
-
-func _spawn_props() -> void:
-	var crystal_color := Color(0.35, 0.9, 0.85) if region == "camp" else Color(0.75, 0.4, 1.0)
-	var braziers := [
-		Vector3(-7.0, 0.0, 0.0), Vector3(7.0, 0.0, 0.0),
-		Vector3(-7.0, 0.0, -9.0), Vector3(7.0, 0.0, -9.0),
-	]
-	for pos in braziers:
-		var base := MeshInstance3D.new()
-		var bm := CylinderMesh.new()
-		bm.top_radius = 0.35
-		bm.bottom_radius = 0.5
-		bm.height = 0.9
-		base.mesh = bm
-		base.material_override = MatLib.solid(Color(0.14, 0.13, 0.12))
-		add_child(base)
-		base.global_position = pos + Vector3(0.0, 0.45, 0.0)
-
-		var flame := MeshInstance3D.new()
-		var fm := SphereMesh.new()
-		fm.radius = 0.22
-		fm.height = 0.44
-		flame.mesh = fm
-		var fm_mat := StandardMaterial3D.new()
-		fm_mat.albedo_color = Color(1.0, 0.55, 0.2)
-		fm_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fm_mat.emission_enabled = true
-		fm_mat.emission = Color(1.0, 0.5, 0.15)
-		fm_mat.emission_energy_multiplier = 1.0
-		flame.material_override = fm_mat
-		add_child(flame)
-		flame.global_position = pos + Vector3(0.0, 1.05, 0.0)
-
-	var shards := [
-		Vector3(-13.0, 0.0, -4.0), Vector3(13.0, 0.0, -4.0),
-		Vector3(-9.0, 0.0, -16.0), Vector3(9.0, 0.0, -16.0),
-	]
-	for i in shards.size():
-		var pos: Vector3 = shards[i]
-		var shard := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(0.5, 2.2, 0.5)
-		shard.mesh = sm
-		shard.rotation_degrees = Vector3(0.0, float(i) * 37.0, 12.0)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = crystal_color
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.emission_enabled = true
-		mat.emission = crystal_color
-		mat.emission_energy_multiplier = 0.6
-		shard.material_override = mat
-		add_child(shard)
-		shard.global_position = pos + Vector3(0.0, 1.1, 0.0)
 
 
 func _spawn_npc() -> void:
@@ -242,12 +182,13 @@ func _spawn_npc() -> void:
 
 
 func _spawn_gate() -> void:
+	var gate_mat := EnvKit.cover_material(region)
 	for side in [-1.0, 1.0]:
 		var pillar := MeshInstance3D.new()
 		var pm := BoxMesh.new()
 		pm.size = Vector3(0.6, 3.0, 0.6)
 		pillar.mesh = pm
-		pillar.material_override = MatLib.solid(Color(0.16, 0.18, 0.2))
+		pillar.material_override = gate_mat
 		add_child(pillar)
 		pillar.global_position = _gate_pos + Vector3(1.7 * side, 1.5, 0.0)
 
@@ -255,9 +196,13 @@ func _spawn_gate() -> void:
 	var lm := BoxMesh.new()
 	lm.size = Vector3(4.2, 0.5, 0.7)
 	lintel.mesh = lm
-	lintel.material_override = MatLib.solid(Color(0.2, 0.22, 0.25))
+	lintel.material_override = gate_mat
 	add_child(lintel)
 	lintel.global_position = _gate_pos + Vector3(0.0, 3.0, 0.0)
+
+	# Мягкое свечение портала: emissive-квад, без источника света.
+	var portal_color := Color(0.95, 0.72, 0.30) if region == "camp" else Color(0.66, 0.42, 1.0)
+	EnvKit.add_portal(self, _gate_pos, portal_color, 2.7, 2.4)
 
 	var label := Label3D.new()
 	label.text = "В РУИНЫ" if region == "camp" else "В ЛАГЕРЬ"
@@ -308,16 +253,32 @@ func _build_ui() -> void:
 	layer.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	var top_panel := Panel.new()
+	top_panel.position = Vector2(14, 10)
+	top_panel.size = Vector2(600, 94)
+	top_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top_style := StyleBoxFlat.new()
+	top_style.bg_color = Color(0.015, 0.025, 0.038, 0.50)
+	top_style.border_color = Color(0.42, 0.52, 0.62, 0.24)
+	top_style.set_border_width_all(1)
+	top_style.set_corner_radius_all(10)
+	top_style.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	top_style.shadow_size = 8
+	top_panel.add_theme_stylebox_override("panel", top_style)
+	root.add_child(top_panel)
+
 	var title := Label.new()
 	title.text = "ЛАГЕРЬ" if region == "camp" else "РУИНЫ"
 	title.position = Vector2(24, 18)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
 	root.add_child(title)
 
 	_status = Label.new()
 	_status.position = Vector2(24, 54)
-	_status.add_theme_font_size_override("font_size", 14)
+	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status.add_theme_font_size_override("font_size", 13)
 	_status.add_theme_color_override("font_color", Color(0.7, 0.75, 0.8))
 	root.add_child(_status)
 	_update_status()
@@ -325,13 +286,30 @@ func _build_ui() -> void:
 	var hint := Label.new()
 	hint.text = "ПКМ — идти · Пробел — войти · K — скины · M — меню"
 	hint.position = Vector2(24, 78)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.65))
 	root.add_child(hint)
 
+	_prompt_panel = Panel.new()
+	_prompt_panel.position = Vector2(330, 630)
+	_prompt_panel.size = Vector2(620, 54)
+	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var prompt_style := StyleBoxFlat.new()
+	prompt_style.bg_color = Color(0.02, 0.03, 0.045, 0.72)
+	prompt_style.border_color = Color(0.88, 0.70, 0.34, 0.55)
+	prompt_style.set_border_width_all(1)
+	prompt_style.set_corner_radius_all(10)
+	prompt_style.shadow_color = Color(0.0, 0.0, 0.0, 0.40)
+	prompt_style.shadow_size = 8
+	_prompt_panel.add_theme_stylebox_override("panel", prompt_style)
+	_prompt_panel.visible = false
+	root.add_child(_prompt_panel)
+
 	_prompt = Label.new()
 	_prompt.position = Vector2(340, 640)
 	_prompt.size = Vector2(600, 36)
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt.add_theme_font_size_override("font_size", 20)
 	_prompt.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
@@ -377,11 +355,6 @@ func _update_status() -> void:
 func _process(_delta: float) -> void:
 	if player == null:
 		return
-	var flame := get_node_or_null("Flame")
-	if flame != null:
-		var s := 1.0 + sin(Time.get_ticks_msec() * 0.008) * 0.08
-		flame.scale = Vector3(s, s, s)
-
 	var near := ""
 	if player.global_position.distance_to(_gate_pos) < 3.0:
 		near = "gate"
@@ -398,6 +371,7 @@ func _process(_delta: float) -> void:
 	if near != _near:
 		_near = near
 		_prompt.visible = near != ""
+		_prompt_panel.visible = near != ""
 		match near:
 			"gate":
 				_prompt.text = "Пробел — в руины" if _gate_unlocked() else "Нужно пройти 4 миссии"

@@ -14,6 +14,7 @@ var start_stage := 0
 
 func _ready() -> void:
 	Net.reset_ids()
+	_build_environment()
 	_warmup()
 	_spawn_heroes()
 	_spawn_towers()
@@ -34,7 +35,7 @@ func _ready() -> void:
 	if Game.net_mode == "solo":
 		player.apply_modifier(Game.modifier)
 		hud.set_modifier(str(Game.modifier.get("title", "")))
-	Music.play_battle()
+	Music.play_mission(Game.selected_mission_id)
 	Telemetry.begin(Game.selected_mission_id, Game.selected_hero_id)
 	Telemetry.event("start", {"mission": Game.selected_mission_id, "hero": Game.selected_hero_id})
 
@@ -66,12 +67,29 @@ func _ready() -> void:
 
 
 func _capture_frame(path: String) -> void:
-	await get_tree().create_timer(3.0).timeout
+	var delay := 3.0
+	var raw := OS.get_environment("CAPTURE_DELAY")
+	if raw != "" and raw.is_valid_float():
+		delay = maxf(raw.to_float(), 0.05)
+	await get_tree().create_timer(delay).timeout
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
 	print("CAPTURE %s" % path)
 	get_tree().quit()
+
+
+## Арена: процедурное небо/туман, камень, дорожки, стены, факелы и пропы.
+## Декор — только меши и MultiMesh без коллизий, проходы и спавны свободны.
+func _build_environment() -> void:
+	var arena := get_node_or_null("Arena")
+	if arena == null:
+		return
+	var world_env := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	EnvKit.apply_environment(world_env, "arena")
+	EnvKit.apply_lights(self, "arena")
+	EnvKit.apply_base_style(arena, "arena")
+	EnvKit.build_arena_decor(self, Game.selected_mission_id)
 
 
 func _warmup() -> void:

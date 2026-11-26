@@ -1,27 +1,3 @@
-[gd_scene load_steps=4 format=3]
-
-[sub_resource type="BoxMesh" id="Box_torso"]
-size = Vector3(0.62, 0.85, 0.42)
-
-[sub_resource type="SphereMesh" id="Sphere_head"]
-radius = 0.26
-height = 0.52
-
-[sub_resource type="BoxMesh" id="Box_cloak"]
-size = Vector3(0.92, 0.16, 0.56)
+[gd_scene load_steps=1 format=3]
 
 [node name="HeroBody" type="Node3D"]
-
-[node name="Torso" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
-mesh = SubResource("Box_torso")
-
-[node name="Head" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
-mesh = SubResource("Sphere_head")
-metadata/tint = 1.25
-
-[node name="Cloak" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.24, 0)
-mesh = SubResource("Box_cloak")
-metadata/tint = 0.6

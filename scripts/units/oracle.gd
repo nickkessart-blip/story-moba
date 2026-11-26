@@ -3,6 +3,7 @@ extends Unit
 ## Второй босс: дальний бой и метки по площади. Учит выходить из телеграфа.
 
 const VISUAL := preload("res://scenes/units/boss_body.tscn")
+const Silhouette := preload("res://scripts/units/unit_silhouette.gd")
 const MARK_RADIUS := 3.0
 const MARK_DAMAGE := 80.0
 const MARK_INTERVAL := 5.0
@@ -22,6 +23,15 @@ func _ready() -> void:
 	xp_reward = 500.0
 	visual_scene = VISUAL
 	super._ready()
+	if visual_root:
+		visual_root.scale = Vector3(0.92, 0.92, 0.92)
+	hover_height = 0.22
+	_attack_style = 1
+	Silhouette.build_boss(visual_root, body_color, "oracle")
+	_apply_visual_tint(visual_root)
+	_refresh_visual_cache()
+	_cache_rig()
+	_add_aura(Color(0.78, 0.42, 1.0, 0.3), 1.3)
 
 
 func _tick_ai(delta: float) -> void:
@@ -64,10 +74,12 @@ func _perform_attack(victim: Unit) -> void:
 
 
 func _mark(point: Vector3) -> void:
+	_play_attack_anim()
 	Fx.ring(get_parent(), point, MARK_RADIUS, Color(0.8, 0.4, 1.0), 1.2)
 	await get_tree().create_timer(1.2).timeout
 	if not alive or not is_inside_tree():
 		return
+	Fx.impact_ring(get_parent(), point, MARK_RADIUS * 0.7, Color(0.85, 0.45, 1.0), 0.28)
 	for n in get_tree().get_nodes_in_group("units"):
 		if n is Unit:
 			var u := n as Unit

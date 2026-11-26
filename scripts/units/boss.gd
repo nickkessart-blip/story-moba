@@ -7,11 +7,13 @@ extends Unit
 @export var slam_damage := 80.0
 @export var slam_interval := 6.0
 @export var telegraph_time := 1.15
+@export var display_name := "Страж"
 
 var _retarget := 0.0
 var _slam_cd := 3.0
 
 const VISUAL := preload("res://scenes/units/boss_body.tscn")
+const Silhouette := preload("res://scripts/units/unit_silhouette.gd")
 
 
 func _ready() -> void:
@@ -25,6 +27,13 @@ func _ready() -> void:
 	xp_reward = 450.0
 	visual_scene = VISUAL
 	super._ready()
+	Silhouette.build_boss(visual_root, body_color, "boss")
+	_apply_visual_tint(visual_root)
+	_refresh_visual_cache()
+	_cache_rig()
+	# Сигнал добавляет UI-агент; проверка не даёт упасть, если он ещё не подключён.
+	if EventBus.has_signal("boss_engaged"):
+		EventBus.boss_engaged.emit(display_name)
 
 
 func _build_collision() -> void:
@@ -39,21 +48,23 @@ func _build_collision() -> void:
 
 func _build_visuals() -> void:
 	var torso := MeshInstance3D.new()
+	torso.name = "Torso"
 	var bm := BoxMesh.new()
 	bm.size = Vector3(1.3, 1.7, 0.95)
 	torso.mesh = bm
 	torso.position.y = 1.1
 	torso.material_override = MatLib.solid(body_color)
-	add_child(torso)
+	_pose_root.add_child(torso)
 
 	var head := MeshInstance3D.new()
+	head.name = "Head"
 	var sm := SphereMesh.new()
 	sm.radius = 0.42
 	sm.height = 0.84
 	head.mesh = sm
 	head.position.y = 2.15
 	head.material_override = MatLib.solid(body_color.lightened(0.2))
-	add_child(head)
+	_pose_root.add_child(head)
 
 	for side in [-1.0, 1.0]:
 		var horn := MeshInstance3D.new()
@@ -63,7 +74,7 @@ func _build_visuals() -> void:
 		horn.position = Vector3(0.3 * side, 2.45, 0.0)
 		horn.rotation_degrees = Vector3(0.0, 0.0, -18.0 * side)
 		horn.material_override = MatLib.solid(Color(0.95, 0.9, 0.75))
-		add_child(horn)
+		_pose_root.add_child(horn)
 
 
 func _tick_ai(delta: float) -> void:
@@ -88,10 +99,12 @@ func _tick_ai(delta: float) -> void:
 
 
 func _slam() -> void:
+	_play_slam_anim(telegraph_time)
 	Fx.ring(get_parent(), global_position, slam_radius, Color(1.0, 0.3, 0.2), telegraph_time)
 	await get_tree().create_timer(telegraph_time).timeout
 	if not alive or not is_inside_tree():
 		return
+	Fx.impact_ring(get_parent(), global_position, slam_radius * 0.85, Color(1.0, 0.42, 0.2), 0.32)
 	for n in get_tree().get_nodes_in_group("units"):
 		if n is Unit:
 			var u := n as Unit

@@ -4,8 +4,13 @@ extends Unit
 ## Башни не бьют башни — иначе матч заканчивался бы сам за 30 секунд.
 
 var _retarget := 0.0
+var _crystal: MeshInstance3D
+var _crystal_pivot: Node3D
+var _orbit: Node3D
+var _pulse := 0.0
 
 const VISUAL := preload("res://scenes/units/tower_body.tscn")
+const Silhouette := preload("res://scripts/units/unit_silhouette.gd")
 
 
 func _ready() -> void:
@@ -18,12 +23,33 @@ func _ready() -> void:
 	body_radius = 0.9
 	xp_reward = 250.0
 	visual_scene = VISUAL
+	lock_facing = true
 	super._ready()
+
+	Silhouette.build_tower(visual_root, body_color)
+	_apply_visual_tint(visual_root)
+	_refresh_visual_cache()
+	_cache_rig()
+	_crystal = visual_root.find_child("Crystal", true, false) as MeshInstance3D
+	_crystal_pivot = visual_root.find_child("CrystalPivot", true, false) as Node3D
+	_orbit = visual_root.find_child("Orbit", true, false) as Node3D
 
 	var ring_color := Color(0.35, 0.55, 1.0, 0.12) if team == 0 else Color(1.0, 0.4, 0.3, 0.14)
 	var range_ring := Fx.ring_node(attack_range, ring_color)
-	range_ring.position.y = 0.015
+	range_ring.position.y = 0.03
 	add_child(range_ring)
+
+
+func _tick_anim(delta: float) -> void:
+	super._tick_anim(delta)
+	_pulse = maxf(_pulse - delta * 3.5, 0.0)
+	if _crystal != null:
+		var s := 1.0 + sin(_anim_t * 2.1) * 0.055 + _pulse * 0.28
+		_crystal.scale = Vector3(s, s, s)
+	if _crystal_pivot != null:
+		_crystal_pivot.position.y = 3.1 + sin(_anim_t * 1.7) * 0.07
+	if _orbit != null:
+		_orbit.rotation.y += delta * 0.55
 
 
 func _build_collision() -> void:
@@ -45,7 +71,7 @@ func _build_visuals() -> void:
 	base.mesh = bm
 	base.position.y = 0.3
 	base.material_override = MatLib.solid(Color(0.25, 0.27, 0.3))
-	add_child(base)
+	_pose_root.add_child(base)
 
 	var shaft := MeshInstance3D.new()
 	var sm := CylinderMesh.new()
@@ -55,16 +81,17 @@ func _build_visuals() -> void:
 	shaft.mesh = sm
 	shaft.position.y = 1.7
 	shaft.material_override = MatLib.solid(body_color)
-	add_child(shaft)
+	_pose_root.add_child(shaft)
 
 	var crystal := MeshInstance3D.new()
+	crystal.name = "Crystal"
 	var cm := SphereMesh.new()
 	cm.radius = 0.45
 	cm.height = 0.9
 	crystal.mesh = cm
 	crystal.position.y = 3.1
 	crystal.material_override = MatLib.solid(body_color.lightened(0.45))
-	add_child(crystal)
+	_pose_root.add_child(crystal)
 
 
 ## Правило AshVeil: без союзной волны герой бьёт строение на 45%.
@@ -115,6 +142,7 @@ func _pick_target() -> Unit:
 
 
 func _shoot(victim: Unit) -> void:
+	_pulse = 1.0
 	var p := Projectile.new()
 	p.team = team
 	p.damage = attack_damage
