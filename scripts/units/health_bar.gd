@@ -21,6 +21,13 @@ var _shown := 1.0
 var _lag_ratio := 1.0
 var _hold := 0.0
 var _last_color := Color(0.0, 0.0, 0.0, 0.0)
+var _compact := false
+
+
+func set_compact(value := true) -> void:
+	_compact = value
+	if _lag != null:
+		_lag.visible = not value
 
 
 func set_team_color(team: int) -> void:
@@ -87,8 +94,9 @@ func _apply_widths() -> void:
 	_fill.scale.x = fw
 	_fill.position.x = -(WIDTH - WIDTH * fw) * 0.5
 	var lw := maxf(_lag_ratio, 0.001)
-	_lag.scale.x = lw
-	_lag.position.x = -(WIDTH - WIDTH * lw) * 0.5
+	if not _compact:
+		_lag.scale.x = lw
+		_lag.position.x = -(WIDTH - WIDTH * lw) * 0.5
 
 
 func _apply_color() -> void:

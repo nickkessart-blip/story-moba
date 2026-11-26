@@ -354,8 +354,10 @@ func _process(delta: float) -> void:
 		return
 	_acc = 0.0
 	if _minimap != null:
-		_minimap.local_hero = player
-		_minimap.queue_redraw()
+		_minimap.visible = Settings.minimap
+		if Settings.minimap:
+			_minimap.local_hero = player
+			_minimap.refresh()
 
 	if _toast_time > 0.0:
 		_toast_time -= 0.1

@@ -1,36 +1,50 @@
 class_name Minimap
 extends Control
-## Лёгкая схема арены: без второго вьюпорта и рендер-таргета.
-## Точки юнитов, квадраты башен, золотое кольцо своего героя. Обновляется HUD'ом 10 Гц.
+## Лёгкая схема арены: одна текстура, обновляется 10 Гц. Без второго вьюпорта.
+## Раньше каждая точка была отдельной draw-командой; теперь один draw на кадр.
 
+const W := 164
+const H := 110
+const PAD := 5
 const ARENA := Vector2(40.0, 24.0)
-const PAD := 5.0
 const ALLY := Color(0.45, 0.72, 1.0)
 const ENEMY := Color(1.0, 0.42, 0.32)
 const GOLD := Color(0.98, 0.82, 0.38)
+const BG := Color(0.02, 0.034, 0.048)
+const BORDER := Color(0.52, 0.43, 0.18)
+const LANE := Color(0.11, 0.15, 0.14)
+const CENTER := Color(0.16, 0.28, 0.26)
 
 var local_hero: Hero
+
+var _image: Image
+var _texture: ImageTexture
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(164, 110)
+	custom_minimum_size = Vector2(W, H)
+	size = Vector2(W, H)
+	_image = Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	_texture = ImageTexture.create_from_image(_image)
+	refresh()
 
 
-func _draw() -> void:
-	var w := maxf(size.x - PAD * 2.0, 1.0)
-	var h := maxf(size.y - PAD * 2.0, 1.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.028, 0.04, 0.82), true)
-	draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), Color(0.85, 0.7, 0.3, 0.45), false, 1.0)
-
-	# Центральная площадь и боковые линии.
-	var mid := _map(Vector3.ZERO)
-	draw_circle(mid, 6.0, Color(0.3, 0.55, 0.5, 0.16))
-	var lane := Color(0.3, 0.4, 0.36, 0.18)
+func refresh() -> void:
+	if _image == null:
+		return
+	_image.fill(BG)
+	# Рамка.
+	_image.fill_rect(Rect2i(0, 0, W, 1), BORDER)
+	_image.fill_rect(Rect2i(0, H - 1, W, 1), BORDER)
+	_image.fill_rect(Rect2i(0, 0, 1, H), BORDER)
+	_image.fill_rect(Rect2i(W - 1, 0, 1, H), BORDER)
+	# Боковые линии и центральная площадь.
 	for z in [-6.2, 6.2]:
-		var a := _map(Vector3(-19.0, 0.0, z))
-		var b := _map(Vector3(19.0, 0.0, z))
-		draw_line(a, b, lane, 2.0)
+		var y := int(_map(Vector3(0.0, 0.0, z)).y)
+		_image.fill_rect(Rect2i(PAD, y, W - PAD * 2, 1), LANE)
+	var mid := _map(Vector3.ZERO)
+	_image.fill_rect(Rect2i(int(mid.x) - 4, int(mid.y) - 4, 9, 9), CENTER)
 
 	for n in get_tree().get_nodes_in_group("units"):
 		if not (n is Unit):
@@ -39,31 +53,38 @@ func _draw() -> void:
 		if not u.alive:
 			continue
 		var p := _map(u.global_position)
+		var px := int(p.x)
+		var py := int(p.y)
 		if u is Tower:
-			draw_rect(Rect2(p - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), _team_color(u.team, 0.9))
+			_image.fill_rect(Rect2i(px - 2, py - 2, 5, 5), _team_color(u.team, false))
 		elif u is Boss or u is Colossus or u is Oracle:
-			draw_circle(p, 4.2, Color(1.0, 0.5, 0.2, 0.9))
-			draw_circle(p, 5.6, Color(1.0, 0.35, 0.2, 0.35))
+			_image.fill_rect(Rect2i(px - 2, py - 2, 5, 5), Color(0.95, 0.5, 0.2))
 		elif u is Hero:
-			var color := _team_color(u.team, 0.95)
-			draw_circle(p, 3.2, color)
-			if u == local_hero:
-				draw_arc(p, 5.2, 0.0, TAU, 16, GOLD, 1.5)
+			var color := GOLD if u == local_hero else _team_color(u.team, false)
+			_image.fill_rect(Rect2i(px - 1, py - 1, 3, 3), color)
 		else:
-			var r := 1.8 if (u is Minion and (u as Minion).tier >= 4.0) else 1.25
-			draw_circle(p, r, _team_color(u.team, 0.72))
+			var elite := u is Minion and (u as Minion).tier >= 4.0
+			var r := 1 if elite else 0
+			_image.fill_rect(Rect2i(px - r, py - r, 2 * r + 1, 2 * r + 1), _team_color(u.team, true))
+	_texture.update(_image)
+	queue_redraw()
 
-	draw_circle(_map(Vector3.ZERO), 1.6, Color(1.0, 0.9, 0.5, 0.8))
+
+func _draw() -> void:
+	if _texture != null:
+		draw_texture_rect(_texture, Rect2(Vector2.ZERO, size), false)
 
 
-func _team_color(team: int, alpha: float) -> Color:
+func _team_color(team: int, faded: bool) -> Color:
 	var c := ALLY if team == 0 else ENEMY
-	return Color(c.r, c.g, c.b, alpha)
+	if faded:
+		c = c.darkened(0.18)
+	return c
 
 
 func _map(pos: Vector3) -> Vector2:
-	var w := maxf(size.x - PAD * 2.0, 1.0)
-	var h := maxf(size.y - PAD * 2.0, 1.0)
+	var w := float(W - PAD * 2)
+	var h := float(H - PAD * 2)
 	var x := clampf((pos.x + ARENA.x * 0.5) / ARENA.x, 0.0, 1.0)
 	var z := clampf((pos.z + ARENA.y * 0.5) / ARENA.y, 0.0, 1.0)
 	return Vector2(PAD + x * w, PAD + z * h)

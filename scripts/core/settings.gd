@@ -12,10 +12,26 @@ var music := 0.8
 var sfx := 0.85
 var ambience := 0.7
 var shake := 1.0
+var fps_cap := 0
+var particles := 1.0
+var minimap := true
+var fog := true
+var render_scale := 1.0
 
 
 func _ready() -> void:
 	_load()
+	# QA-переопределения для замеров без записи настроек.
+	var qa_scale := OS.get_environment("QA_SCALE")
+	if qa_scale != "" and qa_scale.is_valid_float():
+		render_scale = clampf(qa_scale.to_float(), 0.5, 1.0)
+	if OS.get_environment("QA_NO_FOG") == "1":
+		fog = false
+	if OS.get_environment("QA_LOW_PARTICLES") == "1":
+		particles = 0.5
+	var qa_fps := OS.get_environment("QA_FPS")
+	if qa_fps != "" and qa_fps.is_valid_int():
+		fps_cap = clampi(qa_fps.to_int(), 0, 240)
 	_ensure_buses()
 	_apply()
 
@@ -44,11 +60,59 @@ func set_shake(value: bool) -> void:
 	_save()
 
 
+func set_fps_cap(value: int) -> void:
+	fps_cap = clampi(value, 0, 240)
+	_apply()
+	_save()
+
+
+func set_particles(value: float) -> void:
+	particles = 1.0 if value >= 0.75 else 0.5
+	_save()
+
+
+func set_minimap(enabled: bool) -> void:
+	minimap = enabled
+	changed.emit()
+	_save()
+
+
+func set_fog(enabled: bool) -> void:
+	fog = enabled
+	changed.emit()
+	_save()
+
+
+func set_render_scale(value: float) -> void:
+	render_scale = clampf(value, 0.5, 1.0)
+	_apply()
+	_save()
+
+
+func apply_preset(low: bool) -> void:
+	if low:
+		render_scale = 0.6
+		fog = false
+		particles = 0.5
+		fps_cap = 60
+	else:
+		render_scale = 1.0
+		fog = true
+		particles = 1.0
+		fps_cap = 0
+	_apply()
+	_save()
+
+
 func _apply() -> void:
 	_ensure_buses()
 	_set_bus("Music", music)
 	_set_bus("SFX", sfx)
 	_set_bus("Ambience", ambience)
+	Engine.max_fps = fps_cap
+	var vp := get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = render_scale
 	changed.emit()
 
 
@@ -86,6 +150,11 @@ func _load() -> void:
 	sfx = clampf(float(data.get("sfx", sfx)), 0.0, 1.0)
 	ambience = clampf(float(data.get("ambience", ambience)), 0.0, 1.0)
 	shake = 1.0 if bool(data.get("shake", true)) else 0.0
+	fps_cap = clampi(int(data.get("fps_cap", fps_cap)), 0, 240)
+	particles = 1.0 if float(data.get("particles", particles)) >= 0.75 else 0.5
+	minimap = bool(data.get("minimap", true))
+	fog = bool(data.get("fog", true))
+	render_scale = clampf(float(data.get("render_scale", render_scale)), 0.5, 1.0)
 
 
 func _save() -> void:
@@ -100,5 +169,10 @@ func _save() -> void:
 		"sfx": sfx,
 		"ambience": ambience,
 		"shake": shake > 0.5,
+		"fps_cap": fps_cap,
+		"particles": particles,
+		"minimap": minimap,
+		"fog": fog,
+		"render_scale": render_scale,
 	}, "\t"))
 	f.close()

@@ -214,7 +214,7 @@ static func _spawn_particles(parent: Node, point: Vector3, color: Color, amount:
 	if parent == null or not is_instance_valid(parent):
 		return
 	var p := CPUParticles3D.new()
-	p.amount = clampi(amount, 2, 20)
+	p.amount = clampi(int(round(float(amount) * Settings.particles)), 2, 20)
 	p.lifetime = 0.5 if spark else 0.65
 	p.one_shot = true
 	p.explosiveness = 1.0

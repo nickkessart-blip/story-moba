@@ -649,7 +649,7 @@ static func environment(profile: String) -> Environment:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.0
-	env.fog_enabled = true
+	env.fog_enabled = Settings.fog
 	env.fog_light_color = p["fog_color"]
 	env.fog_light_energy = 0.55
 	env.fog_sun_scatter = 0.15
@@ -1396,7 +1396,7 @@ static func _ash(parent: Node3D, amount: int) -> void:
 	var cp := CPUParticles3D.new()
 	cp.name = "Ash"
 	cp.mesh = _particle_quad(Color(0.9, 0.82, 0.72, 0.55), 0.07)
-	cp.amount = amount
+	cp.amount = maxi(2, int(round(float(amount) * Settings.particles)))
 	cp.lifetime = 9.0
 	cp.preprocess = 6.0
 	cp.randomness = 0.7
@@ -1421,7 +1421,7 @@ static func _dust(parent: Node3D, amount: int) -> void:
 	var cp := CPUParticles3D.new()
 	cp.name = "Dust"
 	cp.mesh = _particle_quad(Color(0.55, 0.62, 0.62, 0.20), 0.22)
-	cp.amount = amount
+	cp.amount = maxi(2, int(round(float(amount) * Settings.particles)))
 	cp.lifetime = 11.0
 	cp.preprocess = 5.0
 	cp.randomness = 0.8
@@ -1446,7 +1446,7 @@ static func _sparks(parent: Node3D, pos: Vector3, color: Color, amount: int) -> 
 	var cp := CPUParticles3D.new()
 	cp.name = "Sparks"
 	cp.mesh = _particle_quad(Color(color.r, color.g, color.b, 1.0), 0.055, true)
-	cp.amount = amount
+	cp.amount = maxi(2, int(round(float(amount) * Settings.particles)))
 	cp.lifetime = 2.2
 	cp.preprocess = 1.5
 	cp.randomness = 0.8
@@ -1471,7 +1471,7 @@ static func _fireflies(parent: Node3D, pos: Vector3, color: Color, amount: int) 
 	var cp := CPUParticles3D.new()
 	cp.name = "Fireflies"
 	cp.mesh = _particle_quad(Color(color.r, color.g, color.b, 0.85), 0.08, true)
-	cp.amount = amount
+	cp.amount = maxi(2, int(round(float(amount) * Settings.particles)))
 	cp.lifetime = 9.0
 	cp.preprocess = 4.0
 	cp.randomness = 0.9
@@ -1496,7 +1496,7 @@ static func _mist(parent: Node3D, amount: int) -> void:
 	var cp := CPUParticles3D.new()
 	cp.name = "Mist"
 	cp.mesh = _particle_quad(Color(0.6, 0.6, 0.82, 0.12), 0.9)
-	cp.amount = amount
+	cp.amount = maxi(2, int(round(float(amount) * Settings.particles)))
 	cp.lifetime = 13.0
 	cp.preprocess = 6.0
 	cp.randomness = 0.8

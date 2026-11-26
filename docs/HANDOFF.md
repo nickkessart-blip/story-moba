@@ -76,7 +76,7 @@ scripts/world  EncounterRunner, UnitFactory, MinionSpawner, hub
 scripts/net    Net, InputFrame
 scripts/ui     Hud, MainMenu, MissionSelect, DialogueUI, PauseMenu, SkillTree, SkinShop, RelicChoice
 scenes/        arena, hub, hub_ruins, gyms/boss_gym, units/*_body
-docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, AUDIO, SOURCES, COOP, QA, BALANCE, AUDIT, LORE, OPEN_WORLD, BUILD, REFERENCES, GAMEPLAY_IDEAS
+docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, AUDIO, PERF, SOURCES, COOP, QA, BALANCE, AUDIT, LORE, OPEN_WORLD, BUILD, REFERENCES, GAMEPLAY_IDEAS
 ```
 
 ## Известные ограничения
@@ -111,8 +111,12 @@ docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, AUDIO, SOURCES, COOP, QA, BA
 - CI: зелёный до этих изменений; добавлен петлевой кооп-шаг — прогнать `gh run list` после пуша.
 - Локально: `verify.ps1` PASS; `coop-check.ps1 10` PASS (loopback, ping 7 мс, avg_corr 0.04–0.41 м,
   big 0–2); `MISSION=warden` headless 60 с без ошибок; окно на GT 620M — OpenGL 3.3.
-- Производительность: BENCH 51 юнит — 92–93 fps после прогрева (avg 73.8 из-за первых 3 с
-  компиляции шейдеров/текстур), потолок draw calls ~250 соблюдается.
+- Производительность: стресс 51 юнит (1280×720) — High 16–68 fps в зависимости от фоновой
+  нагрузки Chrome; Low-пресет (60% масштаб, без тумана, ½ частиц) — **55 fps, min 53**;
+  draw calls **~230** (было ~320), prim ~66k, VRAM ~22 МБ. Узкое место — fill rate:
+  при 640×360 те же юниты дают ~80 fps. Подробно — `docs/PERF.md`.
+- Настройки производительности: лимит FPS, 3D-масштаб 60–100%, туман, частицы, миникарта,
+  пресеты; всё проверено в живом окне, QA-записи не пишутся (`QA_READONLY=1`).
 - Скриншоты `docs/screenshots/*.png` перегенерированы через `CAPTURE` + `HIDE_DEBUG=1`.
 - Аудио: окно с реальным WASAPI (миссия «Страж», 12 с) — без ошибок; MP3-плейлист,
   шаги и рёв проверены на загрузку/переключение, на слух — при следующем плейтесте.
