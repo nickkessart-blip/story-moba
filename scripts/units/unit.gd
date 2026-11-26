@@ -32,7 +32,8 @@ var _bar: HealthBar3D
 
 
 func _ready() -> void:
-	net_id = Net.next_unit_id()
+	if net_id == 0:
+		net_id = Net.next_unit_id()
 	Net.register_unit(self)
 	hp = max_hp
 	mana = max_mana
@@ -150,6 +151,8 @@ func _die(killer: Node) -> void:
 	EventBus.unit_died.emit(self, killer)
 	died.emit(self)
 	Sfx.play("death")
+	if Net.is_host and multiplayer.multiplayer_peer != null:
+		Net.broadcast_despawn(net_id)
 	queue_free()
 
 

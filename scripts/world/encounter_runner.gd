@@ -13,6 +13,8 @@ var _remaining := 0
 func start(from_stage := 0) -> void:
 	if encounter == null:
 		return
+	if Game.net_mode == "client":
+		return
 	await get_tree().create_timer(1.0).timeout
 
 	for i in range(clampi(from_stage, 0, encounter.stages.size() - 1), encounter.stages.size()):
@@ -22,6 +24,7 @@ func start(from_stage := 0) -> void:
 		EventBus.encounter_stage.emit(i, encounter.stages.size(), stage.title)
 		if stage.hint != "":
 			EventBus.encounter_hint.emit(stage.hint)
+		Net.broadcast_stage(i, encounter.stages.size(), stage.title, stage.hint)
 		print("ENCOUNTER %d/%d: %s" % [i + 1, encounter.stages.size(), stage.title])
 
 		if stage.delay > 0.0:
@@ -46,6 +49,7 @@ func start(from_stage := 0) -> void:
 
 	EventBus.encounter_finished.emit()
 	print("ENCOUNTER finished")
+	Net.broadcast_finish(0)
 	Game.end_match(0)
 
 
@@ -57,6 +61,10 @@ func _spawn_group(stage: EncounterStage) -> int:
 			add_child(u)
 			var offset := Vector3(Game.rng.randf_range(-s.spread, s.spread), 0.0, Game.rng.randf_range(-s.spread, s.spread))
 			u.global_position = s.at + offset
+			var tier := 1.0
+			if u is Minion:
+				tier = u.tier
+			Net.broadcast_spawn(u.net_id, _kind_name(s.kind), s.team, u.global_position, tier)
 			if u.team != 0:
 				_remaining += 1
 				u.died.connect(_on_died)
@@ -102,6 +110,7 @@ func _run_escort(stage: EncounterStage) -> void:
 	add_child(escort)
 	if not stage.escort_path.is_empty():
 		escort.global_position = stage.escort_path[0]
+	Net.broadcast_spawn(escort.net_id, "escort", 0, escort.global_position, 1.0)
 
 	var next_ambush := 1.5
 	while is_instance_valid(escort) and escort.path_index < escort.path.size():
@@ -117,41 +126,23 @@ func _run_escort(stage: EncounterStage) -> void:
 		print("ESCORT arrived")
 	else:
 		print("ESCORT failed")
+		Net.broadcast_finish(1)
 		Game.end_match(1)
 
 
 func _make(s: SpawnDef) -> Unit:
-	match s.kind:
+	return UnitFactory.make(_kind_name(s.kind), s.team)
+
+
+func _kind_name(kind: SpawnDef.Kind) -> String:
+	match kind:
 		SpawnDef.Kind.BOSS:
-			var b := Boss.new()
-			b.team = s.team
-			b.body_color = Color(0.78, 0.22, 0.28)
-			return b
+			return "boss"
 		SpawnDef.Kind.ORACLE:
-			var o := Oracle.new()
-			o.team = s.team
-			o.body_color = Color(0.7, 0.35, 0.9)
-			return o
+			return "oracle"
 		SpawnDef.Kind.DUMMY:
-			var d := Dummy.new()
-			d.team = s.team
-			return d
+			return "dummy"
 		SpawnDef.Kind.ELITE:
-			var e := Minion.new()
-			e.team = s.team
-			e.tier = 4.0
-			e.body_color = Color(1.0, 0.55, 0.18)
-			e.path = _march_path(s.team)
-			return e
+			return "elite"
 		_:
-			var m := Minion.new()
-			m.team = s.team
-			m.body_color = Color(0.35, 0.58, 1.0) if s.team == 0 else Color(1.0, 0.4, 0.33)
-			m.path = _march_path(s.team)
-			return m
-
-
-func _march_path(team: int) -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	out.append(Vector3(-15.0, 0.0, 0.0) if team == 1 else Vector3(15.0, 0.0, 0.0))
-	return out
+			return "minion"

@@ -39,7 +39,9 @@ func _ready() -> void:
 		encounter.start(0)
 		return
 
-	if Game.net_mode != "solo":
+	if Game.net_mode == "client":
+		pass
+	elif Game.net_mode != "solo":
 		encounter.start(start_stage)
 	elif DisplayServer.get_name().to_lower() == "headless":
 		encounter.start(start_stage)

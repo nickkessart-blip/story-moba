@@ -19,7 +19,7 @@ var _units: Dictionary = {}
 var _last_seen: Dictionary = {}
 var _snap_acc := 0.0
 var _cleanup_acc := 0.0
-var _snap_logged := false
+var _last_count := -1
 
 
 func _ready() -> void:
@@ -77,7 +77,7 @@ func reset_ids() -> void:
 	_next_id = 0
 	_units.clear()
 	_last_seen.clear()
-	_snap_logged = false
+	_last_count = -1
 
 
 func next_unit_id() -> int:
@@ -139,9 +139,9 @@ func _send_snapshot() -> void:
 func rpc_snapshot(data: Array) -> void:
 	if is_host:
 		return
-	if not _snap_logged:
-		_snap_logged = true
-		print("NET snapshot units=%d" % data.size())
+	if data.size() != _last_count:
+		_last_count = data.size()
+		print("NET units=%d" % _last_count)
 	var now := Time.get_ticks_msec()
 	for rec in data:
 		var id := int(rec[0])
@@ -186,6 +186,65 @@ func broadcast_action(action: String, data: Array) -> void:
 	if multiplayer.multiplayer_peer == null:
 		return
 	rpc_action.rpc(multiplayer.get_unique_id(), action, data)
+
+
+func broadcast_spawn(id: int, kind: String, team: int, pos: Vector3, tier: float) -> void:
+	if not is_host or multiplayer.multiplayer_peer == null:
+		return
+	rpc_spawn.rpc(id, kind, team, pos, tier)
+
+
+func broadcast_despawn(id: int) -> void:
+	if not is_host or multiplayer.multiplayer_peer == null:
+		return
+	rpc_despawn.rpc(id)
+
+
+func broadcast_stage(index: int, total: int, title: String, hint: String) -> void:
+	if not is_host or multiplayer.multiplayer_peer == null:
+		return
+	rpc_stage.rpc(index, total, title, hint)
+
+
+func broadcast_finish(winner: int) -> void:
+	if not is_host or multiplayer.multiplayer_peer == null:
+		return
+	rpc_finish.rpc(winner)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_spawn(id: int, kind: String, team: int, pos: Vector3, tier: float) -> void:
+	if is_host:
+		return
+	var unit := UnitFactory.make(kind, team, tier)
+	unit.net_id = id
+	var parent := get_tree().current_scene
+	if parent == null:
+		return
+	parent.add_child(unit)
+	unit.global_position = pos
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_despawn(id: int) -> void:
+	if is_host:
+		return
+	var unit := unit_by_id(id)
+	if unit != null and not (unit is Hero):
+		unit.queue_free()
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_stage(index: int, total: int, title: String, hint: String) -> void:
+	print("NET stage %d/%d: %s" % [index + 1, total, title])
+	EventBus.encounter_stage.emit(index, total, title)
+	if hint != "":
+		EventBus.encounter_hint.emit(hint)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_finish(winner: int) -> void:
+	Game.end_match(winner)
 
 
 @rpc("any_peer", "call_remote", "reliable", 1)
