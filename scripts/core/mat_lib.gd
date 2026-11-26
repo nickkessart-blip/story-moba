@@ -6,14 +6,11 @@ extends RefCounted
 static var _cache: Dictionary = {}
 
 
-static func solid(color: Color) -> StandardMaterial3D:
+static func solid(color: Color) -> Material:
 	var key := "solid:%s" % color.to_html()
 	if _cache.has(key):
 		return _cache[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 0.95
-	m.metallic = 0.0
+	var m := Cel.material("paint", color, 0.28, 0.7, true, 3.0, 0.16)
 	_cache[key] = m
 	return m
 

@@ -82,7 +82,7 @@ coop-check.bat  петлевой кооп-тест (хост+клиент)
 
 Остальные экраны: [меню](docs/screenshots/menu.png), [выбор миссии](docs/screenshots/missions.png),
 [обучение](docs/screenshots/tutorial.png), [эскорт](docs/screenshots/escort.png), [Оракул](docs/screenshots/oracle.png),
-[лагерь](docs/screenshots/hub.png), [руины](docs/screenshots/hub_ruins.png), [итог миссии](docs/screenshots/victory.png),
+[лагерь](docs/screenshots/hub.png), [руины](docs/screenshots/hub_ruins.png), [Колосс](docs/screenshots/colossus.png), [итог миссии](docs/screenshots/victory.png),
 [пауза](docs/screenshots/pause.png), [навыки](docs/screenshots/skills.png), [скины](docs/screenshots/shop.png),
 [настройки](docs/screenshots/settings.png).
 
@@ -105,6 +105,7 @@ coop-check.bat  петлевой кооп-тест (хост+клиент)
 - [ALPHA_PLAN](docs/ALPHA_PLAN.md) — скоуп, бюджет, риски, каденс.
 - [TECH](docs/TECH.md) — архитектура, производительность, сборка, тесты.
 - [ART](docs/ART.md) — Blender→glTF, бюджеты трис/текстур, draw calls.
+- [STYLE](docs/STYLE.md) — каменный голем, cel-shading, handpaint, референсы.
 - [AUDIO](docs/AUDIO.md) — контекстная музыка, кроссфейд, стингеры, происхождение.
 - [PERF](docs/PERF.md) — замеры, draw calls, fill rate, пресеты качества.
 - [SOURCES](docs/SOURCES.md) — что взято из личных репозиториев автора и почему.

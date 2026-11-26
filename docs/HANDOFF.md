@@ -16,9 +16,11 @@
 - **Уровни 1–15**, ульта с 6, +5% урона за уровень.
 - **RPG:** реликвии после этапа (7 шт., выбор 1 из 3), снаряжение (3 слота, 6 предметов + аффиксы), ветка навыков 3×3 (T), модификаторы миссий (5).
 - **Бой:** криты 12%, цифры урона, хитстоп, телеграфы, кольца команд.
-- **Графика:** процедурные силуэты всех 6 героев (оружие/шлем/плащ), крипы, босс, башни;
-  idle/walk/attack/hurt/смерть/спавн, тени-блобы, плавные HP-бары; арена и лагерь с небом,
-  туманом, светом, мощёными площадками, пропами и частицами; меню на авторском key art.
+- **Графика:** единый cel-стиль «каменный голем» — handpainted-текстуры камня/краски,
+  2–3 полосы света, rim, мох и emissive-трещины; колосс с плитами, суставами и пивотами
+  ног/ступней, обычный босс с каменными пластинами. Процедурные силуэты всех 6 героев,
+  крипы, башни; idle/walk/attack/hurt/смерть/спавн, тени-блобы, плавные HP-бары; арена
+  и лагерь с небом, туманом, мощёными площадками, пропами и частицами; меню на key art.
 - **Музыка:** 9 контекстных тем (меню, лагерь, руины, 4 боевые, босс, ритуал), кроссфейд 1.2 с,
   стингеры победы/поражения, авто-переключение на боссе и в финале; шаги героев и рёв босса;
   тихий эмбиент ветра/костра с зацикливанием и кроссфейдом.
@@ -69,14 +71,14 @@
 
 ```
 menu.tscn → hub.tscn (лагерь/руины) → main.tscn (миссия) → hub
-scripts/core   event_bus, game, progress, save_game, telemetry, sfx, music, juice, mat_lib, fx, env_kit, prop_flicker
+scripts/core   event_bus, game, progress, save_game, telemetry, sfx, music, juice, mat_lib, cel, fx, env_kit, prop_flicker
 scripts/data   HeroDef, AbilityDef, ItemDef, RelicDef, SpawnDef, EncounterStage/Def, Catalog
 scripts/units  Unit, Hero, Minion, Boss, Oracle, Tower, Dummy, EscortUnit, UnitSilhouette
 scripts/world  EncounterRunner, UnitFactory, MinionSpawner, hub
 scripts/net    Net, InputFrame
 scripts/ui     Hud, MainMenu, MissionSelect, DialogueUI, PauseMenu, SkillTree, SkinShop, RelicChoice
 scenes/        arena, hub, hub_ruins, gyms/boss_gym, units/*_body
-docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, AUDIO, PERF, SOURCES, COOP, QA, BALANCE, AUDIT, LORE, OPEN_WORLD, BUILD, REFERENCES, GAMEPLAY_IDEAS
+docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, STYLE, AUDIO, PERF, SOURCES, COOP, QA, BALANCE, AUDIT, LORE, OPEN_WORLD, BUILD, REFERENCES, GAMEPLAY_IDEAS
 ```
 
 ## Известные ограничения
@@ -87,6 +89,9 @@ docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, AUDIO, PERF, SOURCES, COOP, 
 - Экспорт Windows: шаблоны 4.7.2 не установлены, билд не собирался.
 - Ассеты: 3D — процедурные примитивы; внешние CC0-модели не подключены. Фон меню и музыка —
   авторские материалы из личных репозиториев (см. `docs/SOURCES.md`).
+- Cel-шейдер `unshaded`: динамические Omni/Sun его не освещают (только встроенные полосы,
+  rim и точечный свет костра/алтаря). Это осознанная цена совместимости с GL Compatibility.
+  Трипланарные материалы делают 3 выборки текстуры; земля/дороги/площадь — на UV-тайлинге.
 - Аудио: в headless/CI не проверяется; при занятом WASAPI-устройстве (браузер/видео) запуск
   может подвиснуть до первого кадра. Для тестов/скриншотов использовать `--audio-driver Dummy`.
 - `godot --headless --import` иногда подвисает на этой машине; повторный запуск обычно проходит.
@@ -113,8 +118,12 @@ docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, AUDIO, PERF, SOURCES, COOP, 
   big 0–2); `MISSION=warden` headless 60 с без ошибок; окно на GT 620M — OpenGL 3.3.
 - Производительность: стресс 51 юнит (1280×720) — High 16–68 fps в зависимости от фоновой
   нагрузки Chrome; Low-пресет (60% масштаб, без тумана, ½ частиц) — **55 fps, min 53**;
-  draw calls **~230** (было ~320), prim ~66k, VRAM ~22 МБ. Узкое место — fill rate:
-  при 640×360 те же юниты дают ~80 fps. Подробно — `docs/PERF.md`.
+  draw calls **~230** (было ~320), prim ~66k, VRAM ~22 МБ. После перехода на cel
+  (50 юнитов, High): ~38 fps, DC avg 228 / max 267 (транзиентный VFX), prim ~59k, VRAM 22 МБ.
+  Узкое место — fill rate: при 640×360 те же юниты дают ~80 fps. Подробно — `docs/PERF.md`.
+- Cel-стиль: `verify.ps1` PASS (импорт + 20 с headless), окно на GT 620M — шейдер
+  компилируется, арена/лагерь/колосс сняты и просмотрены; скриншоты в `docs/screenshots/`
+  (`prologue.png`, `hub.png`, `colossus.png`) обновлены.
 - Настройки производительности: лимит FPS, 3D-масштаб 60–100%, туман, частицы, миникарта,
   пресеты; всё проверено в живом окне, QA-записи не пишутся (`QA_READONLY=1`).
 - Скриншоты `docs/screenshots/*.png` перегенерированы через `CAPTURE` + `HIDE_DEBUG=1`.

@@ -8,7 +8,7 @@ extends RefCounted
 static var _mesh_cache: Dictionary = {}
 static var _tint_mats: Dictionary = {}
 static var _glow_mats: Dictionary = {}
-static var _abs_mat: StandardMaterial3D
+static var _abs_mat: Material
 static var _unshaded_mat: StandardMaterial3D
 static var _hero_cache: Dictionary = {}
 static var _boss_cache: Dictionary = {}
@@ -18,6 +18,12 @@ static var _tower_cache: Dictionary = {}
 const DARK := Color(0.055, 0.06, 0.08)
 const GOLD := Color(0.96, 0.8, 0.34)
 const STEEL := Color(0.78, 0.82, 0.88)
+# Каменный колосс: тёмные суставы, мох (вершинные lowlights), холодные руны.
+const JOINT := Color(0.17, 0.19, 0.22)
+const MOSS := Color(0.28, 0.42, 0.24)
+const MOSS_LIGHT := Color(0.37, 0.52, 0.29)
+const GLOW_CYAN := Color(0.56, 0.92, 1.0)
+const GLOW_CORE := Color(0.82, 0.98, 1.0)
 
 
 # ---------------------------------------------------------------- кэш мешей
@@ -75,37 +81,39 @@ static func _cone(radius: float, height: float, segments := 8) -> CylinderMesh:
 
 # ---------------------------------------------------------------- материалы
 
-## Материал тела: альбедо = цвет скина, вершинные цвета = относительные тени.
+## Материал тела: handpainted текстура + вершинные цвета как относительные тени.
 ## Один материал на цвет скина, создаётся только при смене скина.
-## per_vertex — дешёвый вариант для крипов/пропов на GT 620M.
-static func tint_material(color: Color, per_vertex := false) -> StandardMaterial3D:
+static func tint_material(color: Color, per_vertex := false) -> Material:
 	var key := color.to_html()
 	if per_vertex:
 		key += ":v"
 	if _tint_mats.has(key):
 		return _tint_mats[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.95
-	m.metallic = 0.0
-	if per_vertex:
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	var m := Cel.material("paint", color, 0.35, 0.6, true, 3.0, 0.20)
 	_tint_mats[key] = m
 	return m
 
 
-## Абсолютные цвета (оружие, металл) с освещением.
-static func _abs_material() -> StandardMaterial3D:
+## Абсолютные цвета (оружие, металл) с toon-освещением.
+static func _abs_material() -> Material:
 	if _abs_mat != null:
 		return _abs_mat
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color.WHITE
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.82
-	m.metallic = 0.18
-	_abs_mat = m
-	return m
+	_abs_mat = Cel.material("paint", Color.WHITE, 0.5, 0.8, true, 3.0, 0.24)
+	return _abs_mat
+
+
+## Камень колосса: крупные плиты текстуры, плотные 3 полосы, усиленный rim.
+static func _stone_material(color: Color) -> Material:
+	# Текстура камня в среднем ~0.33, поэтому тинт поднимаем: иначе колосс уходит в чёрный.
+	var tint := Color(color.r * 1.95, color.g * 1.95, color.b * 1.85)
+	return Cel.material("stone", tint, 0.92, 0.4, true, 3.0, 0.3)
+
+
+## Каменные пластины обычного босса — приглушённый серый с оттенком скина.
+static func _stone_plate_material(color: Color) -> Material:
+	var tint := color.lerp(Color(0.58, 0.57, 0.56), 0.65)
+	tint = Color(tint.r * 1.55, tint.g * 1.55, tint.b * 1.5)
+	return Cel.material("stone", tint, 0.9, 0.55, true, 3.0, 0.26)
 
 
 ## Unshaded абсолютные цвета: глаза, кристаллы, «эмиссивные» сферы.
@@ -592,27 +600,50 @@ static func build_boss(visual_root: Node3D, base_color: Color, kind: String) -> 
 	root.name = "Silhouette"
 	visual_root.add_child(root)
 
-	var body_pivot := _pivot(root, "BodyPivot", Vector3(0.0, 1.2, 0.0))
+	# Колосс каменный: один stone-материал на тело и конечности.
+	# Остальные боссы остаются в paint-стиле; у «boss» — пара каменных пластин.
+	var is_stone := kind == "colossus"
+	var body_mat: Material = _stone_material(base_color) if is_stone else tint_material(base_color)
+	var plate_mat: Material = _stone_plate_material(base_color) if kind == "boss" else body_mat
+	var body_y: float = meshes.get("body_y", 1.2)
+
+	var body_pivot := _pivot(root, "BodyPivot", Vector3(0.0, body_y, 0.0))
 	if meshes.has("body"):
-		_mesh_node(body_pivot, "Body", meshes["body"], Vector3(0.0, -1.2, 0.0), tint_material(base_color))
+		_mesh_node(body_pivot, "Body", meshes["body"], Vector3(0.0, -body_y, 0.0), body_mat)
+	if meshes.has("stone"):
+		_mesh_node(body_pivot, "BodyStone", meshes["stone"], Vector3(0.0, -body_y, 0.0), plate_mat)
 	if meshes.has("glow"):
-		_mesh_node(body_pivot, "Glow", meshes["glow"], Vector3(0.0, -1.2, 0.0), _unshaded_material(), false)
+		_mesh_node(body_pivot, "Glow", meshes["glow"], Vector3(0.0, -body_y, 0.0), _unshaded_material(), false)
 
 	if meshes.has("arm_l"):
-		var al := _pivot(root, "ArmL", Vector3(-0.82, 1.78, 0.05))
-		_mesh_node(al, "ArmLMesh", meshes["arm_l"], Vector3.ZERO, tint_material(base_color))
+		var al := _pivot(root, "ArmL", meshes.get("arm_pos_l", Vector3(-0.82, 1.78, 0.05)))
+		if is_stone:
+			al.rotation.z = -0.07
+		_mesh_node(al, "ArmLMesh", meshes["arm_l"], Vector3.ZERO, body_mat)
 	if meshes.has("arm_r") or meshes.has("arm_r_glow"):
-		var ar := _pivot(root, "ArmR", Vector3(0.82, 1.78, 0.05))
+		var ar := _pivot(root, "ArmR", meshes.get("arm_pos_r", Vector3(0.82, 1.78, 0.05)))
+		if is_stone:
+			ar.rotation.z = 0.07
 		if meshes.has("arm_r"):
-			_mesh_node(ar, "ArmRMesh", meshes["arm_r"], Vector3.ZERO, tint_material(base_color))
+			_mesh_node(ar, "ArmRMesh", meshes["arm_r"], Vector3.ZERO, body_mat)
 		if meshes.has("arm_r_glow"):
 			_mesh_node(ar, "ArmRGlow", meshes["arm_r_glow"], Vector3.ZERO, _unshaded_material(), false)
+	if meshes.has("leg_l"):
+		var ll := _pivot(root, "LegL", meshes.get("leg_pos_l", Vector3(-0.5, 1.0, 0.02)))
+		if is_stone:
+			ll.rotation.z = -0.04
+		_mesh_node(ll, "LegLMesh", meshes["leg_l"], Vector3.ZERO, body_mat)
+	if meshes.has("leg_r"):
+		var lr := _pivot(root, "LegR", meshes.get("leg_pos_r", Vector3(0.5, 1.0, 0.02)))
+		if is_stone:
+			lr.rotation.z = 0.04
+		_mesh_node(lr, "LegRMesh", meshes["leg_r"], Vector3.ZERO, body_mat)
 	if meshes.has("foot_l"):
-		var fl := _pivot(root, "FootL", Vector3(-0.42, 0.24, 0.08))
-		_mesh_node(fl, "FootLMesh", meshes["foot_l"], Vector3.ZERO, tint_material(base_color))
+		var fl := _pivot(root, "FootL", meshes.get("foot_pos_l", Vector3(-0.42, 0.24, 0.08)))
+		_mesh_node(fl, "FootLMesh", meshes["foot_l"], Vector3.ZERO, body_mat)
 	if meshes.has("foot_r"):
-		var fr := _pivot(root, "FootR", Vector3(0.42, 0.24, 0.08))
-		_mesh_node(fr, "FootRMesh", meshes["foot_r"], Vector3.ZERO, tint_material(base_color))
+		var fr := _pivot(root, "FootR", meshes.get("foot_pos_r", Vector3(0.42, 0.24, 0.08)))
+		_mesh_node(fr, "FootRMesh", meshes["foot_r"], Vector3.ZERO, body_mat)
 	return root
 
 
@@ -623,51 +654,43 @@ static func _boss_meshes(kind: String) -> Dictionary:
 	var arm_l := _batch()
 	var arm_r := _batch()
 	var arm_r_glow := _batch()
+	var leg_l := _batch()
+	var leg_r := _batch()
 	var foot_l := _batch()
 	var foot_r := _batch()
 	var glow := _batch()
-
-	# Тело: торс, голова, рога, броня.
-	_b_box(body, Vector3(1.3, 1.7, 0.95), Vector3(0.0, 1.1, 0.0), _shade(0.95))
-	_b_box(body, Vector3(1.4, 0.85, 1.0), Vector3(0.0, 1.25, 0.0), _shade(0.68))
-	_b_box(body, Vector3(1.44, 0.15, 1.02), Vector3(0.0, 0.62, 0.0), _shade(0.38))
-	_b_sphere(body, 0.42, Vector3(0.0, 2.15, 0.0), _shade(1.0), 10)
-	_b_box(body, Vector3(0.2, 0.48, 0.2), Vector3(-0.3, 2.46, 0.0), Color(0.92, 0.87, 0.72), Vector3(0.0, 0.0, 0.36))
-	_b_box(body, Vector3(0.2, 0.48, 0.2), Vector3(0.3, 2.46, 0.0), Color(0.92, 0.87, 0.72), Vector3(0.0, 0.0, -0.36))
-	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.46, 0.3, 0.58), Vector3(0.72 * side, 1.92, 0.0), _shade(0.5))
-
-	# Руки и кулаки (пивот в плече).
-	for side in [-1.0, 1.0]:
-		var arm := arm_l if side < 0.0 else arm_r
-		_b_box(arm, Vector3(0.28, 0.82, 0.32), Vector3(0.0, -0.38, 0.0), _shade(0.72))
-		_b_box(arm, Vector3(0.38, 0.32, 0.4), Vector3(0.0, -0.84, 0.04), _shade(0.6))
-
-	# Ступни (пивот у земли).
-	_b_box(foot_l, Vector3(0.4, 0.18, 0.54), Vector3(0.0, -0.11, 0.08), _shade(0.46))
-	_b_box(foot_r, Vector3(0.4, 0.18, 0.54), Vector3(0.0, -0.11, 0.08), _shade(0.46))
-
-	# Глаза.
-	for side in [-1.0, 1.0]:
-		_b_sphere(glow, 0.055, Vector3(0.14 * side, 2.16, 0.425), Color(1.0, 0.42, 0.22), 6)
-
-	match kind:
-		"oracle":
-			_b_cyl(body, 0.52, 0.8, 1.02, Vector3(0.0, 0.62, 0.0), _shade(0.85), Vector3(0.0, 0.2, 0.0), 9)
-			_b_sphere(glow, 0.09, Vector3(0.0, 2.24, 0.425), Color(0.92, 0.55, 1.0), 8)
-			_b_torus(glow, 0.43, Vector3(0.0, 2.57, 0.0), Color(0.78, 0.45, 1.0), Vector3(1.0, 0.5, 1.0))
-			# Посох Оракула в правой руке.
-			_b_cyl(arm_r, 0.045, 0.055, 1.0, Vector3(0.0, 0.15, 0.0), Color(0.36, 0.26, 0.4), Vector3.ZERO, 7)
-			_b_sphere(arm_r_glow, 0.16, Vector3(0.0, 0.7, 0.0), Color(0.82, 0.45, 1.0), 9)
-		"colossus":
-			for side in [-1.0, 1.0]:
-				_b_box(body, Vector3(0.52, 0.46, 0.54), Vector3(0.86 * side, 2.04, -0.06), _shade(0.58), Vector3(0.21, 0.42 * side, 0.31 * side))
-			_b_cone(body, 0.14, 0.5, Vector3(0.0, 2.72, 0.0), _shade(0.82), Vector3.ZERO, 7)
-		_:
-			for side in [-1.0, 1.0]:
-				_b_cone(body, 0.11, 0.36, Vector3(0.72 * side, 2.13, 0.0), _shade(0.9), Vector3(0.0, 0.0, 0.32 * side), 6)
+	var stone := _batch()
 
 	var out := {}
+	if kind == "colossus":
+		_build_colossus(body, arm_l, arm_r, arm_r_glow,
+			leg_l, leg_r, foot_l, foot_r, glow)
+		out["body_y"] = 1.25
+		out["arm_pos_l"] = Vector3(-0.9, 2.18, 0.02)
+		out["arm_pos_r"] = Vector3(0.9, 2.18, 0.02)
+		out["leg_pos_l"] = Vector3(-0.5, 1.0, 0.02)
+		out["leg_pos_r"] = Vector3(0.5, 1.0, 0.02)
+		out["foot_pos_l"] = Vector3(-0.52, 0.26, 0.08)
+		out["foot_pos_r"] = Vector3(0.52, 0.26, 0.08)
+	else:
+		_boss_common(body, arm_l, arm_r, foot_l, foot_r, glow)
+		out["body_y"] = 1.2
+		match kind:
+			"oracle":
+				_b_cyl(body, 0.52, 0.8, 1.02, Vector3(0.0, 0.62, 0.0), _shade(0.85), Vector3(0.0, 0.2, 0.0), 9)
+				_b_sphere(glow, 0.09, Vector3(0.0, 2.24, 0.425), Color(0.92, 0.55, 1.0), 8)
+				_b_torus(glow, 0.43, Vector3(0.0, 2.57, 0.0), Color(0.78, 0.45, 1.0), Vector3(1.0, 0.5, 1.0))
+				# Посох Оракула в правой руке.
+				_b_cyl(arm_r, 0.045, 0.055, 1.0, Vector3(0.0, 0.15, 0.0), Color(0.36, 0.26, 0.4), Vector3.ZERO, 7)
+				_b_sphere(arm_r_glow, 0.16, Vector3(0.0, 0.7, 0.0), Color(0.82, 0.45, 1.0), 9)
+			"boss":
+				# 1–2 каменные пластины поверх paint-силуэта: акцент общего стиля.
+				_b_box(stone, Vector3(0.86, 0.62, 0.16), Vector3(0.0, 1.55, 0.5), _shade(0.9), Vector3(0.0, 0.0, 0.04))
+				_b_box(stone, Vector3(0.52, 0.18, 0.56), Vector3(-0.7, 2.02, 0.0), _shade(0.8), Vector3(0.0, 0.0, 0.18))
+			_:
+				for side in [-1.0, 1.0]:
+					_b_cone(body, 0.11, 0.36, Vector3(0.72 * side, 2.13, 0.0), _shade(0.9), Vector3(0.0, 0.0, 0.32 * side), 6)
+
 	var bm := _commit(body)
 	if bm != null:
 		out["body"] = bm
@@ -680,6 +703,12 @@ static func _boss_meshes(kind: String) -> Dictionary:
 	var arg := _commit(arm_r_glow)
 	if arg != null:
 		out["arm_r_glow"] = arg
+	var llm := _commit(leg_l)
+	if llm != null:
+		out["leg_l"] = llm
+	var lrm := _commit(leg_r)
+	if lrm != null:
+		out["leg_r"] = lrm
 	var flm := _commit(foot_l)
 	if flm != null:
 		out["foot_l"] = flm
@@ -689,8 +718,148 @@ static func _boss_meshes(kind: String) -> Dictionary:
 	var gm := _commit(glow)
 	if gm != null:
 		out["glow"] = gm
+	var sm := _commit(stone)
+	if sm != null:
+		out["stone"] = sm
 	_boss_cache[kind] = out
 	return out
+
+
+## Общая база босса/оракула — прежний paint-силуэт без изменений.
+static func _boss_common(body: Array, arm_l: Array, arm_r: Array, foot_l: Array, foot_r: Array, glow: Array) -> void:
+	# Тело: торс, голова, рога, броня.
+	_b_box(body, Vector3(1.3, 1.7, 0.95), Vector3(0.0, 1.1, 0.0), _shade(0.95))
+	_b_box(body, Vector3(1.4, 0.85, 1.0), Vector3(0.0, 1.25, 0.0), _shade(0.68))
+	_b_box(body, Vector3(1.44, 0.15, 1.02), Vector3(0.0, 0.62, 0.0), _shade(0.38))
+	_b_sphere(body, 0.42, Vector3(0.0, 2.15, 0.0), _shade(1.0), 10)
+	_b_box(body, Vector3(0.2, 0.48, 0.2), Vector3(-0.3, 2.46, 0.0), Color(0.92, 0.87, 0.72), Vector3(0.0, 0.0, 0.36))
+	_b_box(body, Vector3(0.2, 0.48, 0.2), Vector3(0.3, 2.46, 0.0), Color(0.92, 0.87, 0.72), Vector3(0.0, 0.0, -0.36))
+	for side in [-1.0, 1.0]:
+		_b_box(body, Vector3(0.46, 0.3, 0.58), Vector3(0.72 * side, 1.92, 0.0), _shade(0.5))
+
+	# Руки и кулаки (пивот в плече).
+	for side in [-1.0, 1.0]:
+		var arm: Array = arm_l if side < 0.0 else arm_r
+		_b_box(arm, Vector3(0.28, 0.82, 0.32), Vector3(0.0, -0.38, 0.0), _shade(0.72))
+		_b_box(arm, Vector3(0.38, 0.32, 0.4), Vector3(0.0, -0.84, 0.04), _shade(0.6))
+
+	# Ступни (пивот у земли).
+	_b_box(foot_l, Vector3(0.4, 0.18, 0.54), Vector3(0.0, -0.11, 0.08), _shade(0.46))
+	_b_box(foot_r, Vector3(0.4, 0.18, 0.54), Vector3(0.0, -0.11, 0.08), _shade(0.46))
+
+	# Глаза.
+	for side in [-1.0, 1.0]:
+		_b_sphere(glow, 0.055, Vector3(0.14 * side, 2.16, 0.425), Color(1.0, 0.42, 0.22), 6)
+
+
+## Колосс: слоистый каменный торс, маленькая голова под надбровной плитой,
+## тяжёлые кулаки и отдельные ноги/ступни на пивотах LegL/R и FootL/R.
+static func _build_colossus(
+	body: Array, arm_l: Array, arm_r: Array, arm_r_glow: Array,
+	leg_l: Array, leg_r: Array, foot_l: Array, foot_r: Array, glow: Array
+) -> void:
+	# --- ступни-«сапоги»: широкая база + высокая манжета, скрывающая низ голени.
+	for side in [-1.0, 1.0]:
+		var f: Array = foot_l if side < 0.0 else foot_r
+		_b_box(f, Vector3(0.6, 0.28, 0.82), Vector3(0.0, -0.09, 0.12), _shade(0.52))
+		_b_box(f, Vector3(0.52, 0.2, 0.28), Vector3(0.0, -0.11, 0.55), _shade(0.66))
+		_b_box(f, Vector3(0.48, 0.2, 0.22), Vector3(0.0, -0.1, -0.23), _shade(0.38))
+		_b_cyl(f, 0.27, 0.32, 0.34, Vector3(0.0, 0.17, 0.02), _shade(0.6), Vector3.ZERO, 8)
+		_b_box(f, Vector3(0.36, 0.24, 0.14), Vector3(0.0, 0.19, 0.29), _shade(0.8))
+		for i in 3:
+			_b_box(f, Vector3(0.13, 0.12, 0.18), Vector3(-0.17 + 0.17 * float(i), -0.12, 0.64), _shade(0.82))
+		_b_box(f, Vector3(0.22, 0.045, 0.24), Vector3(0.15, 0.07, 0.28), MOSS)
+
+	# --- ноги (пивот в бедре): тёмные сферы-суставы между плитами.
+	for side in [-1.0, 1.0]:
+		var lg: Array = leg_l if side < 0.0 else leg_r
+		_b_sphere(lg, 0.22, Vector3(0.0, 0.08, 0.02), JOINT, 8)
+		_b_box(lg, Vector3(0.5, 0.42, 0.52), Vector3(0.0, -0.1, 0.02), _shade(0.78))
+		_b_box(lg, Vector3(0.42, 0.3, 0.14), Vector3(0.0, -0.09, 0.3), _shade(0.98))
+		_b_sphere(lg, 0.19, Vector3(0.0, -0.34, 0.03), JOINT, 8)
+		_b_cyl(lg, 0.17, 0.22, 0.24, Vector3(0.0, -0.48, 0.02), _shade(0.68), Vector3.ZERO, 8)
+		_b_box(lg, Vector3(0.3, 0.16, 0.12), Vector3(0.0, -0.46, 0.23), _shade(0.9))
+		_b_sphere(lg, 0.13, Vector3(0.0, -0.62, 0.03), JOINT, 7)
+		_b_box(lg, Vector3(0.18, 0.16, 0.04), Vector3(0.14, -0.02, 0.37), MOSS_LIGHT)
+
+	# --- таз, пояс, тёмный сустав между плитами.
+	_b_box(body, Vector3(1.14, 0.5, 0.92), Vector3(0.0, 1.24, 0.0), _shade(0.66))
+	_b_box(body, Vector3(0.84, 0.3, 0.16), Vector3(0.0, 1.18, 0.47), _shade(0.82))
+	_b_box(body, Vector3(0.4, 0.36, 0.2), Vector3(0.0, 1.08, 0.4), _shade(0.5), Vector3(0.12, 0.0, 0.0))
+	_b_box(body, Vector3(0.94, 0.12, 0.78), Vector3(0.0, 1.48, 0.0), JOINT)
+	_b_box(body, Vector3(0.26, 0.18, 0.05), Vector3(-0.3, 1.3, 0.55), MOSS)
+
+	# --- живот: второй слой плит и боковые камни.
+	_b_box(body, Vector3(1.12, 0.54, 0.84), Vector3(0.0, 1.7, 0.0), _shade(0.8))
+	for side in [-1.0, 1.0]:
+		_b_box(body, Vector3(0.42, 0.22, 0.1), Vector3(0.23 * side, 1.7, 0.45), _shade(0.94))
+		_b_box(body, Vector3(0.2, 0.36, 0.56), Vector3(0.61 * side, 1.72, 0.0), _shade(0.5))
+
+	# --- грудь: широкий блок, нагрудные плиты, стержень и спинная плита.
+	_b_box(body, Vector3(1.4, 0.78, 0.98), Vector3(0.0, 2.02, 0.0), _shade(1.0))
+	for side in [-1.0, 1.0]:
+		_b_box(body, Vector3(0.54, 0.44, 0.18), Vector3(0.36 * side, 2.07, 0.48), _shade(1.0), Vector3(0.0, 0.12 * side, 0.0))
+		_b_box(body, Vector3(0.2, 0.3, 0.1), Vector3(0.55 * side, 1.98, 0.48), _shade(0.72))
+	_b_box(body, Vector3(0.16, 0.6, 0.12), Vector3(0.0, 2.02, 0.5), _shade(0.48))
+	_b_box(body, Vector3(1.08, 0.7, 0.14), Vector3(0.0, 2.04, -0.5), _shade(0.6))
+
+	# --- спинной хребет: три шипа наружу.
+	for i in 3:
+		var y := 1.62 + 0.28 * float(i)
+		_b_cone(body, 0.1, 0.3, Vector3(0.0, y, -0.55), _shade(0.52), Vector3(-1.2, 0.0, 0.0), 6)
+
+	# --- плечи: валуны, верхние пластины, внешние шипы и мох.
+	for side in [-1.0, 1.0]:
+		_b_sphere(body, 0.24, Vector3(0.9 * side, 2.18, 0.02), JOINT, 8)
+		_b_box(body, Vector3(0.58, 0.5, 0.66), Vector3(0.84 * side, 2.32, -0.02), _shade(0.72), Vector3(0.0, 0.0, 0.2 * side))
+		_b_box(body, Vector3(0.6, 0.13, 0.7), Vector3(0.87 * side, 2.55, -0.02), _shade(0.95), Vector3(0.0, 0.0, 0.16 * side))
+		_b_cone(body, 0.12, 0.42, Vector3(1.02 * side, 2.48, -0.02), _shade(0.82), Vector3(0.0, 0.0, -1.05 * side), 7)
+		_b_box(body, Vector3(0.3, 0.05, 0.34), Vector3(0.88 * side, 2.62, 0.0), MOSS, Vector3(0.0, 0.0, -0.1 * side))
+
+	# --- шея и маленькая голова: надбровная плита, челюсть, виски.
+	_b_cyl(body, 0.17, 0.2, 0.22, Vector3(0.0, 2.45, 0.02), JOINT, Vector3.ZERO, 7)
+	_b_box(body, Vector3(0.46, 0.38, 0.44), Vector3(0.0, 2.63, 0.06), _shade(0.9))
+	_b_box(body, Vector3(0.42, 0.16, 0.4), Vector3(0.0, 2.46, 0.1), _shade(0.5))
+	_b_box(body, Vector3(0.28, 0.12, 0.2), Vector3(0.0, 2.42, 0.3), _shade(0.62))
+	_b_box(body, Vector3(0.56, 0.13, 0.46), Vector3(0.0, 2.76, 0.08), _shade(0.68), Vector3(-0.08, 0.0, 0.0))
+	for side in [-1.0, 1.0]:
+		_b_box(body, Vector3(0.1, 0.26, 0.3), Vector3(0.26 * side, 2.66, 0.06), _shade(0.6))
+
+	# --- руки: верхняя плита, тёмный локоть, тяжёлое предплечье и кулак.
+	for side in [-1.0, 1.0]:
+		var arm: Array = arm_l if side < 0.0 else arm_r
+		_b_cyl(arm, 0.18, 0.22, 0.56, Vector3(0.0, -0.3, 0.0), _shade(0.76), Vector3.ZERO, 8)
+		_b_box(arm, Vector3(0.3, 0.12, 0.34), Vector3(0.0, -0.12, 0.0), JOINT)
+		_b_sphere(arm, 0.2, Vector3(0.0, -0.6, 0.02), JOINT, 8)
+		_b_cyl(arm, 0.22, 0.31, 0.64, Vector3(0.0, -0.94, 0.02), _shade(0.85), Vector3.ZERO, 8)
+		_b_box(arm, Vector3(0.44, 0.42, 0.18), Vector3(0.0, -0.94, 0.26), _shade(1.0))
+		_b_cyl(arm, 0.275, 0.275, 0.08, Vector3(0.0, -0.68, 0.02), JOINT, Vector3.ZERO, 8)
+		_b_cyl(arm, 0.2, 0.2, 0.12, Vector3(0.0, -1.28, 0.03), JOINT, Vector3.ZERO, 8)
+		_b_box(arm, Vector3(0.54, 0.48, 0.56), Vector3(0.0, -1.55, 0.04), _shade(0.86))
+		for i in 4:
+			_b_box(arm, Vector3(0.11, 0.14, 0.12), Vector3(-0.18 + 0.12 * float(i), -1.48, 0.33), _shade(1.0), Vector3(0.18, 0.0, 0.0))
+		_b_box(arm, Vector3(0.16, 0.22, 0.3), Vector3(-0.3 * side, -1.6, 0.14), _shade(0.72))
+		for i in 2:
+			_b_cone(arm, 0.07, 0.2, Vector3(-0.14 + 0.28 * float(i), -1.5, 0.35), _shade(0.9), Vector3(PI * 0.5, 0.0, 0.0), 6)
+		_b_box(arm, Vector3(0.06, 0.2, 0.16), Vector3(0.2 * side, -0.24, 0.02), MOSS)
+
+	# --- эмиссивные трещины/руны: холодный циан, отдельный unshaded-меш.
+	_b_seg(glow, Vector3(0.08, 1.6, 0.59), Vector3(-0.06, 1.9, 0.59), 0.035, GLOW_CYAN)
+	_b_seg(glow, Vector3(-0.06, 1.9, 0.59), Vector3(0.1, 2.24, 0.59), 0.03, GLOW_CYAN)
+	_b_seg(glow, Vector3(0.0, 2.0, 0.595), Vector3(0.36, 2.1, 0.57), 0.025, GLOW_CYAN)
+	_b_seg(glow, Vector3(-0.02, 1.76, 0.585), Vector3(-0.28, 1.66, 0.57), 0.022, GLOW_CYAN)
+	_b_seg(glow, Vector3(0.16, 1.24, 0.57), Vector3(-0.16, 1.22, 0.57), 0.028, GLOW_CYAN)
+	_b_seg(glow, Vector3(0.0, 1.34, 0.57), Vector3(0.0, 1.12, 0.57), 0.026, GLOW_CYAN)
+	for side in [-1.0, 1.0]:
+		_b_seg(glow, Vector3(0.86 * side, 2.2, 0.32), Vector3(0.9 * side, 2.42, 0.32), 0.028, GLOW_CYAN)
+		_b_sphere(glow, 0.05, Vector3(0.1 * side, 2.66, 0.3), GLOW_CORE, 7)
+	_b_seg(glow, Vector3(-0.08, 2.5, 0.315), Vector3(0.08, 2.5, 0.315), 0.025, GLOW_CYAN)
+
+	# Руны на правом предплечье и кулаке — двигаются вместе с ArmR.
+	_b_seg(arm_r_glow, Vector3(0.02, -0.78, 0.36), Vector3(-0.05, -1.08, 0.36), 0.028, GLOW_CYAN)
+	_b_seg(arm_r_glow, Vector3(-0.02, -0.94, 0.36), Vector3(0.12, -0.88, 0.36), 0.02, GLOW_CYAN)
+	_b_seg(arm_r_glow, Vector3(0.0, -1.46, 0.41), Vector3(0.0, -1.62, 0.41), 0.03, GLOW_CORE)
+	_b_seg(arm_r_glow, Vector3(-0.1, -1.54, 0.41), Vector3(0.1, -1.54, 0.41), 0.03, GLOW_CORE)
 
 
 # ---------------------------------------------------------------- башня

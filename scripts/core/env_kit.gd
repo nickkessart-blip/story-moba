@@ -4,6 +4,7 @@ extends RefCounted
 ## Всё генерируется кодом и кэшируется: внешних ассетов нет, бюджет GT 620M.
 ## Правила: один DirectionalLight3D без теней, максимум 2 OmniLight3D на сцену,
 ## повторяющиеся пропы — MultiMesh, свечение — emissive/unshaded, без glow/SSAO.
+## Материалы окружения — Cel.material (unshaded toon); туман профиля задаётся вручную.
 
 const ARENA_SEED := 20261126
 
@@ -25,6 +26,10 @@ const PROFILES := {
 		"fire": Color(1.0, 0.56, 0.20),
 		"rune": Color(0.30, 0.82, 0.78),
 		"accent": Color(0.68, 0.15, 0.19),
+		"warm_light_pos": Vector3(0.0, 1.4, 0.0),
+		"warm_light_color": Color(1.0, 0.66, 0.34),
+		"warm_light_range": 14.0,
+		"warm_light_energy": 0.0,
 		"ground_ramp": [
 			Color(0.060, 0.095, 0.090), Color(0.085, 0.135, 0.115),
 			Color(0.120, 0.170, 0.140), Color(0.165, 0.205, 0.175),
@@ -58,6 +63,10 @@ const PROFILES := {
 		"fire": Color(1.0, 0.58, 0.22),
 		"rune": Color(0.36, 0.80, 0.70),
 		"accent": Color(0.76, 0.20, 0.18),
+		"warm_light_pos": Vector3(0.0, 1.3, 0.0),
+		"warm_light_color": Color(1.0, 0.60, 0.28),
+		"warm_light_range": 16.0,
+		"warm_light_energy": 0.42,
 		"ground_ramp": [
 			Color(0.070, 0.100, 0.080), Color(0.100, 0.145, 0.105),
 			Color(0.140, 0.185, 0.130), Color(0.185, 0.225, 0.165),
@@ -91,6 +100,10 @@ const PROFILES := {
 		"fire": Color(0.62, 0.52, 1.0),
 		"rune": Color(0.70, 0.44, 0.98),
 		"accent": Color(0.62, 0.12, 0.22),
+		"warm_light_pos": Vector3(0.0, 1.2, 0.0),
+		"warm_light_color": Color(0.58, 0.74, 1.0),
+		"warm_light_range": 13.0,
+		"warm_light_energy": 0.30,
 		"ground_ramp": [
 			Color(0.075, 0.075, 0.105), Color(0.110, 0.110, 0.150),
 			Color(0.155, 0.150, 0.195), Color(0.215, 0.205, 0.245),
@@ -119,6 +132,51 @@ static var _envs: Dictionary = {}
 
 static func _profile(id: String) -> Dictionary:
 	return PROFILES.get(id, PROFILES["arena"])
+
+
+# --- CEL-МАТЕРИАЛЫ -----------------------------------------------------------
+
+## Кэшированный toon-материал EnvKit. Cel.material кэширует по внешнему виду,
+## но туман зависит от профиля и от Settings.fog, а unshaded-шейдер встроенный
+## туман Godot не получает. Поэтому держим собственную копию параметров шаблона
+## (кэш Cel не мутируем — им пользуются юниты) и дописываем туман.
+static func _cel(
+	key: String,
+	kind: String,
+	tint: Color,
+	strength: float,
+	tex_scale_value: float,
+	profile: String,
+	vertex_color := true,
+	triplanar_flag := true,
+	bands := 3.0,
+	rim := 0.18,
+	uv_tiles := Vector2.ONE
+) -> ShaderMaterial:
+	key = "%s|uv:%s" % [key, str(uv_tiles)]
+	if _mats.has(key):
+		return _mats[key]
+	var base := Cel.material(
+		kind, tint, strength, tex_scale_value, vertex_color, bands, rim,
+		triplanar_flag, uv_tiles
+	)
+	var m := ShaderMaterial.new()
+	m.shader = base.shader
+	for param in [
+		"use_texture", "albedo_tex", "texture_strength", "triplanar", "tex_scale",
+		"use_vertex_color", "tint", "bands", "rim_strength", "uv_tiles"
+	]:
+		m.set_shader_parameter(param, base.get_shader_parameter(param))
+	var p := _profile(profile)
+	m.set_shader_parameter("fog_density", float(p["fog_density"]) if Settings.fog else 0.0)
+	m.set_shader_parameter("fog_color", p["fog_color"])
+	# Точечный тёплый/холодный свет костра/алтаря: unshaded Cel не получает OmniLight3D.
+	m.set_shader_parameter("warm_light_pos", p.get("warm_light_pos", Vector3.ZERO))
+	m.set_shader_parameter("warm_light_color", p.get("warm_light_color", Color.WHITE))
+	m.set_shader_parameter("warm_light_range", float(p.get("warm_light_range", 0.0)))
+	m.set_shader_parameter("warm_light_energy", float(p.get("warm_light_energy", 0.0)))
+	_mats[key] = m
+	return m
 
 
 # --- ПРОЦЕДУРНЫЕ ТЕКСТУРЫ ----------------------------------------------------
@@ -234,130 +292,91 @@ static func _noise_texture(key: String, seed_value: int, frequency: float, color
 
 # --- МАТЕРИАЛЫ ---------------------------------------------------------------
 
-static func ground_material(profile: String) -> StandardMaterial3D:
+## Земля: крупные плиты, но текстура почти не затемняет — сцена не проваливается.
+## PlaneMesh имеет UV 0..1 на весь пол, поэтому режим UV (triplanar=false) даёт
+## один крупный тайл: при strength 0.09 это только лёгкая вариация цвета.
+static func ground_material(profile: String) -> ShaderMaterial:
 	var key := "ground:" + profile
 	if _mats.has(key):
 		return _mats[key]
 	var p := _profile(profile)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.92, 1.0, 0.92)
-	m.albedo_texture = _noise_texture("ground_tex:" + profile, ARENA_SEED + profile.length(), 0.011, p["ground_ramp"], [0.0, 0.28, 0.55, 0.8, 1.0])
-	m.uv1_scale = Vector3(6.0, 4.0, 1.0)
-	m.roughness = 0.97
-	m.metallic = 0.0
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_mats[key] = m
-	return m
+	var g: Color = p["ground_ramp"][2]
+	var tint := Color(g.r * 1.40, g.g * 1.38, g.b * 1.32)
+	# UV-тайлинг вручную: PlaneMesh имеет UV 0..1, tex_scale в UV-режиме не работает.
+	return _cel(key, "stone", tint, 0.32, 0.08, profile, true, false, 3.0, 0.10, Vector2(6.0, 4.0))
 
 
-static func wall_material(profile: String) -> StandardMaterial3D:
+## Стены: triplanar, крупные плиты (tile ≈ 8 м, плита ≈ 1 м).
+static func wall_material(profile: String) -> ShaderMaterial:
 	var key := "wall:" + profile
 	if _mats.has(key):
 		return _mats[key]
 	var p := _profile(profile)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.92, 0.96, 1.0)
-	m.albedo_texture = _noise_texture("wall_tex:" + profile, ARENA_SEED + 17 + profile.length(), 0.045, p["wall_ramp"], [0.0, 0.25, 0.5, 0.78, 1.0], FastNoiseLite.TYPE_CELLULAR)
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(0.42, 0.42, 0.42)
-	m.roughness = 0.98
-	m.metallic = 0.0
-	_mats[key] = m
-	return m
+	var w: Color = p["wall_ramp"][3]
+	var tint := Color(w.r * 1.90, w.g * 1.90, w.b * 1.85)
+	return _cel(key, "stone", tint, 0.38, 0.12, profile, true, true, 3.0, 0.18)
 
 
-static func cover_material(profile: String) -> StandardMaterial3D:
+## Укрытия и обломки: темнее стены, чтобы силуэт читался.
+static func cover_material(profile: String) -> ShaderMaterial:
 	var key := "cover:" + profile
 	if _mats.has(key):
 		return _mats[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.62, 0.66, 0.62)
-	m.albedo_texture = wall_material(profile).albedo_texture
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(0.75, 0.75, 0.75)
-	m.roughness = 0.98
-	_mats[key] = m
-	return m
+	var p := _profile(profile)
+	var w: Color = p["wall_ramp"][3]
+	var tint := Color(w.r * 1.50, w.g * 1.45, w.b * 1.50)
+	return _cel(key, "stone", tint, 0.42, 0.24, profile, true, true, 3.0, 0.16)
 
 
-static func road_material(profile: String) -> StandardMaterial3D:
+## Дорожка: UV бокса вытянуты вдоль полосы, поэтому текстура едва заметна.
+static func road_material(profile: String) -> ShaderMaterial:
 	var key := "road:" + profile
 	if _mats.has(key):
 		return _mats[key]
 	var p := _profile(profile)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.62, 0.66, 0.64)
-	m.albedo_texture = _noise_texture("road_tex:" + profile, ARENA_SEED + 41 + profile.length(), 0.09, p["wall_ramp"], [0.0, 0.3, 0.6, 0.85, 1.0], FastNoiseLite.TYPE_CELLULAR)
-	m.uv1_scale = Vector3(11.0, 2.0, 1.0)
-	m.roughness = 0.96
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_mats[key] = m
-	return m
+	var w: Color = p["wall_ramp"][2]
+	var tint := Color(w.r * 1.55, w.g * 1.58, w.b * 1.55)
+	return _cel(key, "stone", tint, 0.30, 0.18, profile, true, false, 3.0, 0.10, Vector2(1.0, 3.0))
 
 
 ## Светлая мощёная площадка: читается как камень, а не как тёмный бугор.
-static func plaza_material(profile: String) -> StandardMaterial3D:
+static func plaza_material(profile: String) -> ShaderMaterial:
 	var key := "plaza:" + profile
 	if _mats.has(key):
 		return _mats[key]
 	var p := _profile(profile)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color.WHITE
-	m.albedo_texture = _noise_texture("plaza_tex:" + profile, ARENA_SEED + 61 + profile.length(), 0.075, p["plaza_ramp"], [0.0, 0.35, 0.65, 0.88, 1.0], FastNoiseLite.TYPE_CELLULAR)
-	m.uv1_scale = Vector3(3.2, 3.2, 1.0)
-	m.roughness = 0.95
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_mats[key] = m
-	return m
+	var q: Color = p["plaza_ramp"][3]
+	var tint := Color(q.r * 1.20, q.g * 1.20, q.b * 1.16)
+	return _cel(key, "stone", tint, 0.40, 0.16, profile, true, false, 3.0, 0.14, Vector2(3.0, 3.0))
 
 
-static func wood_material() -> StandardMaterial3D:
-	if _mats.has("wood"):
-		return _mats["wood"]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.30, 0.22, 0.15)
-	m.roughness = 1.0
-	m.vertex_color_use_as_albedo = true
-	_mats["wood"] = m
-	return m
+static func wood_material(profile := "arena") -> ShaderMaterial:
+	var key := "wood:" + profile
+	if _mats.has(key):
+		return _mats[key]
+	return _cel(key, "paint", Color(0.44, 0.32, 0.22), 0.62, 0.90, profile, true, true, 3.0, 0.12)
 
 
-static func bark_material() -> StandardMaterial3D:
-	if _mats.has("bark"):
-		return _mats["bark"]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.22, 0.19, 0.16)
-	m.roughness = 1.0
-	m.vertex_color_use_as_albedo = true
-	_mats["bark"] = m
-	return m
+static func bark_material(profile := "arena") -> ShaderMaterial:
+	var key := "bark:" + profile
+	if _mats.has(key):
+		return _mats[key]
+	return _cel(key, "paint", Color(0.40, 0.34, 0.28), 0.70, 1.30, profile, true, true, 3.0, 0.10)
 
 
-static func rock_material(profile: String) -> StandardMaterial3D:
+static func rock_material(profile: String) -> ShaderMaterial:
 	var key := "rock:" + profile
 	if _mats.has(key):
 		return _mats[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.55, 0.57, 0.55)
-	m.albedo_texture = wall_material(profile).albedo_texture
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(1.2, 1.2, 1.2)
-	m.roughness = 1.0
-	m.vertex_color_use_as_albedo = true
-	_mats[key] = m
-	return m
+	return _cel(key, "stone", Color(0.50, 0.52, 0.48), 0.45, 0.40, profile, true, true, 3.0, 0.16)
 
 
-static func cloth_material() -> StandardMaterial3D:
-	if _mats.has("cloth"):
-		return _mats["cloth"]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color.WHITE
-	m.roughness = 1.0
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	_mats["cloth"] = m
-	return m
+static func cloth_material(profile := "arena") -> ShaderMaterial:
+	var key := "cloth:" + profile
+	if _mats.has(key):
+		return _mats[key]
+	# UV квадов и конусов чистые: хватает одной выборки текстуры.
+	return _cel(key, "paint", Color(0.92, 0.92, 0.92), 0.45, 1.20, profile, true, false, 3.0, 0.12)
 
 
 static func emissive(color: Color, energy := 1.2, alpha := 1.0, billboard := false) -> StandardMaterial3D:
@@ -782,7 +801,7 @@ static func _arena_ground(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 		pebbles.append(_transform(Vector3(x, 0.03, z), rng.randf_range(0.0, TAU), rng.randf_range(0.06, 0.28)))
 		var g := rng.randf_range(0.28, 0.55)
 		pebble_colors.append(Color(g, g * 0.98, g * 0.86))
-	_multi(root, "Pebbles", sphere(1.0, 2.0, 6, 3), _vertex_mat(Color(0.42, 0.44, 0.40)), pebbles, pebble_colors)
+	_multi(root, "Pebbles", sphere(1.0, 2.0, 6, 3), _vertex_mat(Color(0.42, 0.44, 0.40), "arena", "stone", 0.28, 0.90), pebbles, pebble_colors)
 
 	var grass: Array = []
 	var grass_colors: Array = []
@@ -796,7 +815,7 @@ static func _arena_ground(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 		grass.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.7, 1.35)))
 		var shade := rng.randf_range(0.60, 1.00)
 		grass_colors.append(Color(shade * 0.78, shade * 1.05, shade * 0.60))
-	_multi(root, "Grass", tuft_mesh(), _vertex_mat(Color(0.24, 0.30, 0.18)), grass, grass_colors)
+	_multi(root, "Grass", tuft_mesh(), _vertex_mat(Color(0.24, 0.30, 0.18), "arena", "flat", 0.0, 0.2), grass, grass_colors)
 
 	var lanes: Array = []
 	for z in [-6.2, 6.2]:
@@ -837,7 +856,7 @@ static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 		columns.append(_transform(spots[i], rng.randf_range(-0.18, 0.18), s))
 		var g := rng.randf_range(0.55, 0.75)
 		column_colors.append(Color(g, g * 0.98, g * 0.9))
-	_multi(root, "Columns", column_mesh(), _vertex_mat(Color(0.66, 0.68, 0.64)), columns, column_colors)
+	_multi(root, "Columns", column_mesh(), _vertex_mat(Color(0.66, 0.68, 0.64), "arena", "stone", 0.34, 0.22), columns, column_colors)
 
 	# Знамёна: сине-бирюзовые у союзников, багровые у врагов.
 	var cloth_xforms: Array = []
@@ -910,7 +929,7 @@ static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 		obelisks.append(_transform(pos, 0.2, 0.9))
 		obelisk_colors.append(Color(0.58, 0.60, 0.62))
 		rune_rings.append(_transform(pos + Vector3(0.0, 1.15, 0.0), 0.0, 0.72))
-	_multi(root, "Obelisks", obelisk_mesh(), _vertex_mat(Color(0.64, 0.66, 0.68)), obelisks, obelisk_colors)
+	_multi(root, "Obelisks", obelisk_mesh(), _vertex_mat(Color(0.64, 0.66, 0.68), "arena", "stone", 0.34, 0.35), obelisks, obelisk_colors)
 	_multi(root, "ObeliskRunes", Fx.torus_mesh(1.0), rune_material(rune, 1.0, 0.7), rune_rings)
 
 
@@ -1042,9 +1061,9 @@ static func build_hub(parent: Node3D, region: String, gate_pos := Vector3(0.0, 0
 	var dark_stone := cover_material(region)
 
 	if region == "camp":
-		_camp_layout(root, p, rng, rune, gate_pos)
+		_camp_layout(root, p, rng, rune, gate_pos, region)
 	else:
-		_ruins_layout(root, p, rng, rune, stone, dark_stone, gate_pos)
+		_ruins_layout(root, p, rng, rune, stone, dark_stone, gate_pos, region)
 
 	# Общие силуэты за стенами: сухие деревья и валуны.
 	var tree_xforms: Array = []
@@ -1060,7 +1079,7 @@ static func build_hub(parent: Node3D, region: String, gate_pos := Vector3(0.0, 0
 		tree_xforms.append(_transform(Vector3(side * rng.randf_range(23.0, 30.0), 0.0, rng.randf_range(-11.0, 10.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.7, 1.5)))
 		var g2 := rng.randf_range(0.16, 0.26)
 		tree_colors.append(Color(g2, g2 * 0.92, g2 * 0.82))
-	_multi(root, "DeadTrees", tree_mesh(), bark_material(), tree_xforms, tree_colors)
+	_multi(root, "DeadTrees", tree_mesh(), bark_material(region), tree_xforms, tree_colors)
 
 	var rocks: Array = []
 	var rock_colors: Array = []
@@ -1075,7 +1094,7 @@ static func build_hub(parent: Node3D, region: String, gate_pos := Vector3(0.0, 0
 		rocks.append(_transform(Vector3(side * rng.randf_range(18.5, 20.0), 0.2, rng.randf_range(-10.0, 10.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.25, 0.55)))
 		var g2 := rng.randf_range(0.70, 0.95)
 		rock_colors.append(Color(g2, g2 * 0.97, g2 * 0.9))
-	_multi(root, "Rocks", sphere(1.0, 1.7, 7, 4), _vertex_mat(Color(0.45, 0.47, 0.44)), rocks, rock_colors)
+	_multi(root, "Rocks", sphere(1.0, 1.7, 7, 4), _vertex_mat(Color(0.45, 0.47, 0.44), region), rocks, rock_colors)
 
 	var grass: Array = []
 	var grass_colors: Array = []
@@ -1086,12 +1105,12 @@ static func build_hub(parent: Node3D, region: String, gate_pos := Vector3(0.0, 0
 		grass.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.6, 1.2)))
 		var shade := rng.randf_range(0.60, 1.00)
 		grass_colors.append(Color(shade * 0.78, shade * 1.05, shade * 0.60))
-	_multi(root, "Grass", tuft_mesh(), _vertex_mat(Color(0.24, 0.30, 0.18)), grass, grass_colors)
+	_multi(root, "Grass", tuft_mesh(), _vertex_mat(Color(0.24, 0.30, 0.18), region, "flat", 0.0, 0.2), grass, grass_colors)
 
 	_camp_atmosphere(root, p, region)
 
 
-static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color, gate_pos: Vector3) -> void:
+static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color, gate_pos: Vector3, region := "camp") -> void:
 	# Каменный круг у костра.
 	var ring_stones: Array = []
 	var ring_colors: Array = []
@@ -1100,7 +1119,7 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 		ring_stones.append(_transform(Vector3(cos(ang) * 1.45, 0.12, sin(ang) * 1.45), ang, rng.randf_range(0.28, 0.4)))
 		var g := rng.randf_range(0.22, 0.32)
 		ring_colors.append(Color(g, g, g * 0.9))
-	_multi(root, "FireRing", sphere(1.0, 1.6, 6, 3), _vertex_mat(Color(0.45, 0.45, 0.42)), ring_stones, ring_colors)
+	_multi(root, "FireRing", sphere(1.0, 1.6, 6, 3), _vertex_mat(Color(0.45, 0.45, 0.42), region, "stone", 0.32, 0.60), ring_stones, ring_colors)
 
 	add_campfire(root, Vector3.ZERO, "camp")
 
@@ -1116,18 +1135,18 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 		var tent_pos: Vector3 = t[0]
 		tents.append(_transform(tent_pos, float(t[1]), rng.randf_range(0.9, 1.1)))
 		tent_colors.append(t[2])
-	_multi(root, "Tents", tent_mesh(), cloth_material(), tents, tent_colors)
+	_multi(root, "Tents", tent_mesh(), cloth_material(region), tents, tent_colors)
 
 	var crates: Array = []
 	var crate_spots := [Vector3(-10.2, 0.0, 7.2), Vector3(-9.4, 0.0, 6.5), Vector3(10.4, 0.0, 6.8), Vector3(11.2, 0.0, 7.6), Vector3(-14.4, 0.0, 6.3)]
 	for pos in crate_spots:
 		crates.append(_transform(pos, rng.randf_range(0.0, TAU), rng.randf_range(0.8, 1.0)))
-	_multi(root, "Crates", crate_mesh(), wood_material(), crates)
+	_multi(root, "Crates", crate_mesh(), wood_material(region), crates)
 
 	var barrels: Array = []
 	for pos in [Vector3(-11.8, 0.0, 6.8), Vector3(11.0, 0.0, 8.0), Vector3(-14.2, 0.0, -3.2), Vector3(14.3, 0.0, -3.6)]:
 		barrels.append(_transform(pos, rng.randf_range(0.0, TAU), rng.randf_range(0.85, 1.1)))
-	_multi(root, "Barrels", barrel_mesh(), wood_material(), barrels)
+	_multi(root, "Barrels", barrel_mesh(), wood_material(region), barrels)
 
 	# Обелиски с рунами по краям площадки.
 	var obelisks: Array = []
@@ -1137,7 +1156,7 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 		obelisks.append(_transform(pos, rng.randf_range(-0.2, 0.2), 0.95))
 		obelisk_colors.append(Color(0.58, 0.60, 0.60))
 		obelisk_rings.append(_transform(pos + Vector3(0.0, 1.25, 0.0), 0.0, 0.74))
-	_multi(root, "Obelisks", obelisk_mesh(), _vertex_mat(Color(0.66, 0.67, 0.68)), obelisks, obelisk_colors)
+	_multi(root, "Obelisks", obelisk_mesh(), _vertex_mat(Color(0.66, 0.67, 0.68), region, "stone", 0.34, 0.35), obelisks, obelisk_colors)
 	_multi(root, "ObeliskRunes", Fx.torus_mesh(1.0), rune_material(rune, 1.0, 0.72), obelisk_rings)
 
 	# Фонари: свет только у ворот (второй OmniLight3D сцены).
@@ -1156,7 +1175,7 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 	_multi(root, "Shards", box(Vector3(1.0, 2.0, 1.0)), emissive(rune, 0.9, 0.85), shards, shard_colors)
 
 
-static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color, stone: StandardMaterial3D, dark_stone: StandardMaterial3D, gate_pos: Vector3) -> void:
+static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color, stone: ShaderMaterial, dark_stone: ShaderMaterial, gate_pos: Vector3, region := "ruins") -> void:
 	# Алтарь вместо костра.
 	var altar := _mesh_node(root, "Altar", box(Vector3(2.4, 0.35, 2.4)), dark_stone, Vector3(0.0, 0.18, 0.0))
 	altar.add_child(_make_mesh(box(Vector3(1.6, 0.55, 1.6)), dark_stone, Vector3(0.0, 0.35, 0.0)))
@@ -1206,7 +1225,7 @@ static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 		columns.append(Transform3D(basis.scaled(Vector3(s, s, s)), pos))
 		var g := rng.randf_range(0.55, 0.8)
 		column_colors.append(Color(g, g, g * 1.02))
-	_multi(root, "BrokenColumns", column_mesh(), _vertex_mat(Color(0.46, 0.47, 0.5)), columns, column_colors)
+	_multi(root, "BrokenColumns", column_mesh(), _vertex_mat(Color(0.46, 0.47, 0.5), region, "stone", 0.36, 0.22), columns, column_colors)
 
 	var drums: Array = []
 	for i in 7:
@@ -1224,7 +1243,7 @@ static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 		obelisks.append(_transform(pos, rng.randf_range(-0.25, 0.25), 1.0))
 		obelisk_colors.append(Color(0.60, 0.60, 0.64))
 		obelisk_rings.append(_transform(pos + Vector3(0.0, 1.3, 0.0), 0.0, 0.75))
-	_multi(root, "Obelisks", obelisk_mesh(), _vertex_mat(Color(0.68, 0.68, 0.72)), obelisks, obelisk_colors)
+	_multi(root, "Obelisks", obelisk_mesh(), _vertex_mat(Color(0.68, 0.68, 0.72), region, "stone", 0.34, 0.35), obelisks, obelisk_colors)
 	_multi(root, "ObeliskRunes", Fx.torus_mesh(1.0), rune_material(rune, 1.1, 0.75), obelisk_rings)
 
 	# Один фонарь у ворот (акцентный свет).
@@ -1254,7 +1273,7 @@ static func add_campfire(parent: Node3D, pos: Vector3, region := "camp") -> Node
 		var ang := TAU * float(i) / 4.0 + 0.3
 		var basis := Basis(Vector3.UP, ang) * Basis(Vector3.BACK, deg_to_rad(64.0))
 		logs.append(Transform3D(basis, Vector3(cos(ang) * 0.28, 0.22, sin(ang) * 0.28)))
-	_multi(root, "Logs", cylinder(0.11, 0.13, 1.05, 6), wood_material(), logs)
+	_multi(root, "Logs", cylinder(0.11, 0.13, 1.05, 6), wood_material(region), logs)
 
 	var fire: Color = Color(1.0, 0.56, 0.20) if region == "camp" else p["fire"]
 	var flicker := PropFlicker.new()
@@ -1519,16 +1538,22 @@ static func _mist(parent: Node3D, amount: int) -> void:
 
 # --- МЕЛОЧИ ------------------------------------------------------------------
 
-static func _vertex_mat(color: Color) -> StandardMaterial3D:
-	var key := "vcol:%.3f:%.3f:%.3f" % [color.r, color.g, color.b]
+## Общий материал для MultiMesh-пропов: цвет задаётся tint'ом и вершинными
+## цветами инстансов. kind "flat" — для травы, где текстура только мутит цвет.
+static func _vertex_mat(
+	color: Color,
+	profile := "arena",
+	kind := "stone",
+	strength := 0.32,
+	tex_scale_value := 0.30,
+	triplanar_flag := true
+) -> ShaderMaterial:
+	var key := "vcol:%s:%s:%s:%.2f:%.2f:%s" % [
+		profile, kind, color.to_html(), strength, tex_scale_value, str(triplanar_flag)
+	]
 	if _mats.has(key):
 		return _mats[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 0.98
-	m.vertex_color_use_as_albedo = true
-	_mats[key] = m
-	return m
+	return _cel(key, kind, color, strength, tex_scale_value, profile, true, triplanar_flag, 3.0, 0.14)
 
 
 static func _make_mesh(mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:

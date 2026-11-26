@@ -27,7 +27,7 @@ func _ready() -> void:
 	_apply_visual_tint(visual_root)
 	_refresh_visual_cache()
 	_cache_rig()
-	_add_aura(Color(0.5, 0.7, 1.0, 0.26), 1.6)
+	_add_aura(Color(0.62, 0.88, 1.0, 0.3), 1.9)
 	if EventBus.has_signal("boss_engaged"):
 		EventBus.boss_engaged.emit("Колосс")
 	Sfx.play("roar")
