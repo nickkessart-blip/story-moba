@@ -11,6 +11,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
 
+Progress="*res://scripts/core/progress.gd"
 EventBus="*res://scripts/core/event_bus.gd"
 Game="*res://scripts/core/game.gd"
 SaveGame="*res://scripts/core/save_game.gd"

@@ -143,6 +143,7 @@ func _cycle_hero(button: Button) -> void:
 	var index := ids.find(Game.selected_hero_id)
 	index = (index + 1) % ids.size()
 	Game.selected_hero_id = ids[index]
+	Game.skin_index = Progress.skin_index(Game.selected_hero_id)
 	button.text = "Герой: %s" % Catalog.hero_by_id(Game.selected_hero_id).display_name
 	_update_portrait()
 

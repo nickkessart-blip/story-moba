@@ -71,6 +71,18 @@ func _ready() -> void:
 		key_label.add_theme_color_override("font_color", Color(0.7, 0.72, 0.76))
 		panel.add_child(key_label)
 
+		var icon := TextureRect.new()
+		if player != null and i < player.abilities.size():
+			var ability := player.abilities[i]
+			icon.texture = AbilityIcons.for_type(ability.def.cast_type)
+			icon.modulate = ability.def.color
+		icon.position = Vector2(14, 12)
+		icon.size = Vector2(28, 28)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.visible = icon.texture != null
+		panel.add_child(icon)
+
 		var symbol := Label.new()
 		symbol.text = _glyph(i)
 		symbol.position = Vector2(8, 12)
@@ -79,6 +91,7 @@ func _ready() -> void:
 		symbol.add_theme_font_size_override("font_size", 22)
 		if player != null and i < player.abilities.size():
 			symbol.add_theme_color_override("font_color", player.abilities[i].def.color)
+		symbol.visible = icon.texture == null
 		panel.add_child(symbol)
 
 		var cd_label := Label.new()

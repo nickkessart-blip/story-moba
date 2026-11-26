@@ -27,6 +27,7 @@ func _ready() -> void:
 	var hero := OS.get_environment("HERO")
 	if hero != "":
 		selected_hero_id = hero
+	skin_index = Progress.skin_index(selected_hero_id)
 
 
 func _process(delta: float) -> void:

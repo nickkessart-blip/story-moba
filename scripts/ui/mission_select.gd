@@ -61,6 +61,8 @@ func _rebuild() -> void:
 
 	for id in Catalog.mission_list():
 		var selected := id == Game.selected_mission_id
+		var done := Progress.completed(id)
+		var prefix := "✓ " if done else ("• " if selected else "")
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(230, 118)
 		card.add_theme_font_size_override("font_size", 14)
@@ -71,7 +73,7 @@ func _rebuild() -> void:
 		style.set_corner_radius_all(4)
 		card.add_theme_stylebox_override("normal", style)
 		card.text = "%s%s\n%s\n%s" % [
-			"✓ " if selected else "",
+			prefix,
 			Catalog.mission_title(id),
 			Catalog.mission_description(id),
 			Catalog.mission_tags(id),

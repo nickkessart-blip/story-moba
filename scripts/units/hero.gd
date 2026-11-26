@@ -482,6 +482,7 @@ func _cycle_skin() -> void:
 	body_color = Catalog.skin_color(hero_def.id, Game.skin_index)
 	if visual_root:
 		_apply_visual_tint(visual_root)
+	Progress.set_skin(hero_def.id, Game.skin_index)
 	Sfx.play("click")
 
 
