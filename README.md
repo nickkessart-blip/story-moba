@@ -70,7 +70,7 @@ verify.bat      проверка без окна
 - [ART](docs/ART.md) — Blender→glTF, бюджеты трис/текстур, draw calls.
 - [ASSETS](docs/ASSETS.md) — бесплатные ассеты, плагины, лицензии, топ-12.
 - [ASHVEIL_NOTES](docs/ASHVEIL_NOTES.md) — какие правила и числа забрать из прошлой MOBA.
-- [COOP](docs/COOP.md) — кооп 2–4 без сервера (после альфы).
+- [COOP](docs/COOP.md) — кооп 2–4: статус, ENet-фундамент, следующий шаг синхронизации.
 - [QA](docs/QA.md) — матрица проверок и релизные ворота.
 - [BALANCE](docs/BALANCE.md) — числа героев, опыта, строений и миссий.
 - [AUDIT](docs/AUDIT.md) — что забрать из прошлых репозиториев.
