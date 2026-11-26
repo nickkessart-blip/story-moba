@@ -34,6 +34,11 @@ var item_hp := 0.0
 var item_cooldown := 1.0
 var item_heal := 1.0
 var modifier_hp := 1.0
+var skill_points := 0
+var skill_counts: Dictionary = {"power": 0, "guard": 0, "focus": 0}
+var skill_damage := 1.0
+var skill_hp := 1.0
+var skill_cooldown := 1.0
 
 const MANA_REGEN := 10.0
 const MAX_LEVEL := 15
@@ -150,6 +155,7 @@ func gain_xp(amount: float) -> void:
 		xp -= xp_to_next
 		level += 1
 		xp_to_next = 60.0 + float(level - 1) * 20.0
+		skill_points += 1
 		EventBus.hero_leveled.emit(self, level)
 		Sfx.play("level")
 		if hero_def:
@@ -160,7 +166,7 @@ func gain_xp(amount: float) -> void:
 
 ## Каждый уровень — +5% к урону автоатак и способностей.
 func ability_power() -> float:
-	return (1.0 + 0.05 * float(level - 1)) * damage_mult * item_damage
+	return (1.0 + 0.05 * float(level - 1)) * damage_mult * item_damage * skill_damage
 
 
 func apply_relic(relic: RelicDef) -> void:
@@ -175,6 +181,29 @@ func apply_relic(relic: RelicDef) -> void:
 			dash_damage += relic.value
 
 
+func apply_skill(branch: String) -> bool:
+	if skill_points <= 0:
+		return false
+	var count := int(skill_counts.get(branch, 0))
+	if count >= 3:
+		return false
+	skill_points -= 1
+	skill_counts[branch] = count + 1
+	_recalc_skills()
+	return true
+
+
+func _recalc_skills() -> void:
+	skill_damage = 1.0 + 0.08 * float(skill_counts.get("power", 0))
+	skill_hp = 1.0 + 0.08 * float(skill_counts.get("guard", 0))
+	skill_cooldown = maxf(0.7, 1.0 - 0.06 * float(skill_counts.get("focus", 0)))
+	if hero_def != null:
+		max_hp = hero_def.max_hp * modifier_hp * skill_hp + item_hp
+		hp = minf(hp, max_hp)
+		if _bar:
+			_bar.set_ratio(hp / maxf(max_hp, 1.0))
+
+
 func apply_modifier(modifier: Dictionary) -> void:
 	if modifier.is_empty():
 		return
@@ -183,7 +212,7 @@ func apply_modifier(modifier: Dictionary) -> void:
 	move_speed *= float(modifier.get("speed", 1.0))
 	modifier_hp = float(modifier.get("hp", 1.0))
 	if hero_def != null:
-		max_hp = hero_def.max_hp * modifier_hp + item_hp
+		max_hp = hero_def.max_hp * modifier_hp * skill_hp + item_hp
 		hp = max_hp
 		if _bar:
 			_bar.set_ratio(1.0)
@@ -202,7 +231,7 @@ func apply_item(item: ItemDef) -> void:
 		item_cooldown *= it.cooldown
 		item_heal *= it.heal
 	if hero_def != null:
-		max_hp = hero_def.max_hp * modifier_hp + item_hp
+		max_hp = hero_def.max_hp * modifier_hp * skill_hp + item_hp
 		hp = minf(hp, max_hp)
 		if _bar:
 			_bar.set_ratio(hp / maxf(max_hp, 1.0))
@@ -431,7 +460,7 @@ func cast_ability(index: int, aim: Vector3) -> void:
 
 	mana -= def.mana_cost
 	rt.start()
-	rt.cooldown_left *= cooldown_scale * item_cooldown
+	rt.cooldown_left *= cooldown_scale * item_cooldown * skill_cooldown
 	Sfx.play("heal" if def.cast_type == AbilityDef.CastType.SELF else "cast")
 	EventBus.ability_cast.emit(self, def.id)
 

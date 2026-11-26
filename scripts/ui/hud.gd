@@ -12,6 +12,7 @@ var _time: Label
 var _objective: Label
 var _hint: Label
 var _level: Label
+var _skill: Label
 var _xp: ProgressBar
 var _slots: Array[Label] = []
 var _result: Label
@@ -45,8 +46,10 @@ func _ready() -> void:
 	_hp = _make_bar(root, Vector2(24, 592), Vector2(300, 20), Color(0.85, 0.28, 0.24))
 	_mana_text = _make_label(root, Vector2(24, 618), Vector2(320, 22), 15)
 	_mana = _make_bar(root, Vector2(24, 644), Vector2(300, 18), Color(0.35, 0.55, 1.0))
-	_level = _make_label(root, Vector2(24, 540), Vector2(320, 22), 15)
+	_level = _make_label(root, Vector2(24, 540), Vector2(220, 22), 15)
 	_level.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_skill = _make_label(root, Vector2(250, 540), Vector2(200, 22), 14)
+	_skill.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
 	_xp = _make_bar(root, Vector2(24, 668), Vector2(300, 8), Color(0.85, 0.75, 0.3))
 
 	_time = _make_label(root, Vector2(560, 10), Vector2(160, 26), 20)
@@ -183,6 +186,7 @@ func _process(delta: float) -> void:
 	_hp_text.text = "%s   %d / %d" % [hero_name, int(player.hp), int(player.max_hp)]
 	_mana_text.text = "MANA   %d / %d" % [int(player.mana), int(player.max_mana)]
 	_level.text = "LVL %d   XP %d / %d" % [player.level, int(player.xp), int(player.xp_to_next)]
+	_skill.text = "Очки: %d" % player.skill_points
 	_xp.value = maxf(player.xp / maxf(player.xp_to_next, 1.0), 0.02)
 
 	var t := int(Game.match_time)

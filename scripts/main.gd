@@ -258,6 +258,16 @@ func _on_peer_left(_id: int) -> void:
 		player2 = null
 
 
+func _open_skills() -> void:
+	get_tree().paused = true
+	var ui := SkillTreeUI.new()
+	ui.hero = player
+	add_child(ui)
+	ui.closed.connect(func() -> void:
+		get_tree().paused = false
+	)
+
+
 func _on_stage_reward(_index: int) -> void:
 	if Game.net_mode != "solo" or player == null:
 		return
@@ -316,6 +326,10 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_T:
+		if Game.state == Game.State.RUNNING and Game.net_mode == "solo" and not get_tree().paused:
+			_open_skills()
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ENTER:
 		if Game.state == Game.State.ENDED:
 			if Game.net_mode == "solo":
