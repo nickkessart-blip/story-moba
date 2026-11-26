@@ -246,8 +246,15 @@ static func mission_tutorial() -> EncounterDef:
 	e.mission_id = "tutorial"
 	e.title = "Обучение"
 
-	var s1: Array[SpawnDef] = [_spawn(SpawnDef.Kind.DUMMY, 3, Vector3(-11.5, 0.0, 0.0), 0.6)]
-	var s2: Array[SpawnDef] = [_spawn(SpawnDef.Kind.DUMMY, 2, Vector3(-10.8, 0.0, 0.0), 0.8)]
+	var s1: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.DUMMY, 1, Vector3(-10.9, 0.0, -1.2), 0.15),
+		_spawn(SpawnDef.Kind.DUMMY, 1, Vector3(-10.4, 0.0, 0.0), 0.15),
+		_spawn(SpawnDef.Kind.DUMMY, 1, Vector3(-10.9, 0.0, 1.2), 0.15),
+	]
+	var s2: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.DUMMY, 1, Vector3(-10.2, 0.0, -0.9), 0.15),
+		_spawn(SpawnDef.Kind.DUMMY, 1, Vector3(-10.2, 0.0, 0.9), 0.15),
+	]
 	var s3: Array[SpawnDef] = [_spawn(SpawnDef.Kind.BOSS, 1, Vector3(-6.0, 0.0, 0.0), 0.5)]
 
 	var stages: Array[EncounterStage] = []

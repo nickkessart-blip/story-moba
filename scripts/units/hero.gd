@@ -98,7 +98,7 @@ func _build_range_ring() -> void:
 
 
 func _build_target_ring() -> void:
-	_target_ring = Fx.ring_node(1.0, Color(1.0, 0.35, 0.25, 0.55))
+	_target_ring = Fx.ring_node(1.0, Color(1.0, 0.35, 0.25, 0.4))
 	_target_ring.position = Vector3(0.0, 0.035, 0.0)
 	_target_ring.visible = false
 	add_child(_target_ring)
@@ -113,7 +113,7 @@ func _process(_delta: float) -> void:
 
 	if _target_ring:
 		if target != null and is_instance_valid(target) and target.alive:
-			var r := target.body_radius * 1.9 + 0.35
+			var r := target.body_radius * 1.4 + 0.25
 			_target_ring.visible = true
 			_target_ring.global_position = target.global_position + Vector3(0.0, 0.035, 0.0)
 			_target_ring.scale = Vector3(r, 0.03, r)

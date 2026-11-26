@@ -9,6 +9,12 @@ var _fill: MeshInstance3D
 var _fill_mesh: QuadMesh
 var _fill_mat: StandardMaterial3D
 var _ratio := 1.0
+var _team_color := Color(0.35, 1.0, 0.45)
+
+
+func set_team_color(team: int) -> void:
+	_team_color = Color(0.45, 0.75, 1.0) if team == 0 else Color(1.0, 0.45, 0.35)
+	_apply()
 
 
 func _ready() -> void:
@@ -42,4 +48,7 @@ func _apply() -> void:
 	_fill_mesh.size = Vector2(w, HEIGHT)
 	_fill.position.x = -(WIDTH - w) * 0.5
 	if _fill_mat:
-		_fill_mat.albedo_color = Color(0.95, 0.25, 0.2) if _ratio < 0.3 else Color(0.35, 1.0, 0.45)
+		var col := _team_color
+		if _ratio < 0.3:
+			col = Color(0.95, 0.25, 0.2)
+		_fill_mat.albedo_color = col

@@ -12,7 +12,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.03, 0.045, 0.92)
+	dim.color = Color(0.02, 0.03, 0.045, 0.98)
 	add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -64,6 +64,12 @@ func _rebuild() -> void:
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(230, 118)
 		card.add_theme_font_size_override("font_size", 14)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.15, 0.145, 0.11) if selected else Color(0.1, 0.11, 0.12)
+		style.border_color = Color(0.85, 0.7, 0.3) if selected else Color(0.2, 0.22, 0.25)
+		style.set_border_width_all(2 if selected else 1)
+		style.set_corner_radius_all(4)
+		card.add_theme_stylebox_override("normal", style)
 		card.text = "%s%s\n%s\n%s" % [
 			"✓ " if selected else "",
 			Catalog.mission_title(id),

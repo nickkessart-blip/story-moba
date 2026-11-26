@@ -51,6 +51,7 @@ func _ready() -> void:
 	_bar = HealthBar3D.new()
 	add_child(_bar)
 	_bar.position = Vector3(0.0, body_height + 0.55, 0.0)
+	_bar.set_team_color(team)
 	_bar.set_ratio(1.0)
 
 

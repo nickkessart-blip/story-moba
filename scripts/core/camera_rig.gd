@@ -3,7 +3,7 @@ extends Camera3D
 ## Фиксированный MOBA-угол, камера плавно следует за целью.
 
 var target: Node3D
-var offset := Vector3(0.0, 11.5, 8.2)
+var offset := Vector3(0.0, 10.0, 7.0)
 
 
 func _ready() -> void:

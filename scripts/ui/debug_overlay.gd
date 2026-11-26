@@ -17,9 +17,9 @@ var _min_fps := 999.0
 func _ready() -> void:
 	layer = 20
 	_label = Label.new()
-	_label.position = Vector2(16, 16)
-	_label.add_theme_font_size_override("font_size", 14)
-	_label.add_theme_color_override("font_color", Color(0.75, 1.0, 0.75))
+	_label.position = Vector2(1058, 694)
+	_label.add_theme_font_size_override("font_size", 11)
+	_label.add_theme_color_override("font_color", Color(0.45, 0.47, 0.5))
 	_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	_label.add_theme_constant_override("shadow_offset_x", 1)
 	_label.add_theme_constant_override("shadow_offset_y", 1)

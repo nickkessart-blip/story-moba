@@ -43,6 +43,8 @@ func _ready() -> void:
 		encounter.start(start_stage)
 	elif DisplayServer.get_name().to_lower() == "headless":
 		encounter.start(start_stage)
+	elif OS.get_environment("NO_INTRO") == "1":
+		encounter.start(start_stage)
 	elif Game.continue_from_save and start_stage > 0:
 		encounter.start(start_stage)
 	else:
@@ -54,7 +56,7 @@ func _ready() -> void:
 
 
 func _capture_frame(path: String) -> void:
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(3.0).timeout
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)

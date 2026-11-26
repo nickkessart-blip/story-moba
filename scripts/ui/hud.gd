@@ -42,20 +42,33 @@ func _ready() -> void:
 	_level.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
 	_xp = _make_bar(root, Vector2(24, 668), Vector2(300, 8), Color(0.85, 0.75, 0.3))
 
-	_time = _make_label(root, Vector2(560, 14), Vector2(160, 26), 20)
+	_time = _make_label(root, Vector2(560, 10), Vector2(160, 26), 20)
 	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_time.text = "00:00"
+	var time_caption := _make_label(root, Vector2(560, 36), Vector2(160, 14), 10)
+	time_caption.text = "ВРЕМЯ"
+	time_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	time_caption.add_theme_color_override("font_color", Color(0.55, 0.58, 0.62))
 
 	var keys := ["Q", "W", "E", "R"]
 	for i in 4:
 		var panel := Panel.new()
 		panel.position = Vector2(470 + i * 64, 640)
 		panel.size = Vector2(56, 56)
+		if player != null and i < player.abilities.size():
+			var c := player.abilities[i].def.color
+			var style := StyleBoxFlat.new()
+			style.bg_color = Color(c.r, c.g, c.b, 0.18)
+			style.border_color = Color(c.r, c.g, c.b, 0.7)
+			style.set_border_width_all(1)
+			panel.add_theme_stylebox_override("panel", style)
 		root.add_child(panel)
 
 		var key_label := Label.new()
 		key_label.text = keys[i]
 		key_label.position = Vector2(4, 2)
+		key_label.add_theme_font_size_override("font_size", 11)
+		key_label.add_theme_color_override("font_color", Color(0.7, 0.72, 0.76))
 		panel.add_child(key_label)
 
 		var cd_label := Label.new()
@@ -104,6 +117,8 @@ func _make_bar(parent: Control, pos: Vector2, size: Vector2, color: Color) -> Pr
 	bar.add_theme_stylebox_override("fill", fill)
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0.03, 0.04, 0.05, 0.85)
+	bg.border_color = Color(0, 0, 0, 0.6)
+	bg.set_border_width_all(1)
 	bar.add_theme_stylebox_override("background", bg)
 	parent.add_child(bar)
 	return bar
@@ -127,7 +142,7 @@ func _process(delta: float) -> void:
 	_hp_text.text = "%s   %d / %d" % [hero_name, int(player.hp), int(player.max_hp)]
 	_mana_text.text = "MANA   %d / %d" % [int(player.mana), int(player.max_mana)]
 	_level.text = "LVL %d   XP %d / %d" % [player.level, int(player.xp), int(player.xp_to_next)]
-	_xp.value = player.xp / maxf(player.xp_to_next, 1.0)
+	_xp.value = maxf(player.xp / maxf(player.xp_to_next, 1.0), 0.02)
 
 	var t := int(Game.match_time)
 	_time.text = "%02d:%02d" % [int(t / 60.0), t % 60]

@@ -62,6 +62,13 @@ run.bat         запуск игры
 verify.bat      проверка без окна
 ```
 
+## Скриншоты
+
+![Прорыв](docs/screenshots/prologue.png)
+
+Остальные экраны: [меню](docs/screenshots/menu.png), [выбор миссии](docs/screenshots/missions.png),
+[обучение](docs/screenshots/tutorial.png), [эскорт](docs/screenshots/escort.png), [Оракул](docs/screenshots/oracle.png).
+
 ## Документы
 
 - [GDD](docs/GDD.md) — видение, столпы, цикл игры, контентная планка альфы.

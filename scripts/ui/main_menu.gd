@@ -68,11 +68,14 @@ func _ready() -> void:
 	cont.pressed.connect(_on_continue)
 	box.add_child(cont)
 
-	var new_game := _button("Новая игра")
+	var new_game := _button("Новая игра", true)
 	new_game.pressed.connect(_on_new_game)
 	box.add_child(new_game)
 
 	var quit := _button("Выход")
+	quit.add_theme_font_size_override("font_size", 13)
+	quit.custom_minimum_size = Vector2(0, 28)
+	quit.modulate = Color(1, 1, 1, 0.65)
 	quit.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(quit)
 
@@ -104,11 +107,26 @@ func _capture(path: String) -> void:
 	get_tree().quit()
 
 
-func _button(text: String) -> Button:
+func _button(text: String, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 44)
 	b.add_theme_font_size_override("font_size", 18)
+
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.12, 0.13, 0.15)
+	normal.border_color = Color(0.85, 0.7, 0.3) if primary else Color(0.22, 0.24, 0.27)
+	normal.set_border_width_all(2 if primary else 1)
+	normal.set_corner_radius_all(4)
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.17, 0.18, 0.2)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.09, 0.1, 0.11)
+
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
 	b.pressed.connect(func() -> void: Sfx.play("click"))
 	return b
 
