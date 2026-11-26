@@ -101,6 +101,7 @@ verify.bat      проверка без окна
 - [REFERENCES](docs/REFERENCES.md) — Prime World, LoL, Mobile Legends: что берём.
 - [LORE](docs/LORE.md) — мир, фракции, герои, хронология акта.
 - [OPEN_WORLD](docs/OPEN_WORLD.md) — лагерь между миссиями и как его расширять.
+- [BUILD](docs/BUILD.md) — экспорт Windows, шаблоны, подпись, чек-лист.
 
 ## Бюджеты железа
 

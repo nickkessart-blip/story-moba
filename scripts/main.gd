@@ -270,6 +270,7 @@ func _build_hud() -> void:
 	hud.player = player2 if Game.net_mode == "client" else player
 	add_child(hud)
 	add_child(DebugOverlay.new())
+	add_child(PauseMenu.new())
 
 
 func _spawn_bench_units(count: int) -> void:
