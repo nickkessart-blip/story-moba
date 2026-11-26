@@ -35,3 +35,25 @@ jobs:
             echo "Script errors during smoke test"
             exit 1
           fi
+
+      - name: Coop loopback (host + client, 8 s)
+        run: |
+          set +e
+          COOP=host COOP_SECONDS=8 ./godot --headless --path . res://main.tscn > coop-host.log 2>&1 &
+          HOST_PID=$!
+          sleep 2
+          COOP=join COOP_SECONDS=8 ./godot --headless --path . res://menu.tscn > coop-client.log 2>&1
+          CLIENT_RC=$?
+          wait $HOST_PID
+          HOST_RC=$?
+          echo "client=$CLIENT_RC host=$HOST_RC"
+          cat coop-client.log
+          if [ $CLIENT_RC -ne 0 ] || [ $HOST_RC -ne 0 ]; then
+            echo "Coop check failed"
+            exit 1
+          fi
+          grep -q "COOP_CHECK PASS" coop-client.log
+          if grep -q "SCRIPT ERROR" coop-client.log coop-host.log; then
+            echo "Script errors during coop check"
+            exit 1
+          fi

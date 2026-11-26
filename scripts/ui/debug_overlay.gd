@@ -39,7 +39,15 @@ func _process(delta: float) -> void:
 	var units := get_tree().get_nodes_in_group("units").size()
 	var projectiles := get_tree().get_nodes_in_group("projectiles").size()
 	var fps := Engine.get_frames_per_second()
-	_label.text = "FPS %d | units %d | proj %d" % [fps, units, projectiles]
+	var text := "FPS %d | units %d | proj %d" % [fps, units, projectiles]
+	if Game.net_mode == "client":
+		var avg := Net.correction_sum / maxf(float(Net.local_corrections), 1.0)
+		text += "\nNET %s ping %dms snaps %d/s corr %.2f max %.2f" % [
+			Game.net_mode, Net.ping_ms, Net.snapshots_per_sec, avg, Net.correction_max
+		]
+	elif Game.net_mode == "host":
+		text += "\nNET host peers %d snaps %d/s" % [Net.peer_count(), Net.snapshots_sent]
+	_label.text = text
 
 	if _bench_left > 0.0:
 		_bench_left -= 0.25

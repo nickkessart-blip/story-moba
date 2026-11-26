@@ -38,6 +38,7 @@ godot --headless --path . --export-release "Windows Desktop" build/win/StoryMoba
 |---|---|---|
 | Парсинг/импорт | `--headless --import` | 0 `SCRIPT ERROR` |
 | Smoke | `--headless res://main.tscn --fixed-fps 60 --quit-after 1800` | этапы 1→N без ошибок |
+| Кооп-петля | `.\coop-check.bat 12` / CI: host+client на loopback | `COOP_CHECK PASS`, < 0 `SCRIPT ERROR`, пинг измерим |
 | Юнит-тесты | GUT / GdUnit4 (`tests/unit`) | 100% pass |
 | Сейвы | фикстуры v1..vN: load → migrate → resave → diff | все версии грузятся |
 | Контент | `tools/validate_content.gd`: уникальные ID, ссылки способностей/энкаунтеров, нет осиротевших `.tres` | 0 нарушений |
