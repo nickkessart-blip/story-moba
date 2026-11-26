@@ -550,6 +550,14 @@ static func mission_by_id(id: String) -> EncounterDef:
 			return encounter_demo()
 
 
+static func dialogue_npc(mission_id: String) -> Array[DialogueLine]:
+	var out: Array[DialogueLine] = []
+	out.append(_line("Смотритель", "Разлом не ждёт. Следующая цель — «%s»." % mission_title(mission_id)))
+	out.append(_line("Смотритель", "Обелиск рядом. Подойди и нажми Пробел, когда будешь готов."))
+	out.append(_line("Смотритель", "И не забывай: скины — палитра, а не броня. F4."))
+	return out
+
+
 static func _line(speaker: String, text: String) -> DialogueLine:
 	var l := DialogueLine.new()
 	l.speaker = speaker

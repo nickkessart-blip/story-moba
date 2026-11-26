@@ -16,6 +16,7 @@ var player: Hero
 var camera: CameraRig
 var _pylons: Array[Dictionary] = []
 var _near := ""
+var _npc_pos := Vector3(2.2, 0.0, 1.2)
 var _prompt: Label
 var _status: Label
 
@@ -26,6 +27,7 @@ func _ready() -> void:
 	_spawn_player()
 	_spawn_pylons()
 	_spawn_campfire()
+	_spawn_npc()
 	_build_ui()
 	Music.play_calm()
 
@@ -134,6 +136,65 @@ func _spawn_campfire() -> void:
 	flame.name = "Flame"
 
 
+func _spawn_npc() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	root.global_position = _npc_pos
+
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.52, 0.9, 0.38)
+	body.mesh = bm
+	body.position.y = 0.45
+	body.material_override = MatLib.solid(Color(0.55, 0.45, 0.3))
+	root.add_child(body)
+
+	var cloak := MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.8, 0.2, 0.5)
+	cloak.mesh = cm
+	cloak.position.y = 0.9
+	cloak.material_override = MatLib.solid(Color(0.25, 0.2, 0.15))
+	root.add_child(cloak)
+
+	var head := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.21
+	sm.height = 0.42
+	head.mesh = sm
+	head.position.y = 1.15
+	head.material_override = MatLib.solid(Color(0.72, 0.55, 0.4))
+	root.add_child(head)
+
+	var label := Label3D.new()
+	label.text = "Смотритель"
+	label.font_size = 40
+	label.outline_size = 10
+	label.modulate = Color(1.0, 0.85, 0.55)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.006
+	root.add_child(label)
+	label.position = Vector3(0.0, 1.8, 0.0)
+
+
+func _next_mission() -> String:
+	for id in MISSIONS:
+		if not Progress.completed(id):
+			return id
+	return MISSIONS[0]
+
+
+func _talk() -> void:
+	var dlg := DialogueUI.new()
+	add_child(dlg)
+	get_tree().paused = true
+	dlg.finished.connect(func() -> void:
+		get_tree().paused = false
+		_update_status()
+	)
+	dlg.play(Catalog.dialogue_npc(_next_mission()))
+
+
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -195,16 +256,22 @@ func _process(_delta: float) -> void:
 		flame.scale = Vector3(s, s, s)
 	var best := 3.0
 	var near := ""
-	for pylon in _pylons:
-		var d: float = player.global_position.distance_to(pylon["pos"])
-		if d < best:
-			best = d
-			near = pylon["id"]
+	var npc_close := player.global_position.distance_to(_npc_pos) < 3.0
+	if npc_close:
+		near = "npc"
+	else:
+		for pylon in _pylons:
+			var d: float = player.global_position.distance_to(pylon["pos"])
+			if d < best:
+				best = d
+				near = pylon["id"]
 
 	if near != _near:
 		_near = near
 		_prompt.visible = near != ""
-		if near != "":
+		if near == "npc":
+			_prompt.text = "Пробел — поговорить со Смотрителем"
+		elif near != "":
 			_prompt.text = "Пробел — начать: %s" % Catalog.mission_title(near)
 
 
@@ -213,7 +280,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_SPACE:
-			if _near != "":
+			if _near == "npc":
+				_talk()
+			elif _near != "":
 				Game.selected_mission_id = _near
 				get_tree().change_scene_to_file("res://main.tscn")
 		KEY_M:
