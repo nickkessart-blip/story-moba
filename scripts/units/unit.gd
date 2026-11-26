@@ -58,6 +58,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not alive:
 		return
+	if Game.net_mode == "client":
+		var h := self as Hero
+		if h == null or not h.is_local:
+			return
 	attack_cd = maxf(attack_cd - delta, 0.0)
 	_tick_ai(delta)
 
@@ -116,6 +120,8 @@ func _add_team_ring() -> void:
 
 
 func take_damage(amount: float, source: Node = null) -> void:
+	if Game.net_mode == "client":
+		return
 	if not alive or invulnerable:
 		return
 	hp = maxf(hp - amount, 0.0)

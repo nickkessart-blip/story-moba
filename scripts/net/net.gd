@@ -62,6 +62,8 @@ func leave() -> void:
 	multiplayer.multiplayer_peer = null
 	is_host = false
 	in_game = false
+	_started_peers.clear()
+	Game.net_mode = "solo"
 
 
 func mark_in_game() -> void:
@@ -85,6 +87,12 @@ func next_unit_id() -> int:
 
 func register_unit(unit: Unit) -> void:
 	_units[unit.net_id] = unit
+	if not is_host:
+		_last_seen[unit.net_id] = Time.get_ticks_msec()
+
+
+func unit_by_id(id: int) -> Unit:
+	return _units.get(id)
 
 
 func unregister_unit(unit: Unit) -> void:
@@ -120,13 +128,14 @@ func _send_snapshot() -> void:
 				node.global_position.z,
 				node.hp,
 				lvl,
+				1 if node.alive else 0,
 			])
 	if data.is_empty():
 		return
 	rpc_snapshot.rpc(data)
 
 
-@rpc("authority", "call_remote", "reliable")
+@rpc("authority", "call_remote", "unreliable", 2)
 func rpc_snapshot(data: Array) -> void:
 	if is_host:
 		return
@@ -140,14 +149,16 @@ func rpc_snapshot(data: Array) -> void:
 		if unit == null or not is_instance_valid(unit):
 			continue
 		var pos := Vector3(float(rec[1]), float(rec[2]), float(rec[3]))
+		var is_alive := int(rec[6]) == 1
 		if unit is Hero and unit.is_local:
-			if unit.global_position.distance_to(pos) > 2.5:
+			if unit.global_position.distance_to(pos) > 1.0:
 				unit.global_position = pos
-			else:
-				unit.global_position = unit.global_position.lerp(pos, 0.25)
 		else:
 			unit.global_position = unit.global_position.lerp(pos, 0.4)
 		unit.set_hp(float(rec[4]))
+		unit.alive = is_alive
+		unit.visible = is_alive
+		unit.collision_layer = 1 if is_alive else 0
 		if unit is Hero and int(rec[5]) > 0:
 			unit.level = int(rec[5])
 		_last_seen[id] = now
@@ -160,9 +171,9 @@ func _cleanup_units() -> void:
 		if unit == null or not is_instance_valid(unit):
 			_units.erase(id)
 			continue
-		if unit is Hero and unit.is_local:
+		if unit is Hero:
 			continue
-		if now - int(_last_seen.get(id, now)) > 2500:
+		if now - int(_last_seen.get(id, now)) > 5000:
 			unit.queue_free()
 			_units.erase(id)
 
@@ -177,9 +188,9 @@ func broadcast_action(action: String, data: Array) -> void:
 	rpc_action.rpc(multiplayer.get_unique_id(), action, data)
 
 
-@rpc("any_peer", "call_remote", "reliable")
-func rpc_action(sender: int, action: String, data: Array) -> void:
-	action_received.emit(sender, action, data)
+@rpc("any_peer", "call_remote", "reliable", 1)
+func rpc_action(_sender: int, action: String, data: Array) -> void:
+	action_received.emit(multiplayer.get_remote_sender_id(), action, data)
 
 
 @rpc("authority", "call_remote", "reliable")

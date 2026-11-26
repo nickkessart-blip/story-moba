@@ -187,6 +187,8 @@ func _on_stage_checkpoint(index: int, _total: int, title: String) -> void:
 		player.gain_xp(80.0)
 	Telemetry.event("stage", {"index": index, "title": title})
 	Telemetry.flush("running")
+	if Game.net_mode == "client":
+		return
 	SaveGame.write({
 		"stage": index,
 		"mission": Game.selected_mission_id,
@@ -200,7 +202,8 @@ func _on_stage_checkpoint(index: int, _total: int, title: String) -> void:
 func _on_encounter_done() -> void:
 	Telemetry.event("victory", {})
 	Telemetry.finish("victory")
-	SaveGame.clear()
+	if Game.net_mode != "client":
+		SaveGame.clear()
 	Game.continue_from_save = false
 
 

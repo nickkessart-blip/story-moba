@@ -132,6 +132,7 @@ func _button(text: String, primary := false) -> Button:
 
 
 func _on_continue() -> void:
+	Net.leave()
 	Game.continue_from_save = true
 	get_tree().change_scene_to_file("res://main.tscn")
 
@@ -168,6 +169,7 @@ func _on_coop_join() -> void:
 
 
 func _on_new_game() -> void:
+	Net.leave()
 	SaveGame.clear()
 	Game.continue_from_save = false
 	get_tree().change_scene_to_file("res://main.tscn")

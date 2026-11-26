@@ -250,6 +250,7 @@ func _right_click(screen_pos: Vector2) -> void:
 	if enemy_unit != null and enemy_unit.team != team and enemy_unit.alive:
 		target = enemy_unit
 		has_move_target = false
+		Net.broadcast_action("attack", [enemy_unit.net_id])
 		return
 
 	var p = _screen_to_ground(screen_pos)
@@ -283,6 +284,7 @@ func _pick_target(screen_pos: Vector2) -> void:
 	if hit != null and hit.team != team and hit.alive:
 		target = hit
 		has_move_target = false
+		Net.broadcast_action("attack", [hit.net_id])
 
 
 func _aim_point() -> Vector3:
@@ -440,6 +442,12 @@ func apply_net_action(action: String, data: Array) -> void:
 		"cast":
 			if data.size() >= 2:
 				cast_ability(int(data[0]), data[1])
+		"attack":
+			if data.size() >= 1:
+				var u := Net.unit_by_id(int(data[0]))
+				if u != null and u.alive and u.team != team:
+					target = u
+					has_move_target = false
 		"stop":
 			has_move_target = false
 			velocity = Vector3.ZERO

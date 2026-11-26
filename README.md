@@ -82,6 +82,7 @@ verify.bat      проверка без окна
 - [QA](docs/QA.md) — матрица проверок и релизные ворота.
 - [BALANCE](docs/BALANCE.md) — числа героев, опыта, строений и миссий.
 - [AUDIT](docs/AUDIT.md) — что забрать из прошлых репозиториев.
+- [STUDIOIGOR_NOTES](docs/STUDIOIGOR_NOTES.md) — практики Studio Igor и гайда Ori.
 
 ## Бюджеты железа
 
