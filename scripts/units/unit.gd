@@ -169,7 +169,7 @@ func _die(killer: Node) -> void:
 	EventBus.unit_died.emit(self, killer)
 	died.emit(self)
 	Sfx.play("death")
-	if Game.net_mode != "client" and (self is Boss or self is Oracle or (self is Minion and (self as Minion).tier >= 4.0)):
+	if Game.net_mode != "client" and (self is Boss or self is Oracle or self is Colossus or (self is Minion and (self as Minion).tier >= 4.0)):
 		if not (self is Minion) or Game.rng.randf() < 0.5:
 			var gear := ItemPickup.new()
 			gear.item = Catalog.random_item()

@@ -5,7 +5,7 @@ extends Node3D
 @export var region := "camp"
 
 const CAMP_MISSIONS := ["prologue", "tutorial", "defense", "escort"]
-const RUINS_MISSIONS := ["siege", "warden", "oracle", "ritual"]
+const RUINS_MISSIONS := ["siege", "warden", "oracle", "ritual", "colossus"]
 const COLORS := [
 	Color(0.45, 0.7, 1.0), Color(0.5, 1.0, 0.65), Color(0.9, 0.8, 0.4), Color(0.8, 0.5, 1.0),
 ]

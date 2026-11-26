@@ -553,8 +553,27 @@ static func mission_ritual() -> EncounterDef:
 	return e
 
 
+## Колосс: третий босс с телеграфируемым рывком.
+static func mission_colossus() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"colossus"
+	e.display_name = "Колосс"
+	e.mission_id = "colossus"
+	e.title = "Колосс"
+
+	var spawns: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.COLOSSUS, 1, Vector3(-3.0, 0.0, 0.0), 0.5),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-7.0, 0.0, 1.0), 1.5),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-10.0, 0.0, -0.8), 1.5, 0),
+	]
+	var stages: Array[EncounterStage] = []
+	stages.append(_hinted(_stage("Убей Колосса", 1.0, spawns), "Синий круг — рывок. Выйдите из него до удара."))
+	e.stages = stages
+	return e
+
+
 static func mission_list() -> Array[String]:
-	return ["prologue", "tutorial", "defense", "escort", "siege", "warden", "oracle", "ritual"]
+	return ["prologue", "tutorial", "defense", "escort", "siege", "warden", "oracle", "ritual", "colossus"]
 
 
 static func mission_title(id: String) -> String:
@@ -573,6 +592,8 @@ static func mission_title(id: String) -> String:
 			return "Осада"
 		"ritual":
 			return "Ритуал"
+		"colossus":
+			return "Колосс"
 		_:
 			return "Прорыв"
 
@@ -593,6 +614,8 @@ static func mission_description(id: String) -> String:
 			return "Две волны и башни"
 		"ritual":
 			return "Удержать алтарь, затем Оракул"
+		"colossus":
+			return "Третий босс с рывком"
 		_:
 			return "Волны, элита, босс и башни"
 
@@ -613,6 +636,8 @@ static func mission_tags(id: String) -> String:
 			return "волны · элита · башни"
 		"ritual":
 			return "удержание · босс"
+		"colossus":
+			return "босс · рывок"
 		_:
 			return "волны · элита · босс · башни"
 
@@ -633,6 +658,8 @@ static func mission_by_id(id: String) -> EncounterDef:
 			return mission_siege()
 		"ritual":
 			return mission_ritual()
+		"colossus":
+			return mission_colossus()
 		_:
 			return encounter_demo()
 
@@ -676,6 +703,10 @@ static func dialogue_intro(mission_id: String) -> Array[DialogueLine]:
 			out.append(_line("Мира", "Алтарь держится на нашем дыхании. Тридцать секунд."))
 			out.append(_line("Тень", "Оракул придёт, когда круг замкнётся. Я встречу."))
 			out.append(_line("Атлас", "Стоим плотно, но не в одной точке."))
+		"colossus":
+			out.append(_line("Гром", "Этот точно не пройдёт через ворота. Снесём его."))
+			out.append(_line("Рин", "Он бьёт рывком по метке. Синий круг — уходи."))
+			out.append(_line("Атлас", "Держим дистанцию и бьём после рывка."))
 		"defense":
 			out.append(_line("Атлас", "Ядро под нами. Если оно треснет — квартал уйдёт в разлом."))
 			out.append(_line("Рин", "Волны идут каждые несколько секунд. Держим сорок пять."))

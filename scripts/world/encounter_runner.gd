@@ -173,6 +173,8 @@ func _kind_name(kind: SpawnDef.Kind) -> String:
 			return "boss"
 		SpawnDef.Kind.ORACLE:
 			return "oracle"
+		SpawnDef.Kind.COLOSSUS:
+			return "colossus"
 		SpawnDef.Kind.DUMMY:
 			return "dummy"
 		SpawnDef.Kind.ELITE:

@@ -22,6 +22,10 @@ static func make(kind: String, team: int, tier := 1.0) -> Unit:
 			o.team = team
 			o.body_color = Color(0.7, 0.35, 0.9)
 			return o
+		"colossus":
+			var c := Colossus.new()
+			c.team = team
+			return c
 		"dummy":
 			var d := Dummy.new()
 			d.team = team
