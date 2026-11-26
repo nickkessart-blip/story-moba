@@ -39,7 +39,7 @@ func _ready() -> void:
 		attack_range = hero_def.attack_range
 		attack_damage = hero_def.attack_damage
 		attack_interval = hero_def.attack_interval
-		body_color = hero_def.body_color
+		body_color = Catalog.skin_color(hero_def.id, Game.skin_index)
 		for a in hero_def.abilities:
 			abilities.append(AbilityRuntime.new(a))
 	visual_scene = VISUAL
@@ -228,6 +228,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					velocity = Vector3.ZERO
 					Net.broadcast_action("stop", [])
 				return
+			KEY_F4:
+				if event.pressed:
+					_cycle_skin()
+				return
 
 		if index < 0:
 			return
@@ -333,6 +337,8 @@ func _update_preview() -> void:
 			_preview.set_circle(point, 0.85, def.color)
 		AbilityDef.CastType.SELF:
 			_preview.set_circle(global_position, def.radius, def.color)
+		AbilityDef.CastType.TEAM_HEAL:
+			_preview.set_circle(global_position, def.radius, def.color)
 
 
 func cast_ability(index: int, aim: Vector3) -> void:
@@ -357,6 +363,8 @@ func cast_ability(index: int, aim: Vector3) -> void:
 			global_position = point
 		AbilityDef.CastType.SELF:
 			_self_cast(def, power)
+		AbilityDef.CastType.TEAM_HEAL:
+			_team_heal(def, power)
 
 	mana -= def.mana_cost
 	rt.start()
@@ -451,6 +459,29 @@ func apply_net_action(action: String, data: Array) -> void:
 		"stop":
 			has_move_target = false
 			velocity = Vector3.ZERO
+
+
+func _team_heal(def: AbilityDef, dmg: float) -> void:
+	var amount := dmg * 2.0
+	hp = minf(hp + amount, max_hp)
+	if _bar:
+		_bar.set_ratio(hp / maxf(max_hp, 1.0))
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Hero:
+			var ally := n as Hero
+			if ally.alive and ally.team == team and ally.global_position.distance_to(global_position) <= def.radius:
+				ally.set_hp(minf(ally.hp + amount, ally.max_hp))
+	Fx.ring(get_parent(), global_position, def.radius, def.color, 0.45)
+
+
+func _cycle_skin() -> void:
+	if hero_def == null:
+		return
+	Game.skin_index = (Game.skin_index + 1) % Catalog.skin_count()
+	body_color = Catalog.skin_color(hero_def.id, Game.skin_index)
+	if visual_root:
+		_apply_visual_tint(visual_root)
+	Sfx.play("click")
 
 
 func _die(killer: Node) -> void:

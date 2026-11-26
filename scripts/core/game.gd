@@ -12,6 +12,7 @@ var selected_mission_id := "prologue"
 var net_mode := "solo"
 var net_seed := 1
 var net_epoch := 0
+var skin_index := 0
 var host_hero := "atlas"
 var client_hero := "rin"
 var rng := RandomNumberGenerator.new()
@@ -23,6 +24,9 @@ func _ready() -> void:
 	var mission := OS.get_environment("MISSION")
 	if mission != "":
 		selected_mission_id = mission
+	var hero := OS.get_environment("HERO")
+	if hero != "":
+		selected_hero_id = hero
 
 
 func _process(delta: float) -> void:

@@ -108,8 +108,86 @@ static func rin() -> HeroDef:
 	return h
 
 
+## Мира: поддержка, лечение союзников.
+static func mira_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Игла света", "Q", AbilityDef.CastType.PROJECTILE, 3.5, 20.0, 50.0, 9.0, 0.5, Color(0.55, 1.0, 0.75)))
+	out.append(_ability(&"w", "Оберег", "W", AbilityDef.CastType.SELF, 10.0, 35.0, 70.0, 0.0, 0.0, Color(0.7, 1.0, 0.8)))
+	out.append(_ability(&"e", "Светошаг", "E", AbilityDef.CastType.DASH, 8.0, 20.0, 0.0, 5.0, 0.0, Color(0.85, 1.0, 0.9)))
+	out.append(_ability(&"r", "Хор", "R", AbilityDef.CastType.TEAM_HEAL, 24.0, 80.0, 90.0, 0.0, 5.0, Color(0.5, 1.0, 0.7), 6))
+	return out
+
+
+## Гром: тяжёлый боец, много HP и AoE.
+static func grom_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Дробящий удар", "Q", AbilityDef.CastType.GROUND_AOE, 4.0, 25.0, 55.0, 5.0, 2.5, Color(1.0, 0.7, 0.35)))
+	out.append(_ability(&"w", "Каменная кожа", "W", AbilityDef.CastType.SELF, 12.0, 40.0, 80.0, 0.0, 0.0, Color(0.8, 0.75, 0.6)))
+	out.append(_ability(&"e", "Рывок", "E", AbilityDef.CastType.DASH, 9.0, 25.0, 0.0, 5.5, 0.0, Color(1.0, 0.85, 0.7)))
+	out.append(_ability(&"r", "Обвал", "R", AbilityDef.CastType.SELF, 26.0, 90.0, 100.0, 0.0, 4.0, Color(1.0, 0.55, 0.25), 6))
+	return out
+
+
+## Тень: убийца, мобильность и добивание.
+static func ten_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Метка тени", "Q", AbilityDef.CastType.PROJECTILE, 3.0, 20.0, 60.0, 9.0, 0.5, Color(0.6, 0.7, 1.0)))
+	out.append(_ability(&"w", "Шаг сквозь", "W", AbilityDef.CastType.DASH, 9.0, 30.0, 0.0, 7.0, 0.0, Color(0.45, 0.55, 0.9)))
+	out.append(_ability(&"e", "Веер", "E", AbilityDef.CastType.GROUND_AOE, 8.0, 35.0, 50.0, 6.0, 2.4, Color(0.55, 0.65, 1.0)))
+	out.append(_ability(&"r", "Казнь", "R", AbilityDef.CastType.SELF, 22.0, 80.0, 90.0, 0.0, 3.0, Color(0.4, 0.45, 0.85), 6))
+	return out
+
+
+static func mira() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"mira"
+	h.display_name = "Мира"
+	h.max_hp = 560.0
+	h.max_mana = 340.0
+	h.move_speed = 5.2
+	h.attack_range = 6.5
+	h.attack_damage = 45.0
+	h.attack_interval = 1.0
+	h.ranged = true
+	h.body_color = Color(0.5, 0.9, 0.7)
+	h.abilities = mira_kit()
+	return h
+
+
+static func grom() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"grom"
+	h.display_name = "Гром"
+	h.max_hp = 900.0
+	h.max_mana = 240.0
+	h.move_speed = 5.0
+	h.attack_range = 2.3
+	h.attack_damage = 45.0
+	h.attack_interval = 0.95
+	h.ranged = false
+	h.body_color = Color(0.85, 0.55, 0.3)
+	h.abilities = grom_kit()
+	return h
+
+
+static func ten() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"ten"
+	h.display_name = "Тень"
+	h.max_hp = 500.0
+	h.max_mana = 240.0
+	h.move_speed = 6.4
+	h.attack_range = 2.0
+	h.attack_damage = 58.0
+	h.attack_interval = 0.8
+	h.ranged = false
+	h.body_color = Color(0.42, 0.48, 0.8)
+	h.abilities = ten_kit()
+	return h
+
+
 static func hero_list() -> Array[String]:
-	return ["atlas", "kenta", "rin"]
+	return ["atlas", "kenta", "rin", "mira", "grom", "ten"]
 
 
 static func hero_by_id(id: String) -> HeroDef:
@@ -118,8 +196,39 @@ static func hero_by_id(id: String) -> HeroDef:
 			return kenta()
 		"rin":
 			return rin()
+		"mira":
+			return mira()
+		"grom":
+			return grom()
+		"ten":
+			return ten()
 		_:
 			return atlas()
+
+
+static func skin_count() -> int:
+	return 3
+
+
+static func skin_name(id: String, index: int) -> String:
+	match index % 3:
+		1:
+			return "Светлый"
+		2:
+			return "Тёмный"
+		_:
+			return "Стандарт"
+
+
+static func skin_color(id: String, index: int) -> Color:
+	var base: Color = hero_by_id(id).body_color
+	match index % 3:
+		1:
+			return base.lightened(0.22)
+		2:
+			return base.darkened(0.3)
+		_:
+			return base
 
 
 ## Совместимость: команда 0 — Атлас, команда 1 — Кэнта.

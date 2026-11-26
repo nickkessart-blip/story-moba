@@ -3,7 +3,7 @@ extends Resource
 ## Данные способности. Никакой логики — только описание.
 ## Создавать в редакторе как .tres или кодом через Catalog.
 
-enum CastType { PROJECTILE, GROUND_AOE, DASH, SELF }
+enum CastType { PROJECTILE, GROUND_AOE, DASH, SELF, TEAM_HEAL }
 
 @export var id: StringName = &"ability"
 @export var display_name: String = "Ability"

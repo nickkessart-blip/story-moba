@@ -151,6 +151,11 @@ func _die(killer: Node) -> void:
 	EventBus.unit_died.emit(self, killer)
 	died.emit(self)
 	Sfx.play("death")
+	if Game.net_mode != "client" and (self is Boss or (self is Minion and (self as Minion).tier >= 4.0)):
+		var drop := Pickup.new()
+		drop.heal = 250.0 if self is Boss else 150.0
+		get_parent().add_child(drop)
+		drop.global_position = global_position + Vector3(0.0, 0.3, 0.0)
 	if Net.is_host and multiplayer.multiplayer_peer != null:
 		Net.broadcast_despawn(net_id)
 	queue_free()
