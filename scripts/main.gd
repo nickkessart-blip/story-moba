@@ -6,7 +6,8 @@ var enemy: Hero
 var hud: Hud
 var camera: CameraRig
 var encounter: EncounterRunner
-var enemy_tower: Tower
+var enemy_outer: Tower
+var enemy_inner: Tower
 var start_stage := 0
 
 
@@ -98,8 +99,10 @@ func _spawn_heroes() -> void:
 func _spawn_towers() -> void:
 	var blue := _spawn_tower(-10.0, 0)
 	blue.invulnerable = true
-	enemy_tower = _spawn_tower(13.0, 1)
-	enemy_tower.invulnerable = true
+	enemy_outer = _spawn_tower(10.0, 1)
+	enemy_outer.invulnerable = true
+	enemy_inner = _spawn_tower(16.0, 1)
+	enemy_inner.invulnerable = true
 
 
 func _spawn_tower(x: float, team: int) -> Tower:
@@ -114,7 +117,7 @@ func _spawn_tower(x: float, team: int) -> Tower:
 func _spawn_encounter() -> void:
 	encounter = EncounterRunner.new()
 	encounter.encounter = Catalog.mission_by_id(Game.selected_mission_id)
-	encounter.tower = enemy_tower
+	encounter.towers = [enemy_outer, enemy_inner]
 	add_child(encounter)
 
 

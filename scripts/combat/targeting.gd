@@ -9,7 +9,7 @@ static func nearest_enemy(from: Unit, team: int, max_range: float) -> Unit:
 		if not (n is Unit):
 			continue
 		var u := n as Unit
-		if u == from or not u.alive or u.team == team:
+		if u == from or not u.alive or u.team == team or u.invulnerable:
 			continue
 		var d := from.global_position.distance_to(u.global_position)
 		if d <= best_d:

@@ -185,7 +185,7 @@ static func encounter_demo() -> EncounterDef:
 	stages.append(_stage("Передовой отряд", 2.0, s1))
 	stages.append(_stage("Элита", 2.0, s2))
 	stages.append(_stage("Страж", 2.0, s3))
-	stages.append(_stage("Разрушь башню", 1.0, s4, EncounterStage.Kind.TOWER))
+	stages.append(_stage("Разрушь башни", 1.0, s4, EncounterStage.Kind.TOWER))
 	e.stages = stages
 	return e
 

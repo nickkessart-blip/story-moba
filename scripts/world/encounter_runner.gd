@@ -5,7 +5,7 @@ extends Node3D
 signal stage_cleared
 
 var encounter: EncounterDef
-var tower: Tower
+var towers: Array[Tower] = []
 
 var _remaining := 0
 
@@ -29,10 +29,12 @@ func start(from_stage := 0) -> void:
 
 		match stage.kind:
 			EncounterStage.Kind.TOWER:
-				if tower != null:
-					tower.invulnerable = false
-				if tower != null and tower.alive:
-					await tower.died
+				for t in towers:
+					if t == null:
+						continue
+					t.invulnerable = false
+					if t.alive:
+						await t.died
 			EncounterStage.Kind.HOLD:
 				await _run_hold(stage)
 			_:
@@ -51,8 +53,9 @@ func _spawn_group(stage: EncounterStage) -> int:
 			add_child(u)
 			var offset := Vector3(randf_range(-s.spread, s.spread), 0.0, randf_range(-s.spread, s.spread))
 			u.global_position = s.at + offset
-			_remaining += 1
-			u.died.connect(_on_died)
+			if u.team != 0:
+				_remaining += 1
+				u.died.connect(_on_died)
 			count += 1
 	return count
 
