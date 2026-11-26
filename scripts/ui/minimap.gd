@@ -58,13 +58,13 @@ func refresh() -> void:
 		if u is Tower:
 			_image.fill_rect(Rect2i(px - 2, py - 2, 5, 5), _team_color(u.team, false))
 		elif u is Boss or u is Colossus or u is Oracle:
-			_image.fill_rect(Rect2i(px - 2, py - 2, 5, 5), Color(0.95, 0.5, 0.2))
+			_image.fill_rect(Rect2i(px - 3, py - 3, 7, 7), Color(0.95, 0.5, 0.2))
 		elif u is Hero:
 			var color := GOLD if u == local_hero else _team_color(u.team, false)
-			_image.fill_rect(Rect2i(px - 1, py - 1, 3, 3), color)
+			_image.fill_rect(Rect2i(px - 2, py - 2, 5, 5), color)
 		else:
 			var elite := u is Minion and (u as Minion).tier >= 4.0
-			var r := 1 if elite else 0
+			var r := 2 if elite else 1
 			_image.fill_rect(Rect2i(px - r, py - r, 2 * r + 1, 2 * r + 1), _team_color(u.team, true))
 	_texture.update(_image)
 	queue_redraw()
