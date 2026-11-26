@@ -26,6 +26,14 @@ func completed(mission_id: String) -> bool:
 	return str(m.get("result", "")) == "victory"
 
 
+func completed_count() -> int:
+	var count := 0
+	for id in data.get("missions", {}):
+		if completed(str(id)):
+			count += 1
+	return count
+
+
 func best_time(mission_id: String) -> float:
 	var m: Dictionary = data.get("missions", {}).get(mission_id, {})
 	return float(m.get("best_time", 0.0))

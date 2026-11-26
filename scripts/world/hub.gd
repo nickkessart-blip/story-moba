@@ -1,22 +1,22 @@
 extends Node3D
-## Лагерь между миссиями: герой ходит по площадке, у обелисков — миссии.
-## Пробел — войти в ближайшую миссию, M — меню.
+## Лагерь/руины между миссиями. Обелиски запускают миссии, ворота ведут в другой регион.
+## Пробел — войти/поговорить, M — меню.
 
-const MISSIONS := [
-	"prologue", "tutorial", "defense", "escort",
-	"siege", "warden", "oracle", "ritual",
-]
+@export var region := "camp"
 
+const CAMP_MISSIONS := ["prologue", "tutorial", "defense", "escort"]
+const RUINS_MISSIONS := ["siege", "warden", "oracle", "ritual"]
 const COLORS := [
 	Color(0.45, 0.7, 1.0), Color(0.5, 1.0, 0.65), Color(0.9, 0.8, 0.4), Color(0.8, 0.5, 1.0),
-	Color(1.0, 0.55, 0.35), Color(0.4, 0.9, 0.9), Color(1.0, 0.7, 0.3), Color(1.0, 0.5, 0.7),
 ]
 
 var player: Hero
 var camera: CameraRig
+var _missions: Array[String] = []
 var _pylons: Array[Dictionary] = []
 var _near := ""
 var _npc_pos := Vector3(2.2, 0.0, 1.2)
+var _gate_pos := Vector3(0.0, 0.0, -15.0)
 var _prompt: Label
 var _status: Label
 
@@ -24,10 +24,14 @@ var _status: Label
 func _ready() -> void:
 	Game.net_mode = "solo"
 	Game.start_match(1)
+	_missions = []
+	for id in (CAMP_MISSIONS if region == "camp" else RUINS_MISSIONS):
+		_missions.append(str(id))
 	_spawn_player()
 	_spawn_pylons()
 	_spawn_campfire()
 	_spawn_npc()
+	_spawn_gate()
 	_build_ui()
 	Music.play_calm()
 
@@ -61,12 +65,12 @@ func _spawn_player() -> void:
 
 
 func _spawn_pylons() -> void:
-	var count := MISSIONS.size()
-	var center := Vector3(0.0, 0.0, -6.0)
+	var count := _missions.size()
+	var center := Vector3(0.0, 0.0, -5.0)
 	for i in count:
-		var id: String = MISSIONS[i]
+		var id: String = _missions[i]
 		var angle := TAU * float(i) / float(count)
-		var pos := center + Vector3(cos(angle) * 9.0, 0.0, sin(angle) * 9.0)
+		var pos := center + Vector3(cos(angle) * 8.0, 0.0, sin(angle) * 8.0)
 		var color: Color = COLORS[i % COLORS.size()]
 
 		var base := MeshInstance3D.new()
@@ -100,7 +104,6 @@ func _spawn_pylons() -> void:
 		label.outline_size = 10
 		label.modulate = color
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = false
 		label.pixel_size = 0.006
 		add_child(label)
 		label.global_position = pos + Vector3(0.0, 3.0, 0.0)
@@ -177,11 +180,48 @@ func _spawn_npc() -> void:
 	label.position = Vector3(0.0, 1.8, 0.0)
 
 
+func _spawn_gate() -> void:
+	for side in [-1.0, 1.0]:
+		var pillar := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.6, 3.0, 0.6)
+		pillar.mesh = pm
+		pillar.material_override = MatLib.solid(Color(0.16, 0.18, 0.2))
+		add_child(pillar)
+		pillar.global_position = _gate_pos + Vector3(1.7 * side, 1.5, 0.0)
+
+	var lintel := MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(4.2, 0.5, 0.7)
+	lintel.mesh = lm
+	lintel.material_override = MatLib.solid(Color(0.2, 0.22, 0.25))
+	add_child(lintel)
+	lintel.global_position = _gate_pos + Vector3(0.0, 3.0, 0.0)
+
+	var label := Label3D.new()
+	label.text = "В РУИНЫ" if region == "camp" else "В ЛАГЕРЬ"
+	label.font_size = 38
+	label.outline_size = 10
+	label.modulate = Color(0.85, 0.75, 0.45)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.006
+	add_child(label)
+	label.global_position = _gate_pos + Vector3(0.0, 3.7, 0.0)
+
+
+func _gate_unlocked() -> bool:
+	return region != "camp" or Progress.completed_count() >= 4
+
+
+func _gate_target() -> String:
+	return "res://scenes/world/hub_ruins.tscn" if region == "camp" else "res://scenes/world/hub.tscn"
+
+
 func _next_mission() -> String:
-	for id in MISSIONS:
+	for id in _missions:
 		if not Progress.completed(id):
 			return id
-	return MISSIONS[0]
+	return _missions[0]
 
 
 func _talk() -> void:
@@ -206,7 +246,7 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var title := Label.new()
-	title.text = "ЛАГЕРЬ"
+	title.text = "ЛАГЕРЬ" if region == "camp" else "РУИНЫ"
 	title.position = Vector2(24, 18)
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
@@ -241,10 +281,10 @@ func _build_ui() -> void:
 
 func _update_status() -> void:
 	var done := 0
-	for id in MISSIONS:
+	for id in _missions:
 		if Progress.completed(id):
 			done += 1
-	_status.text = "Пройдено миссий: %d / %d" % [done, MISSIONS.size()]
+	_status.text = "Пройдено миссий: %d / %d · всего %d" % [done, _missions.size(), Progress.completed_count()]
 
 
 func _process(_delta: float) -> void:
@@ -254,12 +294,14 @@ func _process(_delta: float) -> void:
 	if flame != null:
 		var s := 1.0 + sin(Time.get_ticks_msec() * 0.008) * 0.08
 		flame.scale = Vector3(s, s, s)
-	var best := 3.0
+
 	var near := ""
-	var npc_close := player.global_position.distance_to(_npc_pos) < 3.0
-	if npc_close:
+	if player.global_position.distance_to(_gate_pos) < 3.0:
+		near = "gate"
+	elif player.global_position.distance_to(_npc_pos) < 3.0:
 		near = "npc"
 	else:
+		var best := 3.0
 		for pylon in _pylons:
 			var d: float = player.global_position.distance_to(pylon["pos"])
 			if d < best:
@@ -269,10 +311,15 @@ func _process(_delta: float) -> void:
 	if near != _near:
 		_near = near
 		_prompt.visible = near != ""
-		if near == "npc":
-			_prompt.text = "Пробел — поговорить со Смотрителем"
-		elif near != "":
-			_prompt.text = "Пробел — начать: %s" % Catalog.mission_title(near)
+		match near:
+			"gate":
+				_prompt.text = "Пробел — в руины" if _gate_unlocked() else "Нужно пройти 4 миссии"
+			"npc":
+				_prompt.text = "Пробел — поговорить со Смотрителем"
+			"":
+				pass
+			_:
+				_prompt.text = "Пробел — начать: %s" % Catalog.mission_title(near)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -280,9 +327,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_SPACE:
-			if _near == "npc":
+			if _near == "gate" and _gate_unlocked():
+				get_tree().change_scene_to_file(_gate_target())
+			elif _near == "npc":
 				_talk()
-			elif _near != "":
+			elif _near != "" and _near != "gate":
 				Game.selected_mission_id = _near
 				get_tree().change_scene_to_file("res://main.tscn")
 		KEY_M:
