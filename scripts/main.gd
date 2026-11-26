@@ -97,8 +97,8 @@ func _spawn_heroes() -> void:
 
 
 func _spawn_towers() -> void:
-	var blue := _spawn_tower(-10.0, 0)
-	blue.invulnerable = true
+	if Game.selected_mission_id != "prologue":
+		return
 	enemy_outer = _spawn_tower(10.0, 1)
 	enemy_outer.invulnerable = true
 	enemy_inner = _spawn_tower(16.0, 1)

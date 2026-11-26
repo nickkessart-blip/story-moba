@@ -10,6 +10,7 @@ var _hp_text: Label
 var _mana_text: Label
 var _time: Label
 var _objective: Label
+var _hint: Label
 var _level: Label
 var _xp: ProgressBar
 var _slots: Array[Label] = []
@@ -28,6 +29,10 @@ func _ready() -> void:
 	_objective = _make_label(root, Vector2(16, 40), Vector2(640, 26), 16)
 	_objective.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
 	_objective.text = ""
+
+	_hint = _make_label(root, Vector2(16, 68), Vector2(700, 22), 14)
+	_hint.add_theme_color_override("font_color", Color(0.75, 0.8, 0.85))
+	_hint.text = ""
 
 	_hp_text = _make_label(root, Vector2(24, 566), Vector2(320, 22), 15)
 	_hp = _make_bar(root, Vector2(24, 592), Vector2(300, 20), Color(0.85, 0.28, 0.24))
@@ -69,6 +74,7 @@ func _ready() -> void:
 
 	EventBus.match_ended.connect(_on_match_ended)
 	EventBus.encounter_stage.connect(_on_stage)
+	EventBus.encounter_hint.connect(_on_hint)
 	EventBus.encounter_finished.connect(_on_encounter_finished)
 
 
@@ -139,6 +145,11 @@ func _process(delta: float) -> void:
 
 func _on_stage(index: int, total: int, title: String) -> void:
 	_objective.text = "ЭТАП %d/%d — %s" % [index + 1, total, title]
+	_hint.text = ""
+
+
+func _on_hint(text: String) -> void:
+	_hint.text = text
 
 
 func _on_encounter_finished() -> void:

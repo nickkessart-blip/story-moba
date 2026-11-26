@@ -6,5 +6,6 @@ signal unit_died(unit: Node, killer: Node)
 signal ability_cast(hero: Node, ability_id: StringName)
 signal match_ended(winner_team: int)
 signal encounter_stage(index: int, total: int, title: String)
+signal encounter_hint(text: String)
 signal encounter_finished
 signal hero_leveled(hero: Node, level: int)

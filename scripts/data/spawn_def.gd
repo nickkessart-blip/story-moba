@@ -2,7 +2,7 @@ class_name SpawnDef
 extends Resource
 ## Одна группа спавна внутри этапа энкаунтера.
 
-enum Kind { MINION, ELITE, BOSS }
+enum Kind { MINION, ELITE, BOSS, DUMMY, ORACLE }
 
 @export var kind: Kind = Kind.MINION
 @export var count: int = 1

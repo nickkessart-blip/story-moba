@@ -20,6 +20,8 @@ func start(from_stage := 0) -> void:
 			return
 		var stage := encounter.stages[i]
 		EventBus.encounter_stage.emit(i, encounter.stages.size(), stage.title)
+		if stage.hint != "":
+			EventBus.encounter_hint.emit(stage.hint)
 		print("ENCOUNTER %d/%d: %s" % [i + 1, encounter.stages.size(), stage.title])
 
 		if stage.delay > 0.0:
@@ -37,6 +39,8 @@ func start(from_stage := 0) -> void:
 						await t.died
 			EncounterStage.Kind.HOLD:
 				await _run_hold(stage)
+			EncounterStage.Kind.ESCORT:
+				await _run_escort(stage)
 			_:
 				await _run_spawns(stage)
 
@@ -89,6 +93,33 @@ func _on_died(_u: Unit) -> void:
 		stage_cleared.emit()
 
 
+## Эскорт: союзный объект идёт по точкам, враги нападают волнами.
+## Победа — прибытие, поражение — смерть объекта.
+func _run_escort(stage: EncounterStage) -> void:
+	var escort := EscortUnit.new()
+	escort.team = 0
+	escort.path = stage.escort_path
+	add_child(escort)
+	if not stage.escort_path.is_empty():
+		escort.global_position = stage.escort_path[0]
+
+	var next_ambush := 1.5
+	while is_instance_valid(escort) and escort.path_index < escort.path.size():
+		if not is_inside_tree():
+			return
+		if next_ambush <= 0.0:
+			_spawn_group(stage)
+			next_ambush = maxf(stage.ambush_interval, 3.0)
+		await get_tree().create_timer(0.5).timeout
+		next_ambush -= 0.5
+
+	if is_instance_valid(escort) and escort.path_index >= escort.path.size():
+		print("ESCORT arrived")
+	else:
+		print("ESCORT failed")
+		Game.end_match(1)
+
+
 func _make(s: SpawnDef) -> Unit:
 	match s.kind:
 		SpawnDef.Kind.BOSS:
@@ -96,6 +127,15 @@ func _make(s: SpawnDef) -> Unit:
 			b.team = s.team
 			b.body_color = Color(0.78, 0.22, 0.28)
 			return b
+		SpawnDef.Kind.ORACLE:
+			var o := Oracle.new()
+			o.team = s.team
+			o.body_color = Color(0.7, 0.35, 0.9)
+			return o
+		SpawnDef.Kind.DUMMY:
+			var d := Dummy.new()
+			d.team = s.team
+			return d
 		SpawnDef.Kind.ELITE:
 			var e := Minion.new()
 			e.team = s.team

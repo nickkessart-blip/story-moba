@@ -155,6 +155,11 @@ static func _stage(
 	return st
 
 
+static func _hinted(stage: EncounterStage, hint: String) -> EncounterStage:
+	stage.hint = hint
+	return stage
+
+
 ## Демо-энкаунтер: волна → элита → босс → башня.
 static func encounter_demo() -> EncounterDef:
 	var e := EncounterDef.new()
@@ -182,10 +187,10 @@ static func encounter_demo() -> EncounterDef:
 	]
 
 	var stages: Array[EncounterStage] = []
-	stages.append(_stage("Передовой отряд", 2.0, s1))
-	stages.append(_stage("Элита", 2.0, s2))
-	stages.append(_stage("Страж", 2.0, s3))
-	stages.append(_stage("Разрушь башни", 1.0, s4, EncounterStage.Kind.TOWER))
+	stages.append(_hinted(_stage("Передовой отряд", 2.0, s1), "ПКМ по врагу — автоатака. Удерживайте Q, чтобы прицелиться."))
+	stages.append(_hinted(_stage("Элита", 2.0, s2), "Элита толще обычных. Не стойте в её ударах."))
+	stages.append(_hinted(_stage("Страж", 2.0, s3), "Красное кольцо — удар по площади. Выйдите из него до вспышки."))
+	stages.append(_hinted(_stage("Разрушь башни", 1.0, s4, EncounterStage.Kind.TOWER), "Внутренняя башня откроется после внешней."))
 	e.stages = stages
 	return e
 
@@ -208,8 +213,8 @@ static func mission_defense() -> EncounterDef:
 	]
 
 	var stages: Array[EncounterStage] = []
-	stages.append(_stage("Держи ядро", 1.0, hold, EncounterStage.Kind.HOLD, 45.0, 9.0))
-	stages.append(_stage("Страж ядра", 2.0, boss))
+	stages.append(_hinted(_stage("Держи ядро", 1.0, hold, EncounterStage.Kind.HOLD, 45.0, 9.0), "Держитесь 45 секунд. Волны идут постоянно."))
+	stages.append(_hinted(_stage("Страж ядра", 2.0, boss), "Страж бьёт по площади. Двигайтесь после метки."))
 	e.stages = stages
 	return e
 
@@ -228,31 +233,104 @@ static func mission_warden() -> EncounterDef:
 		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-11.0, 0.0, -0.8), 1.5, 0),
 	]
 	var stages: Array[EncounterStage] = []
-	stages.append(_stage("Убей стража", 1.0, spawns))
+	stages.append(_hinted(_stage("Убей стража", 1.0, spawns), "Босс бьёт по площади. Бейте и уходите из телеграфа."))
+	e.stages = stages
+	return e
+
+
+## Миссия-обучение: манекены, способности, мини-босс.
+static func mission_tutorial() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"tutorial"
+	e.display_name = "Обучение"
+	e.mission_id = "tutorial"
+	e.title = "Обучение"
+
+	var s1: Array[SpawnDef] = [_spawn(SpawnDef.Kind.DUMMY, 3, Vector3(-11.5, 0.0, 0.0), 0.6)]
+	var s2: Array[SpawnDef] = [_spawn(SpawnDef.Kind.DUMMY, 2, Vector3(-10.8, 0.0, 0.0), 0.8)]
+	var s3: Array[SpawnDef] = [_spawn(SpawnDef.Kind.BOSS, 1, Vector3(-6.0, 0.0, 0.0), 0.5)]
+
+	var stages: Array[EncounterStage] = []
+	stages.append(_hinted(_stage("Проверка оружия", 1.0, s1), "ПКМ по манекену — автоатака. Цель подсвечивается кольцом."))
+	stages.append(_hinted(_stage("Способности", 1.5, s2), "Удерживайте Q/W/E/R — увидите радиус и линию. Отпустите — каст."))
+	stages.append(_hinted(_stage("Мини-босс", 1.5, s3), "Красное кольцо — удар по площади. Выйдите из него."))
+	e.stages = stages
+	return e
+
+
+## Миссия-эскорт: провести ядро через засады.
+static func mission_escort() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"escort"
+	e.display_name = "Эскорт ядра"
+	e.mission_id = "escort"
+	e.title = "Эскорт"
+
+	var ambush: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.MINION, 3, Vector3(-4.0, 0.0, 3.0), 2.0),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(4.0, 0.0, -3.0), 2.0),
+	]
+	var st := _stage("Проведи ядро", 1.0, ambush, EncounterStage.Kind.ESCORT)
+	var path: Array[Vector3] = [Vector3(-12.0, 0.0, 0.0), Vector3(14.0, 0.0, 0.0)]
+	st.escort_path = path
+	st.ambush_interval = 9.0
+	st.hint = "Ядро идёт само. Прикрывайте его: враги нападают волнами."
+	var stages: Array[EncounterStage] = [st]
+	e.stages = stages
+	return e
+
+
+## Миссия-охота: второй босс, дальний бой и метки.
+static func mission_oracle() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"oracle"
+	e.display_name = "Оракул"
+	e.mission_id = "oracle"
+	e.title = "Оракул"
+
+	var spawns: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.ORACLE, 1, Vector3(-2.0, 0.0, 0.0), 0.5),
+		_spawn(SpawnDef.Kind.MINION, 4, Vector3(-7.0, 0.0, 1.2), 2.0),
+		_spawn(SpawnDef.Kind.MINION, 2, Vector3(-9.0, 0.0, -0.8), 1.5, 0),
+	]
+	var stages: Array[EncounterStage] = []
+	stages.append(_hinted(_stage("Убей Оракула", 1.0, spawns), "Оракул бьёт по площади. После метки сразу уходите."))
 	e.stages = stages
 	return e
 
 
 static func mission_list() -> Array[String]:
-	return ["prologue", "defense", "warden"]
+	return ["prologue", "tutorial", "defense", "escort", "warden", "oracle"]
 
 
 static func mission_title(id: String) -> String:
 	match id:
+		"tutorial":
+			return "Обучение"
 		"defense":
 			return "Оборона"
+		"escort":
+			return "Эскорт"
 		"warden":
 			return "Страж"
+		"oracle":
+			return "Оракул"
 		_:
 			return "Прорыв"
 
 
 static func mission_by_id(id: String) -> EncounterDef:
 	match id:
+		"tutorial":
+			return mission_tutorial()
 		"defense":
 			return mission_defense()
+		"escort":
+			return mission_escort()
 		"warden":
 			return mission_warden()
+		"oracle":
+			return mission_oracle()
 		_:
 			return encounter_demo()
 
@@ -268,6 +346,18 @@ static func _line(speaker: String, text: String) -> DialogueLine:
 static func dialogue_intro(mission_id: String) -> Array[DialogueLine]:
 	var out: Array[DialogueLine] = []
 	match mission_id:
+		"tutorial":
+			out.append(_line("Рин", "Сначала манекены. Проверь автоатаку и не бойся подходить ближе."))
+			out.append(_line("Атлас", "Потом способности. Удерживай кнопку — увидишь радиус, отпустишь — ударишь."))
+			out.append(_line("Рин", "И запомни: красное кольцо на земле — это не подарок. Выходи."))
+		"escort":
+			out.append(_line("Атлас", "Ядро поедет само. Наша работа — не дать его разобрать по дороге."))
+			out.append(_line("Рин", "Засады будут по пути. Держись рядом с ядром, а не впереди."))
+			out.append(_line("Кэнта", "Я встречу их на фланге. Не отставайте."))
+		"oracle":
+			out.append(_line("Кэнта", "Оракул видит нас. И бьёт туда, где мы стоим."))
+			out.append(_line("Рин", "Метки на земле. Увидел — ушёл, потом бей."))
+			out.append(_line("Атлас", "Держим дистанцию и не собираемся в одну точку."))
 		"defense":
 			out.append(_line("Атлас", "Ядро под нами. Если оно треснет — квартал уйдёт в разлом."))
 			out.append(_line("Рин", "Волны идут каждые несколько секунд. Держим сорок пять."))
