@@ -24,6 +24,8 @@ func _ready() -> void:
 	_label.add_theme_constant_override("shadow_offset_x", 1)
 	_label.add_theme_constant_override("shadow_offset_y", 1)
 	add_child(_label)
+	if OS.get_environment("HIDE_DEBUG") == "1":
+		_label.visible = false
 
 	var seconds := OS.get_environment("BENCH_SECONDS")
 	if seconds != "":

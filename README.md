@@ -94,6 +94,8 @@ coop-check.bat  петлевой кооп-тест (хост+клиент)
 - [ALPHA_PLAN](docs/ALPHA_PLAN.md) — скоуп, бюджет, риски, каденс.
 - [TECH](docs/TECH.md) — архитектура, производительность, сборка, тесты.
 - [ART](docs/ART.md) — Blender→glTF, бюджеты трис/текстур, draw calls.
+- [AUDIO](docs/AUDIO.md) — контекстная музыка, кроссфейд, стингеры, происхождение.
+- [SOURCES](docs/SOURCES.md) — что взято из личных репозиториев автора и почему.
 - [ASSETS](docs/ASSETS.md) — бесплатные ассеты, плагины, лицензии, топ-12.
 - [ASHVEIL_NOTES](docs/ASHVEIL_NOTES.md) — какие правила и числа забрать из прошлой MOBA.
 - [COOP](docs/COOP.md) — кооп 2–4: статус, ENet-фундамент, следующий шаг синхронизации.

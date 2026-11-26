@@ -61,7 +61,7 @@ scripts/world  EncounterRunner, UnitFactory, MinionSpawner, hub
 scripts/net    Net, InputFrame
 scripts/ui     Hud, MainMenu, MissionSelect, DialogueUI, PauseMenu, SkillTree, SkinShop, RelicChoice
 scenes/        arena, hub, hub_ruins, gyms/boss_gym, units/*_body
-docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, COOP, QA, BALANCE, AUDIT, LORE, OPEN_WORLD, BUILD, REFERENCES, GAMEPLAY_IDEAS
+docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, AUDIO, SOURCES, COOP, QA, BALANCE, AUDIT, LORE, OPEN_WORLD, BUILD, REFERENCES, GAMEPLAY_IDEAS
 ```
 
 ## Известные ограничения
