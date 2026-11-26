@@ -22,23 +22,16 @@ func _ready() -> void:
 	Ambience.play_menu()
 	_build_background()
 
-	# Полупрозрачная панель под кнопками: читаемость на светлом арте.
+	# Тёмная графитовая панель под кнопками: читаемость на светлом арте.
 	var panel := Panel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.015, 0.025, 0.04, 0.62)
-	panel_style.border_color = Color(0.85, 0.68, 0.32, 0.20)
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(14)
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-	panel_style.shadow_size = 20
-	panel.add_theme_stylebox_override("panel", panel_style)
+	UiStyle.apply_panel(panel, "menu")
 	add_child(panel)
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -218
-	panel.offset_top = -322
+	panel.offset_top = -356
 	panel.offset_right = 218
-	panel.offset_bottom = 322
+	panel.offset_bottom = 356
 
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,7 +40,7 @@ func _ready() -> void:
 
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(360, 0)
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 7)
 	center.add_child(box)
 
 	_build_portrait(box)
@@ -56,11 +49,8 @@ func _ready() -> void:
 	var sub := Label.new()
 	sub.text = "Пролог: прорыв"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 14)
-	sub.add_theme_color_override("font_color", Color(0.72, 0.78, 0.82))
-	sub.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	sub.add_theme_constant_override("shadow_offset_x", 1)
-	sub.add_theme_constant_override("shadow_offset_y", 1)
+	sub.add_theme_font_size_override("font_size", 15)
+	UiStyle.apply_label(sub, "cool")
 	box.add_child(sub)
 
 	var gap := Control.new()
@@ -115,8 +105,8 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(360, 32)
-	hint.add_theme_color_override("font_color", Color(0.58, 0.64, 0.7))
-	hint.add_theme_font_size_override("font_size", 12)
+	UiStyle.apply_label(hint, "muted")
+	hint.add_theme_font_size_override("font_size", 13)
 	box.add_child(hint)
 
 	var capture := OS.get_environment("CAPTURE")
@@ -141,9 +131,9 @@ func _process(delta: float) -> void:
 	if _portrait != null and is_instance_valid(_portrait):
 		_portrait.position = Vector2(122.0, 6.0 + sin(_time * 1.1) * 4.0)
 	if _portrait_glow != null and is_instance_valid(_portrait_glow):
-		_portrait_glow.modulate.a = 0.7 + sin(_time * 1.45) * 0.14
+		_portrait_glow.modulate.a = 0.58 + sin(_time * 1.45) * 0.09
 	if _title_glow != null and is_instance_valid(_title_glow):
-		_title_glow.modulate.a = 0.75 + sin(_time * 1.7 + 0.6) * 0.12
+		_title_glow.modulate.a = 0.60 + sin(_time * 1.7 + 0.6) * 0.09
 
 
 func _build_portrait(box: VBoxContainer) -> void:
@@ -153,7 +143,7 @@ func _build_portrait(box: VBoxContainer) -> void:
 	box.add_child(_portrait_holder)
 
 	_portrait_glow = TextureRect.new()
-	_portrait_glow.texture = EnvKit.radial_texture(128, Color(1.0, 0.78, 0.38, 0.34))
+	_portrait_glow.texture = EnvKit.radial_texture(128, Color(1.0, 0.78, 0.38, 0.18))
 	_portrait_glow.position = Vector2(80.0, -36.0)
 	_portrait_glow.size = Vector2(200.0, 200.0)
 	_portrait_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -161,16 +151,11 @@ func _build_portrait(box: VBoxContainer) -> void:
 	_portrait_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_holder.add_child(_portrait_glow)
 
-	# Тёмная рамка с золотым кантом: портрет читается как карточка героя.
+	# Простой тёмный медальон с тонким тёплым кантом.
 	var frame := Panel.new()
 	frame.position = Vector2(114.0, -2.0)
 	frame.size = Vector2(132.0, 132.0)
-	var frame_style := StyleBoxFlat.new()
-	frame_style.bg_color = Color(0.02, 0.035, 0.05, 0.92)
-	frame_style.border_color = Color(0.85, 0.7, 0.3, 0.55)
-	frame_style.set_border_width_all(2)
-	frame_style.set_corner_radius_all(10)
-	frame.add_theme_stylebox_override("panel", frame_style)
+	UiStyle.apply_panel(frame, "portrait")
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_holder.add_child(frame)
 
@@ -191,7 +176,7 @@ func _build_title(box: VBoxContainer) -> void:
 	box.add_child(wrap)
 
 	_title_glow = TextureRect.new()
-	_title_glow.texture = EnvKit.radial_texture(128, Color(1.0, 0.76, 0.34, 0.30))
+	_title_glow.texture = EnvKit.radial_texture(128, Color(1.0, 0.76, 0.34, 0.16))
 	_title_glow.position = Vector2(20.0, -18.0)
 	_title_glow.size = Vector2(320.0, 96.0)
 	_title_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -207,7 +192,7 @@ func _build_title(box: VBoxContainer) -> void:
 	ghost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ghost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ghost.add_theme_font_size_override("font_size", 44)
-	ghost.add_theme_color_override("font_color", Color(1.0, 0.72, 0.30, 0.18))
+	ghost.add_theme_color_override("font_color", Color(1.0, 0.72, 0.30, 0.10))
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap.add_child(ghost)
 
@@ -217,7 +202,7 @@ func _build_title(box: VBoxContainer) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 42)
-	title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.68))
+	title.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	title.add_theme_color_override("font_shadow_color", Color(0.05, 0.02, 0.0, 0.95))
 	title.add_theme_constant_override("shadow_offset_x", 2)
 	title.add_theme_constant_override("shadow_offset_y", 3)
@@ -431,42 +416,9 @@ func _button(text: String, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(360, 40)
-	b.add_theme_font_size_override("font_size", 17)
-	b.add_theme_color_override("font_color", Color(0.90, 0.93, 0.97))
-	b.add_theme_color_override("font_hover_color", Color(1.0, 0.88, 0.56))
-	b.add_theme_color_override("font_pressed_color", Color(0.95, 0.80, 0.45))
-	b.add_theme_color_override("font_disabled_color", Color(0.45, 0.50, 0.55))
+	b.add_theme_font_size_override("font_size", 18)
 	b.focus_mode = Control.FOCUS_ALL
-
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.055, 0.072, 0.092, 0.84)
-	normal.border_color = Color(0.88, 0.70, 0.34, 0.9) if primary else Color(0.30, 0.38, 0.45, 0.70)
-	normal.set_border_width_all(2 if primary else 1)
-	normal.set_corner_radius_all(7)
-	normal.shadow_color = Color(0.0, 0.0, 0.0, 0.40)
-	normal.shadow_size = 6
-
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.105, 0.135, 0.165, 0.94)
-	hover.border_color = Color(1.0, 0.80, 0.42, 0.95)
-	hover.set_border_width_all(2)
-	hover.shadow_color = Color(1.0, 0.70, 0.25, 0.22)
-	hover.shadow_size = 9
-
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.032, 0.045, 0.060, 0.96)
-	pressed.border_color = Color(0.90, 0.70, 0.36, 0.85)
-
-	var disabled := normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.035, 0.045, 0.055, 0.55)
-	disabled.border_color = Color(0.22, 0.27, 0.32, 0.45)
-	disabled.shadow_size = 0
-
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("focus", hover)
-	b.add_theme_stylebox_override("disabled", disabled)
+	UiStyle.apply_button(b, primary)
 
 	b.pressed.connect(func() -> void: Sfx.play("click"))
 	b.resized.connect(func() -> void: b.pivot_offset = b.size * 0.5)

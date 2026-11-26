@@ -2,15 +2,15 @@ extends Node
 ## Музыка: контекстный саундтрек с кроссфейдом. Оба плеера нужны для плавной смены.
 ## Все треки — авторский процедурный синтез (см. docs/AUDIO.md). Автолоад: Music.
 
-const MENU := "res://assets/audio/music/menu.mp3"
-const CAMP := "res://assets/audio/music/camp.mp3"
-const RUINS := "res://assets/audio/music/ruins.mp3"
-const BATTLE_FOREST := "res://assets/audio/music/battle_forest.mp3"
-const BATTLE_STONE := "res://assets/audio/music/battle_stone.mp3"
-const BATTLE_SWAMP := "res://assets/audio/music/battle_swamp.mp3"
-const BATTLE_ICE := "res://assets/audio/music/battle_ice.mp3"
-const BOSS := "res://assets/audio/music/boss.mp3"
-const RITUAL := "res://assets/audio/music/ritual.mp3"
+const MENU := "res://assets/audio/music_v2/menu.wav"
+const CAMP := "res://assets/audio/music_v2/camp.wav"
+const RUINS := "res://assets/audio/music_v2/ruins.wav"
+const BATTLE_FOREST := "res://assets/audio/music_v2/battle_forest.wav"
+const BATTLE_STONE := "res://assets/audio/music_v2/battle_stone.wav"
+const BATTLE_SWAMP := "res://assets/audio/music_v2/battle_swamp.wav"
+const BATTLE_ICE := "res://assets/audio/music_v2/battle_ice.wav"
+const BOSS := "res://assets/audio/music_v2/boss.wav"
+const RITUAL := "res://assets/audio/music_v2/ritual.wav"
 const VICTORY := "res://assets/audio/music/victory.wav"
 const DEFEAT := "res://assets/audio/music/defeat.wav"
 
@@ -234,7 +234,7 @@ func _configure_loop(stream: AudioStream, loops: bool) -> void:
 		ogg.loop = loops
 	elif stream is AudioStreamWAV:
 		var wav := stream as AudioStreamWAV
-		wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD if loops else AudioStreamWAV.LOOP_DISABLED
 
 
 func _trim_for(path: String) -> float:

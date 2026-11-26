@@ -19,6 +19,11 @@ var _preview: CastPreview
 var _preview_index := -1
 var _range_ring: MeshInstance3D
 var _target_ring: MeshInstance3D
+var _echo_t := 0.0
+var _clone_t := 0.0
+var _skin_accent := Color.WHITE
+var _skin_vfx := Color.WHITE
+var _skin_ring: MeshInstance3D
 
 var level := 1
 var xp := 0.0
@@ -54,7 +59,16 @@ func _ready() -> void:
 		attack_range = hero_def.attack_range
 		attack_damage = hero_def.attack_damage
 		attack_interval = hero_def.attack_interval
-		body_color = Catalog.skin_color(hero_def.id, Game.skin_index)
+		var pal := Catalog.skin_palette(hero_def.id, Game.skin_index)
+		body_color = pal["body"]
+		_skin_accent = pal["accent"]
+		_skin_vfx = pal["vfx"]
+		# Пассивная защита танков: уникальный характер, а не только цифры.
+		match String(hero_def.id):
+			"atlas":
+				damage_taken_mult = 0.90
+			"grom":
+				damage_taken_mult = 0.88
 		for a in hero_def.abilities:
 			abilities.append(AbilityRuntime.new(a))
 	visual_scene = VISUAL
@@ -65,11 +79,13 @@ func _ready() -> void:
 	if hero_def != null:
 		hero_id = String(hero_def.id)
 		_attack_style = 1 if hero_def.ranged else 0
-		_dual_attack = hero_def.id == &"kenta" or hero_def.id == &"ten"
+		_dual_attack = hero_def.id == &"kenta" or hero_def.id == &"ten" or hero_def.id == &"assassin"
 	Silhouette.build_hero(visual_root, body_color, hero_id)
+	Silhouette.apply_skin(visual_root, body_color, _skin_accent)
 	_apply_visual_tint(visual_root)
 	_refresh_visual_cache()
 	_cache_rig()
+	_update_skin_ring()
 
 	_build_range_ring()
 	_build_target_ring()
@@ -151,6 +167,8 @@ func _process(delta: float) -> void:
 
 
 func _tick_ai(delta: float) -> void:
+	_echo_t = maxf(_echo_t - delta, 0.0)
+	_clone_t = maxf(_clone_t - delta, 0.0)
 	mana = minf(mana + MANA_REGEN * delta, max_mana)
 	for a in abilities:
 		a.tick(delta)
@@ -440,7 +458,7 @@ func _update_preview() -> void:
 
 
 func cast_ability(index: int, aim: Vector3) -> void:
-	if not alive or index < 0 or index >= abilities.size():
+	if not alive or stun_t > 0.0 or index < 0 or index >= abilities.size():
 		return
 	var rt := abilities[index]
 	if level < rt.def.unlock_level:
@@ -465,11 +483,18 @@ func cast_ability(index: int, aim: Vector3) -> void:
 						var u := n as Unit
 						if u.alive and u.team != team and u.global_position.distance_to(point) <= 3.0:
 							u.take_damage(dash_damage, self)
-				Fx.ring(get_parent(), point, 3.0, Color(0.7, 0.85, 1.0), 0.35)
+				Fx.ring(get_parent(), point, 3.0, _vfx_color(Color(0.7, 0.85, 1.0)), 0.35)
 		AbilityDef.CastType.SELF:
 			_self_cast(def, power)
 		AbilityDef.CastType.TEAM_HEAL:
 			_team_heal(def, power)
+
+	_hero_after_cast(index, def, point, power)
+	# Лис: теневое эхо повторяет следующую способность в полсилы.
+	if hero_def != null and hero_def.id == &"lis" and _clone_t > 0.0 and index != 2:
+		_clone_t = 0.0
+		_repeat_cast(index, def, point, power * 0.5)
+		Fx.ring(get_parent(), point, 1.8, _vfx_color(def.color), 0.35)
 
 	mana -= def.mana_cost
 	rt.start()
@@ -501,7 +526,7 @@ func _ground_aoe(point: Vector3, def: AbilityDef, dmg: float) -> void:
 			var u := n as Unit
 			if u.alive and u.team != team and u.global_position.distance_to(point) <= def.radius:
 				u.take_damage(dmg, self)
-	Fx.ring(get_parent(), point, def.radius, def.color, 0.45)
+	Fx.ring(get_parent(), point, def.radius, _vfx_color(def.color), 0.45)
 
 
 func _self_cast(def: AbilityDef, dmg: float) -> void:
@@ -513,14 +538,113 @@ func _self_cast(def: AbilityDef, dmg: float) -> void:
 			var u := n as Unit
 			if u.alive and u.team != team and u.global_position.distance_to(global_position) <= def.radius:
 				u.take_damage(dmg, self)
-	Fx.ring(get_parent(), global_position, def.radius, def.color, 0.45)
+	Fx.ring(get_parent(), global_position, def.radius, _vfx_color(def.color), 0.45)
+
+
+func _vfx_color(base: Color) -> Color:
+	return base.lerp(_skin_vfx, 0.55)
+
+
+## Уникальные механики героев: метки, остановка времени, эхо, казнь, клон.
+func _hero_after_cast(index: int, def: AbilityDef, point: Vector3, _power: float) -> void:
+	if hero_def == null:
+		return
+	match String(hero_def.id):
+		"tkach":
+			if index == 0:
+				for n in get_tree().get_nodes_in_group("units"):
+					if n is Unit:
+						var u := n as Unit
+						if u.alive and u.team != team and u.global_position.distance_to(point) <= def.radius:
+							u.mark_by(self, 3.0, 0.25)
+				Fx.ring(get_parent(), point, def.radius, _vfx_color(def.color), 0.35)
+			elif index == 3:
+				for n in get_tree().get_nodes_in_group("units"):
+					if n is Unit:
+						var u := n as Unit
+						if u.alive and u.team != team and u.global_position.distance_to(point) <= def.radius:
+							u.stun(1.3)
+				Fx.impact_ring(get_parent(), point, def.radius, Color(0.82, 0.92, 1.0), 0.4)
+		"bagram":
+			if index == 3:
+				for n in get_tree().get_nodes_in_group("units"):
+					if n is Unit:
+						var u := n as Unit
+						if u.alive and u.team != team and u.global_position.distance_to(global_position) <= def.radius:
+							u.stun(1.3)
+				Fx.impact_ring(get_parent(), global_position, def.radius, Color(1.0, 0.82, 0.4), 0.45)
+		"zvezdny":
+			if index == 3:
+				_echo_t = 6.0
+				Fx.ring(get_parent(), global_position, def.radius, Color(0.72, 0.5, 1.0), 0.45)
+		"assassin":
+			if index == 3:
+				_execute_nearby(6.0, 0.35, 300.0)
+		"lis":
+			if index == 2:
+				_clone_t = 5.0
+				Fx.ring(get_parent(), global_position, 2.0, Color(0.6, 0.85, 1.0), 0.4)
+
+
+func _repeat_cast(index: int, def: AbilityDef, point: Vector3, dmg: float) -> void:
+	match def.cast_type:
+		AbilityDef.CastType.PROJECTILE:
+			_fire_projectile(point, def, dmg)
+		AbilityDef.CastType.GROUND_AOE:
+			_ground_aoe(point, def, dmg)
+		AbilityDef.CastType.SELF:
+			_self_cast(def, dmg)
+		AbilityDef.CastType.TEAM_HEAL:
+			_team_heal(def, dmg)
+
+
+func _execute_nearby(radius: float, threshold: float, bonus: float) -> bool:
+	var best: Unit = null
+	var best_d := 1e9
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Unit:
+			var u := n as Unit
+			if not u.alive or u.team == team:
+				continue
+			var d := global_position.distance_to(u.global_position)
+			if d > radius or d >= best_d:
+				continue
+			if u.hp / maxf(u.max_hp, 1.0) > threshold:
+				continue
+			best = u
+			best_d = d
+	if best == null:
+		return false
+	best.take_damage(bonus, self)
+	Fx.impact_ring(get_parent(), best.global_position, 2.2, Color(0.95, 0.2, 0.2), 0.4)
+	return true
 
 
 func _perform_attack(victim: Unit) -> void:
 	var damage := attack_damage * ability_power()
+	if hero_def != null:
+		match String(hero_def.id):
+			"rin":
+				if global_position.distance_to(victim.global_position) > 6.0:
+					damage *= 1.25
+			"ten":
+				if victim.hp / maxf(victim.max_hp, 1.0) < 0.30:
+					damage *= 1.30
+			"varg":
+				if hp / maxf(max_hp, 1.0) < 0.40:
+					damage *= 1.10
 
 	if hero_def != null and not hero_def.ranged:
 		victim.take_damage(damage, self)
+		if hero_def.id == &"kenta":
+			victim.take_damage(damage * 0.45, self)
+		if hero_def.id == &"varg":
+			set_hp(minf(hp + damage * 0.12, max_hp))
+		if _echo_t > 0.0:
+			victim.take_damage(damage * 0.4, self)
+			Fx.hit_flash(get_parent(), victim.global_position + Vector3(0.0, 0.9, 0.0), Color(0.76, 0.5, 1.0))
+		if hero_def.id == &"bagram":
+			set_hp(minf(hp + damage * 0.15, max_hp))
 		Fx.hit_flash(get_parent(), victim.global_position + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.9, 0.6))
 	else:
 		var dir := victim.global_position - global_position
@@ -573,26 +697,48 @@ func _team_heal(def: AbilityDef, dmg: float) -> void:
 			var ally := n as Hero
 			if ally.alive and ally.team == team and ally.global_position.distance_to(global_position) <= def.radius:
 				ally.set_hp(minf(ally.hp + amount, ally.max_hp))
-	Fx.ring(get_parent(), global_position, def.radius, def.color, 0.45)
+	Fx.ring(get_parent(), global_position, def.radius, _vfx_color(def.color), 0.45)
+
+
+func _update_skin_ring() -> void:
+	if Game.skin_index <= 0:
+		if _skin_ring != null:
+			_skin_ring.visible = false
+		return
+	if _skin_ring == null:
+		_skin_ring = MeshInstance3D.new()
+		_skin_ring.name = "SkinRing"
+		_skin_ring.mesh = Fx.torus_mesh(1.0)
+		_skin_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_skin_ring.position.y = 0.045
+		_skin_ring.scale = Vector3(0.78, 0.02, 0.78)
+		add_child(_skin_ring)
+	_skin_ring.visible = true
+	_skin_ring.material_override = Fx.ring_material(_skin_accent)
+
+
+func _apply_skin_palette() -> void:
+	if hero_def == null:
+		return
+	var pal := Catalog.skin_palette(hero_def.id, Game.skin_index)
+	body_color = pal["body"]
+	_skin_accent = pal["accent"]
+	_skin_vfx = pal["vfx"]
+	if visual_root:
+		_apply_visual_tint(visual_root)
+		Silhouette.apply_skin(visual_root, body_color, _skin_accent)
+	_update_skin_ring()
 
 
 func refresh_skin() -> void:
-	if hero_def == null:
-		return
-	body_color = Catalog.skin_color(hero_def.id, Game.skin_index)
-	if visual_root:
-		_apply_visual_tint(visual_root)
-		Silhouette.apply_skin(visual_root, body_color)
+	_apply_skin_palette()
 
 
 func _cycle_skin() -> void:
 	if hero_def == null:
 		return
 	Game.skin_index = (Game.skin_index + 1) % Catalog.skin_count()
-	body_color = Catalog.skin_color(hero_def.id, Game.skin_index)
-	if visual_root:
-		_apply_visual_tint(visual_root)
-		Silhouette.apply_skin(visual_root, body_color)
+	_apply_skin_palette()
 	Progress.set_skin(hero_def.id, Game.skin_index)
 	Sfx.play("click")
 

@@ -7,13 +7,14 @@ const W := 164
 const H := 110
 const PAD := 5
 const ARENA := Vector2(40.0, 24.0)
-const ALLY := Color(0.45, 0.72, 1.0)
-const ENEMY := Color(1.0, 0.42, 0.32)
-const GOLD := Color(0.98, 0.82, 0.38)
-const BG := Color(0.02, 0.034, 0.048)
-const BORDER := Color(0.52, 0.43, 0.18)
-const LANE := Color(0.11, 0.15, 0.14)
-const CENTER := Color(0.16, 0.28, 0.26)
+const ALLY := Color(0.42, 0.68, 0.92)
+const ENEMY := Color(0.90, 0.42, 0.34)
+const GOLD := Color(0.86, 0.71, 0.40)
+const BG := Color(0.030, 0.038, 0.046)
+const BORDER := Color(0.20, 0.26, 0.29)
+const EDGE_HI := Color(0.14, 0.18, 0.20)
+const LANE := Color(0.10, 0.14, 0.13)
+const CENTER := Color(0.12, 0.19, 0.18)
 
 var local_hero: Hero
 
@@ -34,11 +35,12 @@ func refresh() -> void:
 	if _image == null:
 		return
 	_image.fill(BG)
-	# Рамка.
+	# Рамка и холодный верхний блик.
 	_image.fill_rect(Rect2i(0, 0, W, 1), BORDER)
 	_image.fill_rect(Rect2i(0, H - 1, W, 1), BORDER)
 	_image.fill_rect(Rect2i(0, 0, 1, H), BORDER)
 	_image.fill_rect(Rect2i(W - 1, 0, 1, H), BORDER)
+	_image.fill_rect(Rect2i(1, 1, W - 2, 1), EDGE_HI)
 	# Боковые линии и центральная площадь.
 	for z in [-6.2, 6.2]:
 		var y := int(_map(Vector3(0.0, 0.0, z)).y)

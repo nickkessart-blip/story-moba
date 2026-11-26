@@ -4,6 +4,7 @@ render_mode unshaded, cull_back;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_texture = true;
 uniform bool triplanar = true;
+uniform bool triplanar_object = true;
 uniform bool use_vertex_color = true;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float tex_scale = 0.2;
@@ -24,11 +25,13 @@ uniform float warm_light_range = 0.0;
 uniform float warm_light_energy = 0.0;
 
 varying vec3 v_world;
+varying vec3 v_local;
 varying vec3 v_normal;
 varying vec4 v_color;
 
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_local = VERTEX;
 	v_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	v_color = COLOR;
 }
@@ -40,9 +43,11 @@ void fragment() {
 		if (triplanar) {
 			vec3 blend = pow(abs(n), vec3(4.0));
 			blend /= max(blend.x + blend.y + blend.z, 1e-4);
-			vec3 px = texture(albedo_tex, v_world.zy * tex_scale).rgb;
-			vec3 py = texture(albedo_tex, v_world.xz * tex_scale).rgb;
-			vec3 pz = texture(albedo_tex, v_world.xy * tex_scale).rgb;
+			// object-space: текстура «приклеена» к юниту и не плывёт при движении.
+			vec3 tp = triplanar_object ? v_local : v_world;
+			vec3 px = texture(albedo_tex, tp.zy * tex_scale).rgb;
+			vec3 py = texture(albedo_tex, tp.xz * tex_scale).rgb;
+			vec3 pz = texture(albedo_tex, tp.xy * tex_scale).rgb;
 			base = px * blend.x + py * blend.y + pz * blend.z;
 		} else {
 			base = texture(albedo_tex, UV * uv_tiles).rgb;

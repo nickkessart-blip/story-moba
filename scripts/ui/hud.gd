@@ -32,6 +32,7 @@ var _summary_stats: Label
 var _summary_hint: Label
 var _best_before := 0.0
 var _minimap: Minimap
+var _minimap_frame: Panel
 var _ui_time := 0.0
 
 var _danger: TextureRect
@@ -65,39 +66,41 @@ func _ready() -> void:
 	_panel(root, Vector2(10, 8), Vector2(405, 118), Color(0.015, 0.025, 0.038, 0.52))
 	_panel(root, Vector2(552, 6), Vector2(176, 52), Color(0.015, 0.025, 0.038, 0.58))
 	_panel(root, Vector2(14, 526), Vector2(334, 166), Color(0.015, 0.025, 0.038, 0.58))
-	_panel(root, Vector2(456, 624), Vector2(280, 80), Color(0.015, 0.025, 0.038, 0.52))
+	_panel(root, Vector2(456, 624), Vector2(280, 80), Color(0.015, 0.025, 0.038, 0.52), "hud")
 
-	_objective = _make_label(root, Vector2(16, 40), Vector2(392, 26), 16)
-	_objective.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_objective = _make_label(root, Vector2(16, 40), Vector2(392, 26), 17)
+	UiStyle.apply_label(_objective, "gold")
 	_objective.text = ""
 
-	_hint = _make_label(root, Vector2(16, 68), Vector2(392, 36), 13)
+	_hint = _make_label(root, Vector2(16, 68), Vector2(392, 38), 14)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.add_theme_color_override("font_color", Color(0.75, 0.8, 0.85))
+	UiStyle.apply_label(_hint, "cool")
 	_hint.text = ""
 
-	_modifier = _make_label(root, Vector2(16, 104), Vector2(392, 20), 12)
-	_modifier.add_theme_color_override("font_color", Color(0.9, 0.65, 0.4))
+	_modifier = _make_label(root, Vector2(16, 106), Vector2(392, 18), 13)
+	UiStyle.apply_label(_modifier, "gold")
 	_modifier.visible = false
 
-	_level = _make_label(root, Vector2(24, 540), Vector2(300, 22), 15)
-	_level.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	_skill = _make_label(root, Vector2(214, 540), Vector2(130, 22), 13)
-	_skill.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
+	_level = _make_label(root, Vector2(24, 540), Vector2(300, 22), 16)
+	UiStyle.apply_label(_level, "gold")
+	_skill = _make_label(root, Vector2(214, 540), Vector2(130, 22), 14)
+	UiStyle.apply_label(_skill, "cool")
 
-	_hp_text = _make_label(root, Vector2(24, 566), Vector2(320, 22), 15)
-	_hp = _make_bar(root, Vector2(24, 590), Vector2(300, 20), Color(0.82, 0.25, 0.21))
-	_mana_text = _make_label(root, Vector2(24, 616), Vector2(320, 22), 14)
-	_mana = _make_bar(root, Vector2(24, 640), Vector2(300, 16), Color(0.30, 0.52, 1.0))
-	_xp = _make_bar(root, Vector2(24, 666), Vector2(300, 7), Color(0.85, 0.72, 0.28))
+	_hp_text = _make_label(root, Vector2(24, 566), Vector2(320, 22), 16)
+	_hp = _make_bar(root, Vector2(24, 590), Vector2(300, 20), UiStyle.HP)
+	_mana_text = _make_label(root, Vector2(24, 616), Vector2(320, 22), 15)
+	UiStyle.apply_label(_mana_text, "cyan")
+	_mana = _make_bar(root, Vector2(24, 640), Vector2(300, 16), UiStyle.MANA)
+	_xp = _make_bar(root, Vector2(24, 666), Vector2(300, 7), UiStyle.XP)
 
-	_time = _make_label(root, Vector2(560, 10), Vector2(160, 28), 21)
+	_time = _make_label(root, Vector2(560, 10), Vector2(160, 28), 22)
 	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiStyle.apply_label(_time, "title")
 	_time.text = "00:00"
-	var time_caption := _make_label(root, Vector2(560, 37), Vector2(160, 14), 10)
+	var time_caption := _make_label(root, Vector2(560, 37), Vector2(160, 14), 11)
 	time_caption.text = "ВРЕМЯ"
 	time_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	time_caption.add_theme_color_override("font_color", Color(0.6, 0.63, 0.68))
+	UiStyle.apply_label(time_caption, "muted")
 
 	var keys := ["Q", "W", "E", "R"]
 	for i in 4:
@@ -108,21 +111,14 @@ func _ready() -> void:
 		var able_color := Color(0.55, 0.7, 0.9)
 		if player != null and i < player.abilities.size():
 			able_color = player.abilities[i].def.color
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(able_color.r, able_color.g, able_color.b, 0.16)
-		style.border_color = Color(able_color.r, able_color.g, able_color.b, 0.72)
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(6)
-		style.shadow_color = Color(able_color.r, able_color.g, able_color.b, 0.18)
-		style.shadow_size = 3
-		panel.add_theme_stylebox_override("panel", style)
+		panel.add_theme_stylebox_override("panel", UiStyle.slot())
 		root.add_child(panel)
 
 		# Вертикальная заливка кулдауна: растёт сверху вниз.
 		var fill := ColorRect.new()
 		fill.color = Color(0.01, 0.015, 0.025, 0.72)
-		fill.position = Vector2(1, 1)
-		fill.size = Vector2(54, 0)
+		fill.position = Vector2(5, 5)
+		fill.size = Vector2(46, 0)
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fill.visible = false
 		panel.add_child(fill)
@@ -133,7 +129,7 @@ func _ready() -> void:
 		key_label.position = Vector2(4, 2)
 		key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		key_label.add_theme_font_size_override("font_size", 11)
-		key_label.add_theme_color_override("font_color", Color(0.7, 0.72, 0.76))
+		UiStyle.apply_label(key_label, "muted")
 		panel.add_child(key_label)
 
 		var icon := TextureRect.new()
@@ -156,6 +152,7 @@ func _ready() -> void:
 		symbol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		symbol.add_theme_font_size_override("font_size", 22)
+		UiStyle.apply_label(symbol, "body")
 		symbol.add_theme_color_override("font_color", able_color)
 		symbol.visible = icon.texture == null
 		panel.add_child(symbol)
@@ -165,8 +162,8 @@ func _ready() -> void:
 		cd_label.size = Vector2(56, 16)
 		cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cd_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cd_label.add_theme_font_size_override("font_size", 11)
-		cd_label.add_theme_color_override("font_color", Color(0.95, 0.95, 0.98))
+		cd_label.add_theme_font_size_override("font_size", 12)
+		cd_label.add_theme_color_override("font_color", UiStyle.WARM_WHITE)
 		cd_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 		cd_label.add_theme_constant_override("shadow_offset_x", 1)
 		cd_label.add_theme_constant_override("shadow_offset_y", 1)
@@ -192,11 +189,18 @@ func _ready() -> void:
 
 	_toast = _make_label(root, Vector2(340, 132), Vector2(600, 26), 16)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	UiStyle.apply_label(_toast, "gold")
 	_toast.visible = false
 
 	_build_summary(root)
 	_best_before = Progress.best_time(Game.selected_mission_id)
+
+	_minimap_frame = Panel.new()
+	_minimap_frame.position = Vector2(1098, 14)
+	_minimap_frame.size = Vector2(168, 114)
+	_minimap_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiStyle.apply_panel(_minimap_frame, "minimap")
+	root.add_child(_minimap_frame)
 
 	_minimap = Minimap.new()
 	_minimap.position = Vector2(1100, 16)
@@ -214,19 +218,12 @@ func _ready() -> void:
 		EventBus.connect("boss_engaged", _on_boss_engaged)
 
 
-func _panel(parent: Control, pos: Vector2, size: Vector2, bg: Color) -> Panel:
+func _panel(parent: Control, pos: Vector2, size: Vector2, _bg: Color, kind := "plaque") -> Panel:
 	var panel := Panel.new()
 	panel.position = pos
 	panel.size = size
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = Color(0.42, 0.52, 0.62, 0.26)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(10)
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-	style.shadow_size = 8
-	panel.add_theme_stylebox_override("panel", style)
+	UiStyle.apply_panel(panel, kind)
 	parent.add_child(panel)
 	return panel
 
@@ -237,10 +234,7 @@ func _make_label(parent: Control, pos: Vector2, size: Vector2, font_size: int) -
 	l.size = size
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98))
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	l.add_theme_constant_override("shadow_offset_x", 1)
-	l.add_theme_constant_override("shadow_offset_y", 1)
+	UiStyle.apply_label(l, "body")
 	parent.add_child(l)
 	return l
 
@@ -254,22 +248,7 @@ func _make_bar(parent: Control, pos: Vector2, size: Vector2, color: Color) -> Pr
 	bar.step = 0.001
 	bar.value = 1.0
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.border_color = color.lightened(0.35)
-	fill.set_border_width_all(1)
-	fill.set_corner_radius_all(5)
-	fill.shadow_color = Color(color.r, color.g, color.b, 0.45)
-	fill.shadow_size = 5
-	bar.add_theme_stylebox_override("fill", fill)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.012, 0.020, 0.030, 0.92)
-	bg.border_color = Color(0.38, 0.46, 0.54, 0.42)
-	bg.set_border_width_all(1)
-	bg.set_corner_radius_all(5)
-	bg.shadow_color = Color(0.0, 0.0, 0.0, 0.4)
-	bg.shadow_size = 2
-	bar.add_theme_stylebox_override("background", bg)
+	UiStyle.apply_bar(bar, color)
 	parent.add_child(bar)
 	return bar
 
@@ -286,27 +265,17 @@ func _build_boss_bar(root: Control) -> void:
 	panel.position = Vector2(425, 0)
 	panel.size = Vector2(430, 52)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.035, 0.015, 0.018, 0.72)
-	style.border_color = Color(0.68, 0.18, 0.20, 0.75)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.shadow_color = Color(0.35, 0.02, 0.03, 0.30)
-	style.shadow_size = 8
-	panel.add_theme_stylebox_override("panel", style)
+	UiStyle.apply_panel(panel, "plaque_boss")
 	_boss_root.add_child(panel)
 
 	_boss_name = Label.new()
 	_boss_name.text = "БОСС"
-	_boss_name.position = Vector2(10, 4)
+	_boss_name.position = Vector2(10, 6)
 	_boss_name.size = Vector2(410, 18)
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_boss_name.add_theme_font_size_override("font_size", 13)
-	_boss_name.add_theme_color_override("font_color", Color(1.0, 0.82, 0.55))
-	_boss_name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	_boss_name.add_theme_constant_override("shadow_offset_x", 1)
-	_boss_name.add_theme_constant_override("shadow_offset_y", 1)
+	_boss_name.add_theme_font_size_override("font_size", 14)
+	UiStyle.apply_label(_boss_name, "gold")
 	panel.add_child(_boss_name)
 
 	_boss_bar = ProgressBar.new()
@@ -317,20 +286,7 @@ func _build_boss_bar(root: Control) -> void:
 	_boss_bar.step = 0.001
 	_boss_bar.value = 1.0
 	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.72, 0.14, 0.16)
-	fill.border_color = Color(1.0, 0.45, 0.36)
-	fill.set_border_width_all(1)
-	fill.set_corner_radius_all(4)
-	fill.shadow_color = Color(1.0, 0.20, 0.12, 0.40)
-	fill.shadow_size = 6
-	_boss_bar.add_theme_stylebox_override("fill", fill)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.02, 0.01, 0.012, 0.92)
-	bg.border_color = Color(0.55, 0.20, 0.20, 0.6)
-	bg.set_border_width_all(1)
-	bg.set_corner_radius_all(4)
-	_boss_bar.add_theme_stylebox_override("background", bg)
+	UiStyle.apply_bar(_boss_bar, UiStyle.BOSS)
 	panel.add_child(_boss_bar)
 
 
@@ -355,6 +311,8 @@ func _process(delta: float) -> void:
 	_acc = 0.0
 	if _minimap != null:
 		_minimap.visible = Settings.minimap
+		if _minimap_frame != null:
+			_minimap_frame.visible = Settings.minimap
 		if Settings.minimap:
 			_minimap.local_hero = player
 			_minimap.refresh()
@@ -418,8 +376,8 @@ func _update_slot_fills() -> void:
 		elif ab.cooldown_left > 0.01:
 			ratio = clampf(ab.cooldown_left / maxf(ab.def.cooldown, 0.01), 0.0, 1.0)
 		fill.visible = ratio > 0.015
-		fill.position.y = 1.0
-		fill.size.y = 54.0 * ratio
+		fill.position.y = 5.0
+		fill.size.y = 46.0 * ratio
 		if i < _slot_ready.size():
 			_slot_ready[i].visible = ratio <= 0.015 and player.level >= ab.def.unlock_level
 
@@ -541,16 +499,7 @@ func _build_summary(root: Control) -> void:
 
 	_summary_panel = PanelContainer.new()
 	_summary_panel.custom_minimum_size = Vector2(470, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.06, 0.08, 0.97)
-	style.border_color = Color(0.85, 0.7, 0.3, 0.6)
-	style.set_border_width_all(1)
-	style.border_width_top = 3
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(24)
-	style.shadow_color = Color(0, 0, 0, 0.6)
-	style.shadow_size = 20
-	_summary_panel.add_theme_stylebox_override("panel", style)
+	UiStyle.apply_container(_summary_panel, "summary")
 	center.add_child(_summary_panel)
 
 	var box := VBoxContainer.new()
@@ -560,30 +509,31 @@ func _build_summary(root: Control) -> void:
 	_summary_title = Label.new()
 	_summary_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary_title.add_theme_font_size_override("font_size", 44)
+	UiStyle.apply_label(_summary_title, "gold")
 	box.add_child(_summary_title)
 
 	_summary_sub = Label.new()
 	_summary_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary_sub.add_theme_font_size_override("font_size", 15)
-	_summary_sub.add_theme_color_override("font_color", Color(0.7, 0.76, 0.82))
+	UiStyle.apply_label(_summary_sub, "cool")
 	box.add_child(_summary_sub)
 
 	var rule := ColorRect.new()
-	rule.color = Color(0.85, 0.7, 0.3, 0.28)
+	UiStyle.apply_rule(rule, 0.28)
 	rule.custom_minimum_size = Vector2(0, 1)
 	box.add_child(rule)
 
 	_summary_stats = Label.new()
 	_summary_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary_stats.add_theme_font_size_override("font_size", 15)
-	_summary_stats.add_theme_color_override("font_color", Color(0.9, 0.94, 0.98))
+	UiStyle.apply_label(_summary_stats, "body")
 	_summary_stats.add_theme_constant_override("line_spacing", 6)
 	box.add_child(_summary_stats)
 
 	_summary_hint = Label.new()
 	_summary_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary_hint.add_theme_font_size_override("font_size", 12)
-	_summary_hint.add_theme_color_override("font_color", Color(0.55, 0.62, 0.7))
+	UiStyle.apply_label(_summary_hint, "muted")
 	box.add_child(_summary_hint)
 
 

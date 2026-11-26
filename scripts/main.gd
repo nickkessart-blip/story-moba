@@ -77,6 +77,12 @@ func _ready() -> void:
 		_open_skills.call_deferred()
 	elif show_ui == "pause" and pause_menu != null:
 		pause_menu.open.call_deferred()
+	elif show_ui == "settings":
+		add_child.call_deferred(SettingsUI.new())
+	elif show_ui == "shop":
+		add_child.call_deferred(SkinShopUI.new())
+	elif show_ui == "missions":
+		add_child.call_deferred(MissionSelectUI.new())
 
 
 func _capture_frame(path: String) -> void:

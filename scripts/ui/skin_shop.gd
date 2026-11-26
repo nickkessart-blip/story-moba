@@ -5,7 +5,6 @@ extends CanvasLayer
 signal closed
 
 const COST := 3
-const GOLD := Color(0.85, 0.7, 0.3)
 
 var _hero_id := ""
 var _embers: Label
@@ -30,16 +29,7 @@ func _ready() -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(700, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.06, 0.08, 0.97)
-	style.border_color = Color(0.85, 0.7, 0.3, 0.55)
-	style.set_border_width_all(1)
-	style.border_width_top = 3
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(22)
-	style.shadow_color = Color(0, 0, 0, 0.6)
-	style.shadow_size = 20
-	panel.add_theme_stylebox_override("panel", style)
+	UiStyle.apply_container(panel, "stone")
 	center.add_child(panel)
 
 	var row := HBoxContainer.new()
@@ -47,13 +37,7 @@ func _ready() -> void:
 	panel.add_child(row)
 
 	var portrait_frame := PanelContainer.new()
-	var frame_style := StyleBoxFlat.new()
-	frame_style.bg_color = Color(0.02, 0.035, 0.05, 0.92)
-	frame_style.border_color = Color(0.85, 0.7, 0.3, 0.55)
-	frame_style.set_border_width_all(2)
-	frame_style.set_corner_radius_all(10)
-	frame_style.set_content_margin_all(6)
-	portrait_frame.add_theme_stylebox_override("panel", frame_style)
+	UiStyle.apply_container(portrait_frame, "portrait")
 	row.add_child(portrait_frame)
 
 	var portrait := TextureRect.new()
@@ -65,22 +49,22 @@ func _ready() -> void:
 
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(400, 0)
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 10)
 	row.add_child(box)
 
 	var title := Label.new()
 	title.text = "СКИНЫ · %s" % Catalog.hero_by_id(_hero_id).display_name
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", GOLD)
+	title.add_theme_font_size_override("font_size", 28)
+	UiStyle.apply_label(title, "gold")
 	box.add_child(title)
 
 	_embers = Label.new()
-	_embers.add_theme_font_size_override("font_size", 13)
-	_embers.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
+	_embers.add_theme_font_size_override("font_size", 14)
+	UiStyle.apply_label(_embers, "cool")
 	box.add_child(_embers)
 
 	var rule := ColorRect.new()
-	rule.color = Color(0.85, 0.7, 0.3, 0.25)
+	UiStyle.apply_rule(rule, 0.28)
 	rule.custom_minimum_size = Vector2(0, 1)
 	box.add_child(rule)
 
@@ -89,16 +73,22 @@ func _ready() -> void:
 		line.add_theme_constant_override("separation", 10)
 		box.add_child(line)
 
+		var swatch_frame := PanelContainer.new()
+		swatch_frame.custom_minimum_size = Vector2(34, 34)
+		swatch_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		swatch_frame.add_theme_stylebox_override("panel",
+			UiStyle.slot_tint(Catalog.skin_color(_hero_id, i)))
+		line.add_child(swatch_frame)
+
 		var swatch := ColorRect.new()
 		swatch.custom_minimum_size = Vector2(26, 26)
 		swatch.color = Catalog.skin_color(_hero_id, i)
-		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(swatch)
+		swatch_frame.add_child(swatch)
 		_swatches.append(swatch)
 
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 40)
-		b.add_theme_font_size_override("font_size", 15)
+		b.custom_minimum_size = Vector2(0, 42)
+		b.add_theme_font_size_override("font_size", 16)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_pick.bind(i))
 		line.add_child(b)
@@ -110,16 +100,17 @@ func _ready() -> void:
 
 	var hint := Label.new()
 	hint.text = "K / Esc — закрыть"
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color(0.5, 0.56, 0.62))
+	hint.add_theme_font_size_override("font_size", 12)
+	UiStyle.apply_label(hint, "muted")
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	footer.add_child(hint)
 
 	var close := Button.new()
 	close.text = "Закрыть"
-	close.custom_minimum_size = Vector2(160, 36)
-	close.add_theme_font_size_override("font_size", 15)
+	close.custom_minimum_size = Vector2(170, 40)
+	close.add_theme_font_size_override("font_size", 16)
+	UiStyle.apply_button(close)
 	close.pressed.connect(_close)
 	footer.add_child(close)
 
@@ -150,30 +141,17 @@ func _refresh() -> void:
 			b.text = "%s  —  надеть" % Catalog.skin_name(_hero_id, i)
 		else:
 			b.text = "%s  —  открыть (%d угля)" % [Catalog.skin_name(_hero_id, i), COST]
-		b.add_theme_stylebox_override("normal", _button_style(color, equipped, unlocked, false))
-		b.add_theme_stylebox_override("hover", _button_style(color, equipped, unlocked, true))
-		b.add_theme_stylebox_override("pressed", _button_style(color, equipped, unlocked, false))
-		b.add_theme_color_override("font_color", Color(1.0, 0.93, 0.8) if equipped else (Color(0.9, 0.94, 0.98) if unlocked else Color(0.55, 0.6, 0.66)))
+		b.add_theme_stylebox_override("normal", _button_style(color, equipped, unlocked, "normal"))
+		b.add_theme_stylebox_override("hover", _button_style(color, equipped, unlocked, "hover"))
+		b.add_theme_stylebox_override("pressed", _button_style(color, equipped, unlocked, "pressed"))
+		b.add_theme_stylebox_override("focus", _button_style(color, equipped, unlocked, "focus"))
+		var font_col: Color = UiStyle.GOLD_BRIGHT if equipped else (UiStyle.WARM_WHITE if unlocked else UiStyle.MUTED)
+		b.add_theme_color_override("font_color", font_col)
+		b.add_theme_color_override("font_disabled_color", font_col)
 
 
-func _button_style(color: Color, equipped: bool, unlocked: bool, hover: bool) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	if equipped:
-		style.bg_color = Color(color.r, color.g, color.b, 0.20)
-		style.border_color = Color(0.85, 0.7, 0.3, 0.9)
-	elif unlocked:
-		style.bg_color = Color(color.r, color.g, color.b, 0.10 if not hover else 0.18)
-		style.border_color = Color(color.r, color.g, color.b, 0.7 if hover else 0.4)
-	else:
-		style.bg_color = Color(0.07, 0.085, 0.1, 0.85)
-		style.border_color = Color(0.2, 0.23, 0.27)
-	style.set_border_width_all(2 if equipped else 1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(8)
-	if hover and unlocked:
-		style.shadow_color = Color(color.r, color.g, color.b, 0.2)
-		style.shadow_size = 8
-	return style
+func _button_style(color: Color, equipped: bool, unlocked: bool, state: String) -> StyleBox:
+	return UiStyle.skin_button(color, equipped, unlocked, state)
 
 
 func _close() -> void:

@@ -53,35 +53,20 @@ func _ready() -> void:
 			bar.offset_top = -46.0
 
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.06, 0.08, 0.95)
-	style.border_color = Color(0.85, 0.7, 0.3, 0.55)
-	style.set_border_width_all(1)
-	style.border_width_left = 4
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(18)
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
-	style.shadow_size = 14
-	_panel.add_theme_stylebox_override("panel", style)
+	UiStyle.apply_container(_panel, "parchment")
 	add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_panel.offset_left = 60
 	_panel.offset_right = -60
-	_panel.offset_top = -224
+	_panel.offset_top = -264
 	_panel.offset_bottom = -34
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 20)
 	_panel.add_child(row)
 
 	_portrait_frame = PanelContainer.new()
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(0.09, 0.11, 0.14, 1.0)
-	frame.border_color = Color(0.85, 0.7, 0.3, 0.45)
-	frame.set_border_width_all(2)
-	frame.set_corner_radius_all(6)
-	frame.set_content_margin_all(5)
-	_portrait_frame.add_theme_stylebox_override("panel", frame)
+	UiStyle.apply_container(_portrait_frame, "portrait")
 	row.add_child(_portrait_frame)
 
 	_portrait = TextureRect.new()
@@ -96,36 +81,35 @@ func _ready() -> void:
 	row.add_child(box)
 
 	_speaker = Label.new()
-	_speaker.add_theme_font_size_override("font_size", 22)
-	_speaker.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	_speaker.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	_speaker.add_theme_constant_override("shadow_offset_x", 1)
-	_speaker.add_theme_constant_override("shadow_offset_y", 1)
+	_speaker.add_theme_font_size_override("font_size", 24)
+	UiStyle.apply_label(_speaker, "ink")
+	_speaker.add_theme_color_override("font_color", Color(0.34, 0.23, 0.08))
 	box.add_child(_speaker)
 
 	var rule := ColorRect.new()
-	rule.color = Color(0.85, 0.7, 0.3, 0.35)
+	rule.color = Color(0.30, 0.26, 0.20, 0.35)
 	rule.custom_minimum_size = Vector2(0, 1)
 	box.add_child(rule)
 
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.add_theme_font_size_override("font_size", 18)
-	_text.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98))
+	_text.add_theme_font_size_override("font_size", 20)
+	UiStyle.apply_label(_text, "ink")
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_text)
 
 	_hint = Label.new()
 	_hint.text = "Пробел / ЛКМ — далее"
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint.add_theme_font_size_override("font_size", 12)
-	_hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.65))
+	_hint.add_theme_font_size_override("font_size", 13)
+	UiStyle.apply_label(_hint, "ink_soft")
+	_hint.add_theme_color_override("font_color", Color(0.33, 0.28, 0.21))
 	box.add_child(_hint)
 
 	_arrow = Label.new()
 	_arrow.text = "▸"
-	_arrow.add_theme_font_size_override("font_size", 22)
-	_arrow.add_theme_color_override("font_color", Color(0.95, 0.8, 0.4))
+	_arrow.add_theme_font_size_override("font_size", 24)
+	_arrow.add_theme_color_override("font_color", Color(0.42, 0.30, 0.10))
 	_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_arrow.visible = false
 	box.add_child(_arrow)

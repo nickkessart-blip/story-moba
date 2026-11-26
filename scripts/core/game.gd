@@ -31,6 +31,9 @@ func _ready() -> void:
 	if hero != "":
 		selected_hero_id = hero
 	skin_index = Progress.skin_index(selected_hero_id)
+	var skin := OS.get_environment("SKIN")
+	if skin != "" and skin.is_valid_int():
+		skin_index = clampi(int(skin), 0, Catalog.skin_count() - 1)
 
 
 func _process(delta: float) -> void:

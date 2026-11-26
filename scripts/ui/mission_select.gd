@@ -6,7 +6,6 @@ extends CanvasLayer
 signal closed
 
 const KEYART := "res://assets/ui/menu_keyart.jpg"
-const GOLD := Color(0.85, 0.7, 0.3)
 
 var _grid: GridContainer
 var _counter: Label
@@ -37,20 +36,11 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.06, 0.075, 0.97)
-	style.border_color = Color(0.85, 0.7, 0.3, 0.55)
-	style.set_border_width_all(1)
-	style.border_width_top = 3
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(20)
-	style.shadow_color = Color(0, 0, 0, 0.6)
-	style.shadow_size = 18
-	panel.add_theme_stylebox_override("panel", style)
+	UiStyle.apply_container(panel, "stone")
 	center.add_child(panel)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
 
 	var header := HBoxContainer.new()
@@ -59,33 +49,34 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "ВЫБОР МИССИИ"
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", GOLD)
+	title.add_theme_font_size_override("font_size", 30)
+	UiStyle.apply_label(title, "gold")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
 	_counter = Label.new()
-	_counter.add_theme_font_size_override("font_size", 13)
-	_counter.add_theme_color_override("font_color", Color(0.6, 0.66, 0.72))
+	_counter.add_theme_font_size_override("font_size", 14)
+	UiStyle.apply_label(_counter, "muted")
 	_counter.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	header.add_child(_counter)
 
 	var rule := ColorRect.new()
-	rule.color = Color(0.85, 0.7, 0.3, 0.28)
+	UiStyle.apply_rule(rule, 0.28)
 	rule.custom_minimum_size = Vector2(0, 1)
 	box.add_child(rule)
 
 	_grid = GridContainer.new()
 	_grid.columns = 3
-	_grid.add_theme_constant_override("h_separation", 12)
-	_grid.add_theme_constant_override("v_separation", 12)
+	_grid.add_theme_constant_override("h_separation", 14)
+	_grid.add_theme_constant_override("v_separation", 14)
 	box.add_child(_grid)
 	_rebuild()
 
 	var back := Button.new()
 	back.text = "Назад"
-	back.custom_minimum_size = Vector2(0, 38)
-	back.add_theme_font_size_override("font_size", 16)
+	back.custom_minimum_size = Vector2(0, 40)
+	back.add_theme_font_size_override("font_size", 17)
+	UiStyle.apply_button(back)
 	back.pressed.connect(_close)
 	box.add_child(back)
 
@@ -105,7 +96,7 @@ func _rebuild() -> void:
 func _make_card(id: String) -> Control:
 	var selected := id == Game.selected_mission_id
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(238, 142)
+	card.custom_minimum_size = Vector2(238, 150)
 	card.add_theme_stylebox_override("panel", _card_style(selected, false))
 
 	var box := VBoxContainer.new()
@@ -118,23 +109,26 @@ func _make_card(id: String) -> Control:
 
 	var mark := Label.new()
 	mark.text = "✓" if Progress.completed(id) else ("◆" if selected else "·")
-	mark.add_theme_font_size_override("font_size", 15)
-	mark.add_theme_color_override("font_color", Color(0.55, 0.9, 0.62) if Progress.completed(id) else GOLD)
+	mark.add_theme_font_size_override("font_size", 16)
+	UiStyle.apply_label(mark, "body")
+	mark.add_theme_color_override("font_color", UiStyle.COOL_GRAY if Progress.completed(id) else (UiStyle.GOLD_BRIGHT if selected else UiStyle.MUTED))
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(mark)
 
 	var title_label := Label.new()
 	title_label.text = Catalog.mission_title(id)
-	title_label.add_theme_font_size_override("font_size", 16)
-	title_label.add_theme_color_override("font_color", Color(1.0, 0.93, 0.78) if selected else Color(0.9, 0.93, 0.96))
+	title_label.add_theme_font_size_override("font_size", 17)
+	UiStyle.apply_label(title_label, "body")
+	title_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT if selected else UiStyle.WARM_WHITE)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(title_label)
 
 	var tags := Label.new()
 	tags.text = Catalog.mission_tags(id)
-	tags.add_theme_font_size_override("font_size", 11)
-	tags.add_theme_color_override("font_color", Color(0.45, 0.78, 0.8))
+	tags.add_theme_font_size_override("font_size", 12)
+	UiStyle.apply_label(tags, "body")
+	tags.add_theme_color_override("font_color", UiStyle.COOL_GRAY)
 	tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(tags)
 
@@ -143,7 +137,7 @@ func _make_card(id: String) -> Control:
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.max_lines_visible = 2
 	desc.add_theme_font_size_override("font_size", 12)
-	desc.add_theme_color_override("font_color", Color(0.72, 0.77, 0.82))
+	UiStyle.apply_label(desc, "cool")
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(desc)
@@ -151,8 +145,9 @@ func _make_card(id: String) -> Control:
 	var best := Progress.best_time(id)
 	var footer := Label.new()
 	footer.text = ("лучшее: %d с" % int(best)) if best > 0.0 else "не пройдена"
-	footer.add_theme_font_size_override("font_size", 11)
-	footer.add_theme_color_override("font_color", Color(0.55, 0.8, 0.55) if best > 0.0 else Color(0.45, 0.5, 0.55))
+	footer.add_theme_font_size_override("font_size", 12)
+	UiStyle.apply_label(footer, "body")
+	footer.add_theme_color_override("font_color", UiStyle.GOLD if best > 0.0 else UiStyle.MUTED)
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(footer)
 
@@ -168,18 +163,12 @@ func _make_card(id: String) -> Control:
 	return card
 
 
-func _card_style(selected: bool, hover: bool) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.16, 0.14, 0.09) if selected else (Color(0.12, 0.14, 0.16) if hover else Color(0.075, 0.09, 0.105))
-	style.border_color = GOLD if selected else (Color(0.45, 0.5, 0.55) if hover else Color(0.18, 0.21, 0.24))
-	style.set_border_width_all(1)
-	style.border_width_left = 4 if selected else 1
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
+func _card_style(selected: bool, hover: bool) -> StyleBox:
+	if selected:
+		return UiStyle.panel("card_selected_hover" if hover else "card_selected")
 	if hover:
-		style.shadow_color = Color(0, 0, 0, 0.45)
-		style.shadow_size = 8
-	return style
+		return UiStyle.panel("card_hover")
+	return UiStyle.panel("card")
 
 
 func _select(id: String) -> void:

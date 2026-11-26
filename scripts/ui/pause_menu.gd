@@ -3,8 +3,6 @@ extends CanvasLayer
 ## Пауза в одиночной миссии. Esc — открыть/закрыть.
 ## В коопе не открывается, чтобы не замораживать сеть.
 
-const GOLD := Color(0.85, 0.7, 0.3)
-
 var _panel: PanelContainer
 var _time_label: Label
 var _settings_open := false
@@ -27,44 +25,35 @@ func _ready() -> void:
 
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(380, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.06, 0.08, 0.97)
-	style.border_color = Color(0.85, 0.7, 0.3, 0.55)
-	style.set_border_width_all(1)
-	style.border_width_top = 3
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(22)
-	style.shadow_color = Color(0, 0, 0, 0.6)
-	style.shadow_size = 20
-	_panel.add_theme_stylebox_override("panel", style)
+	UiStyle.apply_container(_panel, "stone")
 	center.add_child(_panel)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
 
 	var title := Label.new()
 	title.text = "ПАУЗА"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", GOLD)
+	title.add_theme_font_size_override("font_size", 32)
+	UiStyle.apply_label(title, "gold")
 	box.add_child(title)
 
 	var mission := Label.new()
 	mission.text = Catalog.mission_title(Game.selected_mission_id)
 	mission.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mission.add_theme_font_size_override("font_size", 13)
-	mission.add_theme_color_override("font_color", Color(0.65, 0.72, 0.8))
+	mission.add_theme_font_size_override("font_size", 14)
+	UiStyle.apply_label(mission, "cool")
 	box.add_child(mission)
 
 	_time_label = Label.new()
 	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_time_label.add_theme_font_size_override("font_size", 12)
-	_time_label.add_theme_color_override("font_color", Color(0.5, 0.56, 0.63))
+	_time_label.add_theme_font_size_override("font_size", 13)
+	UiStyle.apply_label(_time_label, "muted")
 	box.add_child(_time_label)
 
 	var rule := ColorRect.new()
-	rule.color = Color(0.85, 0.7, 0.3, 0.25)
+	UiStyle.apply_rule(rule, 0.28)
 	rule.custom_minimum_size = Vector2(0, 1)
 	box.add_child(rule)
 
@@ -81,32 +70,17 @@ func _ready() -> void:
 	var hint := Label.new()
 	hint.text = "Esc — продолжить"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color(0.5, 0.56, 0.62))
+	hint.add_theme_font_size_override("font_size", 12)
+	UiStyle.apply_label(hint, "muted")
 	box.add_child(hint)
 
 
 func _button(text: String, action: Callable, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 40)
-	b.add_theme_font_size_override("font_size", 17)
-	b.add_theme_color_override("font_color", Color(1.0, 0.93, 0.8) if primary else Color(0.88, 0.92, 0.96))
-
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.13, 0.12, 0.08) if primary else Color(0.08, 0.10, 0.12)
-	normal.border_color = GOLD if primary else Color(0.2, 0.23, 0.26)
-	normal.set_border_width_all(2 if primary else 1)
-	normal.set_corner_radius_all(6)
-	normal.set_content_margin_all(6)
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.18, 0.16, 0.10) if primary else Color(0.12, 0.14, 0.17)
-	hover.border_color = GOLD if primary else Color(0.4, 0.45, 0.5)
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.1, 0.09, 0.06) if primary else Color(0.06, 0.07, 0.09)
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("pressed", pressed)
+	b.custom_minimum_size = Vector2(0, 42)
+	b.add_theme_font_size_override("font_size", 18)
+	UiStyle.apply_button(b, primary)
 	b.pressed.connect(func() -> void: Sfx.play("click"))
 	b.pressed.connect(action)
 	return b

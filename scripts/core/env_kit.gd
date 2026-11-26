@@ -8,6 +8,33 @@ extends RefCounted
 
 const ARENA_SEED := 20261126
 
+## Handpainted-текстуры окружения. kind в Cel.material знает только stone/paint,
+## поэтому _cel подменяет albedo_tex на свою копию материала (кэш Cel не мутируем).
+const TEX_PATHS := {
+	"wood": "res://assets/textures/cel_wood.png",
+	"bark": "res://assets/textures/cel_bark.png",
+	"cloth": "res://assets/textures/cel_cloth.png",
+	"metal": "res://assets/textures/cel_metal.png",
+	"leather": "res://assets/textures/cel_leather.png",
+	"rune": "res://assets/textures/cel_rune.png",
+}
+
+## Пруды: маленькие, у края площадки, вне дорожек и боевых проходов.
+const PONDS := {
+	"arena": {
+		"pos": Vector3(4.2, 0.015, 10.1), "radius": 1.45,
+		"tint": Color(0.28, 0.64, 0.70),
+	},
+	"camp": {
+		"pos": Vector3(7.6, 0.015, 8.9), "radius": 1.75,
+		"tint": Color(0.32, 0.70, 0.58),
+	},
+	"ruins": {
+		"pos": Vector3(-7.8, 0.015, 6.8), "radius": 1.65,
+		"tint": Color(0.44, 0.58, 0.88),
+	},
+}
+
 const PROFILES := {
 	"arena": {
 		"sky_top": Color(0.025, 0.045, 0.085),
@@ -136,6 +163,22 @@ static func _profile(id: String) -> Dictionary:
 
 # --- CEL-МАТЕРИАЛЫ -----------------------------------------------------------
 
+## Лениво загруженная handpainted-текстура. Если PNG ещё не импортирован
+## редактором, возвращаем совместимый фолбэк (paint/stone), чтобы сцена
+## не падала при первом запуске.
+static func _kind_texture(kind: String) -> Texture2D:
+	var key := "kindtex:" + kind
+	if _tex.has(key):
+		return _tex[key]
+	var path: String = str(TEX_PATHS.get(kind, ""))
+	if path != "" and ResourceLoader.exists(path):
+		var res: Resource = load(path)
+		if res is Texture2D:
+			_tex[key] = res
+			return res
+	return Cel.STONE_TEX if kind == "rune" else Cel.PAINT_TEX
+
+
 ## Кэшированный toon-материал EnvKit. Cel.material кэширует по внешнему виду,
 ## но туман зависит от профиля и от Settings.fog, а unshaded-шейдер встроенный
 ## туман Godot не получает. Поэтому держим собственную копию параметров шаблона
@@ -156,17 +199,24 @@ static func _cel(
 	key = "%s|uv:%s" % [key, str(uv_tiles)]
 	if _mats.has(key):
 		return _mats[key]
+	# Новые kind'ы берут базу из paint/stone и получают свою текстуру ниже.
+	var base_kind := kind
+	if TEX_PATHS.has(kind):
+		base_kind = "stone" if kind == "rune" else "paint"
 	var base := Cel.material(
-		kind, tint, strength, tex_scale_value, vertex_color, bands, rim,
-		triplanar_flag, uv_tiles
+		base_kind, tint, strength, tex_scale_value, vertex_color, bands, rim,
+		triplanar_flag, uv_tiles, true
 	)
 	var m := ShaderMaterial.new()
 	m.shader = base.shader
 	for param in [
 		"use_texture", "albedo_tex", "texture_strength", "triplanar", "tex_scale",
-		"use_vertex_color", "tint", "bands", "rim_strength", "uv_tiles"
+		"use_vertex_color", "tint", "bands", "rim_strength", "uv_tiles", "triplanar_object"
 	]:
 		m.set_shader_parameter(param, base.get_shader_parameter(param))
+	if TEX_PATHS.has(kind):
+		m.set_shader_parameter("use_texture", true)
+		m.set_shader_parameter("albedo_tex", _kind_texture(kind))
 	var p := _profile(profile)
 	m.set_shader_parameter("fog_density", float(p["fog_density"]) if Settings.fog else 0.0)
 	m.set_shader_parameter("fog_color", p["fog_color"])
@@ -354,14 +404,15 @@ static func wood_material(profile := "arena") -> ShaderMaterial:
 	var key := "wood:" + profile
 	if _mats.has(key):
 		return _mats[key]
-	return _cel(key, "paint", Color(0.44, 0.32, 0.22), 0.62, 0.90, profile, true, true, 3.0, 0.12)
+	# Мелкие пропы: трипланар, чтобы доски читались на любой грани.
+	return _cel(key, "wood", Color(0.92, 0.82, 0.68), 0.88, 0.62, profile, true, true, 3.0, 0.12)
 
 
 static func bark_material(profile := "arena") -> ShaderMaterial:
 	var key := "bark:" + profile
 	if _mats.has(key):
 		return _mats[key]
-	return _cel(key, "paint", Color(0.40, 0.34, 0.28), 0.70, 1.30, profile, true, true, 3.0, 0.10)
+	return _cel(key, "bark", Color(0.95, 0.90, 0.78), 0.90, 0.52, profile, true, true, 3.0, 0.10)
 
 
 static func rock_material(profile: String) -> ShaderMaterial:
@@ -375,8 +426,79 @@ static func cloth_material(profile := "arena") -> ShaderMaterial:
 	var key := "cloth:" + profile
 	if _mats.has(key):
 		return _mats[key]
-	# UV квадов и конусов чистые: хватает одной выборки текстуры.
-	return _cel(key, "paint", Color(0.92, 0.92, 0.92), 0.45, 1.20, profile, true, false, 3.0, 0.12)
+	# UV квадов/знамён/палаток: крупные складки без трипланарных швов.
+	return _cel(key, "cloth", Color(0.98, 0.97, 0.94), 0.58, 1.00, profile, true, false, 3.0, 0.12)
+
+
+static func metal_material(profile := "arena") -> ShaderMaterial:
+	var key := "metal:" + profile
+	if _mats.has(key):
+		return _mats[key]
+	# Кованое железо/бронза: матовые царапины, без PBR-глянца.
+	return _cel(key, "metal", Color(0.90, 0.86, 0.78), 0.82, 0.72, profile, true, true, 3.0, 0.15)
+
+
+static func leather_material(profile := "arena") -> ShaderMaterial:
+	var key := "leather:" + profile
+	if _mats.has(key):
+		return _mats[key]
+	return _cel(key, "leather", Color(0.92, 0.82, 0.68), 0.84, 0.60, profile, true, true, 3.0, 0.11)
+
+
+## Вырезанные руны на камне (emissive-руны остаются отдельными).
+static func runed_stone_material(profile := "arena") -> ShaderMaterial:
+	var key := "runed:" + profile
+	if _mats.has(key):
+		return _mats[key]
+	return _cel(key, "rune", Color(0.88, 0.88, 0.84), 0.70, 0.55, profile, true, true, 3.0, 0.14)
+
+
+## Трава/крона: Cel.foliage (ветер, градиент корень→кончик). Текстура не нужна.
+static func foliage_material(profile := "arena", canopy := false) -> ShaderMaterial:
+	var key := "foliage:%s:%s" % [profile, str(canopy)]
+	if _mats.has(key):
+		return _mats[key]
+	var top: Color
+	var bottom: Color
+	var sway: float
+	match profile:
+		"camp":
+			top = Color(0.56, 0.68, 0.36)
+			bottom = Color(0.21, 0.31, 0.16)
+			sway = 0.16
+		"ruins":
+			top = Color(0.48, 0.58, 0.46)
+			bottom = Color(0.18, 0.26, 0.26)
+			sway = 0.14
+		_:
+			top = Color(0.52, 0.64, 0.36)
+			bottom = Color(0.19, 0.28, 0.15)
+			sway = 0.17
+	if canopy:
+		top = top.lerp(Color(0.42, 0.56, 0.28), 0.30)
+		bottom = bottom.darkened(0.06)
+		sway *= 0.32
+	var m := Cel.foliage(top, bottom, sway, false, 0.0)
+	_mats[key] = m
+	return m
+
+
+## Мох/лишайник на камне: текстура коры/листвы с зелёным тинтом, без ветра.
+static func moss_material(profile := "arena") -> ShaderMaterial:
+	var key := "moss:" + profile
+	if _mats.has(key):
+		return _mats[key]
+	return _cel(key, "bark", Color(0.55, 0.78, 0.44), 0.85, 0.90, profile, true, true, 3.0, 0.08)
+
+
+## Аддитивная энергия (кольцо/заливка) для рунных кругов, порталов и обелисков.
+static func magic_material(color: Color, ring := 0.0, tag := "") -> ShaderMaterial:
+	var key := "magic:%s:%.2f:%s" % [color.to_html(), ring, tag]
+	if _mats.has(key):
+		return _mats[key]
+	var m := Cel.magic(color, color.lightened(0.55), ring)
+	_mats[key] = m
+	return m
 
 
 static func emissive(color: Color, energy := 1.2, alpha := 1.0, billboard := false) -> StandardMaterial3D:
@@ -484,16 +606,53 @@ static func tree_mesh() -> ArrayMesh:
 	if _meshes.has("tree"):
 		return _meshes["tree"]
 	var parts: Array = []
-	parts.append([cylinder(0.10, 0.22, 3.6, 5), Transform3D(Basis(), Vector3(0.0, 1.8, 0.0))])
-	for i in 5:
-		var ang := TAU * float(i) / 5.0 + 0.4
-		var tilt := deg_to_rad(-42.0 - float(i % 2) * 12.0)
-		var basis := Basis(Vector3.UP, ang) * Basis(Vector3.RIGHT, tilt)
-		var offset := Vector3(cos(ang) * 0.45, 2.2 + float(i % 3) * 0.38, sin(ang) * 0.45)
-		parts.append([cylinder(0.015, 0.075, 1.45, 4), Transform3D(basis, offset)])
-	parts.append([cylinder(0.02, 0.085, 1.1, 4), Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-64.0)), Vector3(0.15, 3.2, -0.1))])
+	# Ствол с корневыми лапами: низкая полигональность, но живой силуэт.
+	parts.append([cylinder(0.13, 0.30, 3.9, 6), Transform3D(Basis(), Vector3(0.0, 1.95, 0.0))])
+	for i in 3:
+		var ang := TAU * float(i) / 3.0 + 0.5
+		var root_basis := Basis(Vector3.UP, ang) * Basis(Vector3.BACK, deg_to_rad(58.0))
+		parts.append([cylinder(0.03, 0.15, 0.85, 4),
+			Transform3D(root_basis, Vector3(cos(ang) * 0.20, 0.30, sin(ang) * 0.20))])
+	# Ветви на разной высоте, с развилками.
+	for i in 6:
+		var ang := TAU * float(i) / 6.0 + 0.35
+		var tilt := deg_to_rad(-38.0 - float(i % 2) * 16.0 - float(i % 3) * 5.0)
+		var branch_basis := Basis(Vector3.UP, ang) * Basis(Vector3.RIGHT, tilt)
+		var offset := Vector3(cos(ang) * 0.28, 2.15 + float(i % 3) * 0.52, sin(ang) * 0.28)
+		parts.append([cylinder(0.02, 0.085, 1.55, 5), Transform3D(branch_basis, offset)])
+		var twig_basis := Basis(Vector3.UP, ang + 0.7) * Basis(Vector3.RIGHT, tilt - 0.32)
+		parts.append([cylinder(0.01, 0.04, 0.85, 4),
+			Transform3D(twig_basis, offset + Vector3(cos(ang) * 0.55, 0.32, sin(ang) * 0.55))])
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["tree"] = mesh
+	return mesh
+
+
+## Крупные «пятна» листвы: несколько широких квадов с UV 0..1 от низа к верху.
+## Cel.foliage качает их ветром; cull_disabled, поэтому видны с любой стороны.
+static func canopy_mesh() -> ArrayMesh:
+	if _meshes.has("canopy"):
+		return _meshes["canopy"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Крона — 7 низкополигональных «облаков» вместо плоских карточек:
+	# сверху читается как объёмная листва, а не как зелёные доски.
+	var blobs := [
+		[Vector3(0.0, 2.75, 0.0), Vector3(1.05, 0.72, 1.05)],
+		[Vector3(0.62, 2.55, 0.18), Vector3(0.72, 0.55, 0.72)],
+		[Vector3(-0.58, 2.58, -0.12), Vector3(0.68, 0.52, 0.68)],
+		[Vector3(0.12, 2.45, -0.58), Vector3(0.64, 0.50, 0.64)],
+		[Vector3(-0.18, 2.42, 0.60), Vector3(0.62, 0.48, 0.62)],
+		[Vector3(0.0, 3.12, 0.0), Vector3(0.70, 0.50, 0.70)],
+		[Vector3(0.34, 2.88, -0.34), Vector3(0.56, 0.44, 0.56)],
+	]
+	var blob_mesh := sphere(1.0, 1.0, 7, 5)
+	for b in blobs:
+		var pos: Vector3 = b[0]
+		var scl: Vector3 = b[1]
+		st.append_from(blob_mesh, 0, Transform3D(Basis().scaled(scl), pos))
+	var mesh := st.commit() as ArrayMesh
+	_meshes["canopy"] = mesh
 	return mesh
 
 
@@ -502,9 +661,12 @@ static func column_mesh() -> ArrayMesh:
 		return _meshes["column"]
 	var parts: Array = [
 		[box(Vector3(1.55, 0.4, 1.55)), Transform3D(Basis(), Vector3(0.0, 0.2, 0.0))],
+		[box(Vector3(1.28, 0.22, 1.28)), Transform3D(Basis(Vector3.UP, 0.12), Vector3(0.0, 0.48, 0.0))],
 		[cylinder(0.38, 0.52, 3.5, 8), Transform3D(Basis(), Vector3(0.0, 2.15, 0.0))],
 		[box(Vector3(1.25, 0.28, 1.25)), Transform3D(Basis(), Vector3(0.0, 4.0, 0.0))],
 		[box(Vector3(0.80, 0.45, 0.80)), Transform3D(Basis(Vector3.UP, 0.3), Vector3(0.10, 4.35, 0.0))],
+		# Скол на капители: обломок, а не ровная коробка.
+		[box(Vector3(0.46, 0.30, 0.42)), Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, 0.4), Vector3(0.72, 4.05, 0.18))],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["column"] = mesh
@@ -540,24 +702,98 @@ static func tent_mesh() -> ArrayMesh:
 	if _meshes.has("tent"):
 		return _meshes["tent"]
 	var parts: Array = [
-		[cylinder(0.0, 1.65, 2.1, 7), Transform3D(Basis(), Vector3(0.0, 1.05, 0.0))],
-		[box(Vector3(1.9, 0.18, 0.18)), Transform3D(Basis(Vector3.UP, 0.35), Vector3(0.0, 2.15, 0.0))],
+		[cylinder(0.0, 1.62, 2.05, 7), Transform3D(Basis(), Vector3(0.0, 1.08, 0.0))],
+		# Нижняя юбка и подвёрнутый край: палатка, а не гладкий конус.
+		[cylinder(1.56, 1.74, 0.40, 7), Transform3D(Basis(), Vector3(0.0, 0.20, 0.0))],
+		[box(Vector3(1.92, 0.18, 0.18)), Transform3D(Basis(Vector3.UP, 0.35), Vector3(0.0, 2.14, 0.0))],
+		[cylinder(0.10, 0.10, 1.90, 5),
+			Transform3D(Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.UP, 0.35), Vector3(0.0, 2.20, 0.0))],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["tent"] = mesh
 	return mesh
 
 
+## Травинки: узкие квады с UV.y = 0 у корня и 1 у кончика (для Cel.foliage).
+## Один Mesh на MultiMesh: вся трава — один draw call, ветер в шейдере.
 static func tuft_mesh() -> ArrayMesh:
 	if _meshes.has("tuft"):
 		return _meshes["tuft"]
-	var parts: Array = []
-	for i in 3:
-		var ang := TAU * float(i) / 3.0
-		var basis := Basis(Vector3.UP, ang) * Basis(Vector3.RIGHT, deg_to_rad(-18.0))
-		parts.append([box(Vector3(0.035, 0.42, 0.035)), Transform3D(basis, Vector3(cos(ang) * 0.05, 0.20, sin(ang) * 0.05))])
-	var mesh := _merge(parts) as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 5:
+		var ang := TAU * float(i) / 5.0 + 0.21
+		var side := Vector3(cos(ang + PI * 0.5), 0.0, sin(ang + PI * 0.5))
+		var base := Vector3(cos(ang) * 0.045, 0.0, sin(ang) * 0.045)
+		var height := 0.50 - float(i % 3) * 0.065
+		var lean := Vector3(cos(ang) * 0.11, 0.0, sin(ang) * 0.11)
+		var half := 0.047 - float(i % 2) * 0.012
+		var bl := base - side * half
+		var br := base + side * half
+		var tl := base + lean + Vector3(0.0, height, 0.0) - side * (half * 0.22)
+		var tr := base + lean + Vector3(0.0, height, 0.0) + side * (half * 0.22)
+		for corner in [[bl, Vector2(0.0, 0.0)], [br, Vector2(1.0, 0.0)], [tr, Vector2(1.0, 1.0)],
+				[bl, Vector2(0.0, 0.0)], [tr, Vector2(1.0, 1.0)], [tl, Vector2(0.0, 1.0)]]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(corner[1])
+			st.add_vertex(corner[0])
+	var mesh := st.commit() as ArrayMesh
 	_meshes["tuft"] = mesh
+	return mesh
+
+
+## Знамёночное полотно: сетка с крупными складками и рваным низом.
+static func banner_mesh() -> ArrayMesh:
+	if _meshes.has("banner"):
+		return _meshes["banner"]
+	var cols := 4
+	var rows := 6
+	var w := 1.55
+	var h := 2.05
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var verts: Array = []
+	for j in rows + 1:
+		for i in cols + 1:
+			var u := float(i) / float(cols)
+			var v := float(j) / float(rows)
+			var y := (v - 0.5) * h
+			if j == 0 and (i == 1 or i == 3):
+				y += 0.17
+			var z := sin(u * PI * 1.6 + v * 2.2) * 0.10 * (0.75 - 0.25 * v)
+			verts.append(Vector3((u - 0.5) * w, y, z))
+	var stride := cols + 1
+	for j in rows:
+		for i in cols:
+			var a := j * stride + i
+			var b := a + 1
+			var c := a + stride
+			var d := c + 1
+			for corner in [[verts[a], Vector2(float(i) / float(cols), float(j) / float(rows))],
+					[verts[b], Vector2(float(i + 1) / float(cols), float(j) / float(rows))],
+					[verts[d], Vector2(float(i + 1) / float(cols), float(j + 1) / float(rows))],
+					[verts[a], Vector2(float(i) / float(cols), float(j) / float(rows))],
+					[verts[d], Vector2(float(i + 1) / float(cols), float(j + 1) / float(rows))],
+					[verts[c], Vector2(float(i) / float(cols), float(j + 1) / float(rows))]]:
+				st.set_uv(corner[1])
+				st.add_vertex(corner[0])
+	st.generate_normals()
+	var mesh := st.commit() as ArrayMesh
+	_meshes["banner"] = mesh
+	return mesh
+
+
+## Древко с перекладиной и навершием.
+static func banner_pole_mesh() -> ArrayMesh:
+	if _meshes.has("banner_pole"):
+		return _meshes["banner_pole"]
+	var parts: Array = [
+		[box(Vector3(0.07, 2.60, 0.07)), Transform3D(Basis(), Vector3.ZERO)],
+		[box(Vector3(1.82, 0.08, 0.08)), Transform3D(Basis(), Vector3(0.0, 1.02, 0.0))],
+		[box(Vector3(0.12, 0.15, 0.12)), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, 1.34, 0.0))],
+	]
+	var mesh := _merge(parts) as ArrayMesh
+	_meshes["banner_pole"] = mesh
 	return mesh
 
 
@@ -565,10 +801,19 @@ static func crate_mesh() -> ArrayMesh:
 	if _meshes.has("crate"):
 		return _meshes["crate"]
 	var parts: Array = [
-		[box(Vector3(0.9, 0.8, 0.9)), Transform3D(Basis(), Vector3(0.0, 0.4, 0.0))],
-		[box(Vector3(0.96, 0.09, 0.12)), Transform3D(Basis(Vector3.UP, 0.4), Vector3(0.0, 0.62, 0.0))],
-		[box(Vector3(0.12, 0.09, 0.96)), Transform3D(Basis(Vector3.UP, -0.35), Vector3(0.0, 0.30, 0.0))],
+		[box(Vector3(0.84, 0.74, 0.84)), Transform3D(Basis(), Vector3(0.0, 0.37, 0.0))],
 	]
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			parts.append([box(Vector3(0.10, 0.86, 0.10)),
+				Transform3D(Basis(), Vector3(sx * 0.40, 0.43, sz * 0.40))])
+	for sz in [-1.0, 1.0]:
+		parts.append([box(Vector3(0.96, 0.08, 0.10)), Transform3D(Basis(), Vector3(0.0, 0.72, sz * 0.40))])
+		parts.append([box(Vector3(0.96, 0.08, 0.10)), Transform3D(Basis(), Vector3(0.0, 0.12, sz * 0.40))])
+		parts.append([box(Vector3(0.07, 0.90, 0.06)),
+			Transform3D(Basis(Vector3.BACK, 0.72), Vector3(0.0, 0.42, sz * 0.45))])
+	for sx in [-1.0, 1.0]:
+		parts.append([box(Vector3(0.10, 0.08, 0.96)), Transform3D(Basis(), Vector3(sx * 0.40, 0.72, 0.0))])
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["crate"] = mesh
 	return mesh
@@ -578,10 +823,85 @@ static func barrel_mesh() -> ArrayMesh:
 	if _meshes.has("barrel"):
 		return _meshes["barrel"]
 	var parts: Array = [
-		[cylinder(0.32, 0.36, 0.9, 8), Transform3D(Basis(), Vector3(0.0, 0.45, 0.0))],
+		[cylinder(0.30, 0.36, 0.90, 8), Transform3D(Basis(), Vector3(0.0, 0.45, 0.0))],
+		[cylinder(0.375, 0.375, 0.07, 8), Transform3D(Basis(), Vector3(0.0, 0.16, 0.0))],
+		[cylinder(0.385, 0.385, 0.07, 8), Transform3D(Basis(), Vector3(0.0, 0.45, 0.0))],
+		[cylinder(0.355, 0.355, 0.07, 8), Transform3D(Basis(), Vector3(0.0, 0.74, 0.0))],
+		[cylinder(0.26, 0.26, 0.03, 8), Transform3D(Basis(), Vector3(0.0, 0.905, 0.0))],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["barrel"] = mesh
+	return mesh
+
+
+## Мешок/скатка из кожи: тёмный низ, перевязанное горло.
+static func sack_mesh() -> ArrayMesh:
+	if _meshes.has("sack"):
+		return _meshes["sack"]
+	var parts: Array = [
+		[sphere(0.40, 0.62, 7, 4), Transform3D(Basis(), Vector3(0.0, 0.26, 0.0))],
+		[cylinder(0.09, 0.15, 0.22, 6), Transform3D(Basis(), Vector3(0.0, 0.60, 0.0))],
+		[cylinder(0.12, 0.12, 0.05, 6), Transform3D(Basis(), Vector3(0.0, 0.70, 0.0))],
+		[sphere(0.10, 0.16, 5, 2), Transform3D(Basis(), Vector3(0.0, 0.78, 0.0))],
+	]
+	var mesh := _merge(parts) as ArrayMesh
+	_meshes["sack"] = mesh
+	return mesh
+
+
+## Каменная плита для стен/площади (тонкий бокс, ориентация — инстансом).
+static func wall_plate_mesh() -> ArrayMesh:
+	if _meshes.has("wall_plate"):
+		return _meshes["wall_plate"]
+	var mesh := _merge([[box(Vector3(1.0, 0.8, 0.14)), Transform3D(Basis(), Vector3.ZERO)]]) as ArrayMesh
+	_meshes["wall_plate"] = mesh
+	return mesh
+
+
+## Стела с вырезанными рунами (текстура cel_rune, emissive — отдельно).
+static func rune_slab_mesh() -> ArrayMesh:
+	if _meshes.has("rune_slab"):
+		return _meshes["rune_slab"]
+	var parts: Array = [
+		[box(Vector3(0.86, 1.25, 0.13)), Transform3D(Basis(), Vector3(0.0, 0.63, 0.0))],
+		[box(Vector3(1.02, 0.16, 0.28)), Transform3D(Basis(), Vector3(0.0, 0.08, 0.0))],
+	]
+	var mesh := _merge(parts) as ArrayMesh
+	_meshes["rune_slab"] = mesh
+	return mesh
+
+
+## Костровой треножник с котелком: кованое железо, без света.
+static func tripod_mesh() -> ArrayMesh:
+	if _meshes.has("tripod"):
+		return _meshes["tripod"]
+	var parts: Array = []
+	for i in 3:
+		var ang := TAU * float(i) / 3.0
+		var leg_basis := Basis(Vector3.UP, ang) * Basis(Vector3.RIGHT, deg_to_rad(20.0))
+		parts.append([box(Vector3(0.055, 1.65, 0.055)),
+			Transform3D(leg_basis, Vector3(cos(ang) * 0.30, 0.82, sin(ang) * 0.30))])
+	parts.append([cylinder(0.34, 0.34, 0.05, 8), Transform3D(Basis(), Vector3(0.0, 1.25, 0.0))])
+	parts.append([cylinder(0.21, 0.15, 0.26, 8), Transform3D(Basis(), Vector3(0.0, 0.98, 0.0))])
+	parts.append([box(Vector3(0.05, 0.28, 0.05)), Transform3D(Basis(), Vector3(0.0, 1.38, 0.0))])
+	var mesh := _merge(parts) as ArrayMesh
+	_meshes["tripod"] = mesh
+	return mesh
+
+
+## Дальние руины: арка с обломками вместо ровной коробки.
+static func ruin_arch_mesh() -> ArrayMesh:
+	if _meshes.has("ruin_arch"):
+		return _meshes["ruin_arch"]
+	var parts: Array = [
+		[box(Vector3(1.10, 4.20, 1.10)), Transform3D(Basis(), Vector3(-2.40, 2.10, 0.0))],
+		[box(Vector3(1.10, 3.40, 1.10)), Transform3D(Basis(), Vector3(2.40, 1.70, 0.0))],
+		[box(Vector3(6.00, 0.70, 1.20)), Transform3D(Basis(Vector3.BACK, 0.035), Vector3(0.0, 4.10, 0.0))],
+		[box(Vector3(1.30, 0.70, 1.20)), Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.85, 0.35, 0.72))],
+		[box(Vector3(0.90, 0.50, 1.00)), Transform3D(Basis(Vector3.UP, -0.5), Vector3(-1.30, 0.25, 0.55))],
+	]
+	var mesh := _merge(parts) as ArrayMesh
+	_meshes["ruin_arch"] = mesh
 	return mesh
 
 
@@ -590,8 +910,11 @@ static func obelisk_mesh() -> ArrayMesh:
 		return _meshes["obelisk"]
 	var parts: Array = [
 		[box(Vector3(1.15, 0.32, 1.15)), Transform3D(Basis(), Vector3(0.0, 0.16, 0.0))],
+		[box(Vector3(1.34, 0.16, 1.34)), Transform3D(Basis(Vector3.UP, 0.08), Vector3(0.0, 0.06, 0.0))],
 		[cylinder(0.22, 0.44, 2.25, 4), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, 1.44, 0.0))],
 		[cylinder(0.06, 0.22, 0.38, 4), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, 2.74, 0.0))],
+		# Сколотая грань у основания.
+		[box(Vector3(0.34, 0.28, 0.26)), Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.BACK, 0.3), Vector3(0.56, 0.28, 0.22))],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["obelisk"] = mesh
@@ -637,6 +960,185 @@ static func _mesh_node(parent: Node3D, node_name: String, mesh: Mesh, mat: Mater
 
 static func _transform(pos: Vector3, yaw := 0.0, scale := 1.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale, scale)), pos)
+
+
+# --- ПРУДЫ, КАМЕННАЯ ОТДЕЛКА, МАГИЯ ------------------------------------------
+
+static func _pond_info(profile: String) -> Dictionary:
+	return PONDS.get(profile, PONDS["arena"])
+
+
+static func _near_pond(profile: String, pos: Vector3, margin := 1.2) -> bool:
+	var info := _pond_info(profile)
+	var center: Vector3 = info["pos"]
+	var radius: float = info["radius"]
+	return Vector2(pos.x - center.x, pos.z - center.z).length() < radius + margin
+
+
+## Один диск воды = один draw call; вокруг добавляем камни/камыш в уже
+## существующие MultiMesh-группы, поэтому новых draw calls они не дают.
+static func _add_pond(root: Node3D, profile: String) -> void:
+	var info := _pond_info(profile)
+	var center: Vector3 = info["pos"]
+	var tint: Color = info["tint"]
+	WaterBody.create(root, center, float(info["radius"]), tint)
+
+
+static func _pond_reeds(profile: String, rng: RandomNumberGenerator, xforms: Array, colors: Array, count := 12) -> void:
+	var info := _pond_info(profile)
+	var center: Vector3 = info["pos"]
+	var radius: float = info["radius"]
+	for i in count:
+		var ang := TAU * float(i) / float(count) + rng.randf_range(-0.18, 0.18)
+		var rr := radius + rng.randf_range(0.15, 0.85)
+		xforms.append(_transform(
+			Vector3(center.x + cos(ang) * rr, 0.0, center.z + sin(ang) * rr),
+			rng.randf_range(0.0, TAU), rng.randf_range(1.35, 2.10)
+		))
+		var shade := rng.randf_range(0.85, 1.15)
+		colors.append(Color(shade * 0.96, shade * 1.20, shade * 0.76))
+
+
+static func _pond_stones(profile: String, rng: RandomNumberGenerator, xforms: Array, colors: Array, count := 7) -> void:
+	var info := _pond_info(profile)
+	var center: Vector3 = info["pos"]
+	var radius: float = info["radius"]
+	for i in count:
+		var ang := TAU * float(i) / float(count) + rng.randf_range(-0.22, 0.22)
+		var rr := radius + rng.randf_range(0.30, 1.05)
+		xforms.append(_transform(
+			Vector3(center.x + cos(ang) * rr, 0.05, center.z + sin(ang) * rr),
+			rng.randf_range(0.0, TAU), rng.randf_range(0.18, 0.38)
+		))
+		var g := rng.randf_range(0.42, 0.68)
+		colors.append(Color(g, g * 0.99, g * 0.91))
+
+
+## Плиты, мох и рунные стелы на площади/стенах: руины вместо ровных коробок.
+static func _ruin_dressing(root: Node3D, profile: String, rng: RandomNumberGenerator, plaza_radius := 5.0, walls := true) -> void:
+	var plates: Array = []
+	var plate_colors: Array = []
+	for i in 16:
+		var ang := TAU * float(i) / 16.0 + rng.randf_range(-0.07, 0.07)
+		var rr := plaza_radius + rng.randf_range(0.25, 1.35)
+		var yaw := -ang + rng.randf_range(-0.25, 0.25)
+		var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, deg_to_rad(86.0 + rng.randf_range(-4.0, 4.0)))
+		plates.append(Transform3D(
+			basis.scaled(Vector3(rng.randf_range(0.80, 1.50), 1.0, rng.randf_range(0.75, 1.35))),
+			Vector3(cos(ang) * rr, 0.055, sin(ang) * rr)
+		))
+		var g := rng.randf_range(0.48, 0.78)
+		plate_colors.append(Color(g, g * 0.99, g * 0.92))
+	if walls:
+		for i in 10:
+			var x := rng.randf_range(-18.0, 18.0)
+			var south := 1.0 if rng.randf() < 0.5 else -1.0
+			var basis2 := (Basis(Vector3.UP, 0.0 if south < 0.0 else PI)
+				* Basis(Vector3.RIGHT, deg_to_rad(rng.randf_range(-14.0, -3.0))))
+			plates.append(Transform3D(
+				basis2.scaled(Vector3(rng.randf_range(1.0, 1.7), rng.randf_range(0.9, 1.4), 1.0)),
+				Vector3(x, rng.randf_range(0.35, 0.60), south * 11.95)
+			))
+			var g2 := rng.randf_range(0.42, 0.72)
+			plate_colors.append(Color(g2, g2 * 0.99, g2 * 0.92))
+		for i in 6:
+			var z := rng.randf_range(-9.5, 9.5)
+			var east := 1.0 if rng.randf() < 0.5 else -1.0
+			var basis3 := (Basis(Vector3.UP, -PI * 0.5 if east > 0.0 else PI * 0.5)
+				* Basis(Vector3.RIGHT, deg_to_rad(rng.randf_range(-12.0, -3.0))))
+			plates.append(Transform3D(
+				basis3.scaled(Vector3(rng.randf_range(1.0, 1.6), rng.randf_range(0.9, 1.4), 1.0)),
+				Vector3(east * 19.95, rng.randf_range(0.35, 0.60), z)
+			))
+			var g3 := rng.randf_range(0.42, 0.72)
+			plate_colors.append(Color(g3, g3 * 0.99, g3 * 0.92))
+	# Трещины — те же плиты, вытянутые в тонкие тёмные полосы (тот же MultiMesh).
+	for i in 12:
+		var ang := rng.randf_range(0.0, TAU)
+		var rr := rng.randf_range(0.6, plaza_radius + 2.4)
+		var basis_c := (Basis(Vector3.UP, rng.randf_range(0.0, TAU))
+			* Basis(Vector3.RIGHT, deg_to_rad(88.0 + rng.randf_range(-3.0, 3.0))))
+		plates.append(Transform3D(
+			basis_c.scaled(Vector3(rng.randf_range(0.9, 2.2), rng.randf_range(0.04, 0.09), 0.10)),
+			Vector3(cos(ang) * rr, 0.020, sin(ang) * rr)
+		))
+		var gc := rng.randf_range(0.10, 0.20)
+		plate_colors.append(Color(gc, gc, gc * 1.02))
+	if walls:
+		for i in 6:
+			var xc := rng.randf_range(-17.0, 17.0)
+			var sw := 1.0 if rng.randf() < 0.5 else -1.0
+			plates.append(Transform3D(
+				Basis(Vector3.UP, 0.0 if sw < 0.0 else PI).scaled(Vector3(
+					rng.randf_range(0.04, 0.08), rng.randf_range(0.7, 1.5), 0.10)),
+				Vector3(xc, rng.randf_range(0.55, 1.05), sw * 11.93)
+			))
+			var gc2 := rng.randf_range(0.10, 0.20)
+			plate_colors.append(Color(gc2, gc2, gc2 * 1.02))
+	_multi(root, "StonePlates", wall_plate_mesh(), wall_material(profile), plates, plate_colors)
+
+	var moss: Array = []
+	var moss_colors: Array = []
+	for i in 28:
+		var ang := rng.randf_range(0.0, TAU)
+		var rr := plaza_radius + rng.randf_range(0.10, 3.20)
+		moss.append(Transform3D(
+			Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(
+				rng.randf_range(0.45, 1.30), 1.0, rng.randf_range(0.45, 1.20))),
+			Vector3(cos(ang) * rr, 0.035, sin(ang) * rr)
+		))
+		var c := rng.randf_range(0.55, 0.95)
+		moss_colors.append(Color(c * 0.55, c * 0.82, c * 0.42))
+	if walls:
+		for i in 12:
+			var x := rng.randf_range(-18.0, 18.0)
+			var sz := 1.0 if rng.randf() < 0.5 else -1.0
+			moss.append(Transform3D(
+				Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(
+					rng.randf_range(0.40, 1.00), 1.0, rng.randf_range(0.40, 0.90))),
+				Vector3(x, 0.030, sz * rng.randf_range(11.15, 11.55))
+			))
+			var c2 := rng.randf_range(0.50, 0.85)
+			moss_colors.append(Color(c2 * 0.55, c2 * 0.82, c2 * 0.42))
+	_multi(root, "Moss", sphere(1.0, 0.12, 6, 2), moss_material(profile), moss, moss_colors)
+
+	var slabs: Array = []
+	var slab_colors: Array = []
+	var slab_angles := [0.10, 0.40, 0.90, 1.40]
+	for i in 4:
+		var ang: float = PI * float(slab_angles[i])
+		var rr := plaza_radius + rng.randf_range(2.0, 3.2)
+		var basis4 := Basis(Vector3.UP, -ang + PI) * Basis(Vector3.RIGHT, deg_to_rad(rng.randf_range(4.0, 12.0)))
+		slabs.append(Transform3D(basis4, Vector3(cos(ang) * rr, 0.0, sin(ang) * rr)))
+		var g4 := rng.randf_range(0.56, 0.72)
+		slab_colors.append(Color(g4, g4 * 0.99, g4 * 0.96))
+	_multi(root, "RuneSlabs", rune_slab_mesh(), runed_stone_material(profile), slabs, slab_colors)
+
+
+static func _add_sacks(root: Node3D, profile: String, rng: RandomNumberGenerator, spots: Array) -> void:
+	var xforms: Array = []
+	var colors: Array = []
+	for pos in spots:
+		var p: Vector3 = pos
+		xforms.append(_transform(p, rng.randf_range(0.0, TAU), rng.randf_range(0.80, 1.20)))
+		var s := rng.randf_range(0.78, 1.00)
+		colors.append(Color(s, s * 0.86, s * 0.70))
+	_multi(root, "Sacks", sack_mesh(), leather_material(profile), xforms, colors)
+
+
+## Плоское аддитивное кольцо (UV-радиус magic.gdshader) — 1 draw call.
+static func _magic_ring(root: Node3D, node_name: String, size: float, color: Color, pos: Vector3, ring := 0.42) -> void:
+	var xf := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(pos.x, pos.y, pos.z))
+	_multi(root, node_name, quad(Vector2(size, size)), magic_material(color, ring, node_name), [xf])
+
+
+static func _obelisk_energy(root: Node3D, spots: Array, color: Color, y := 0.035, size := 2.20) -> void:
+	var xforms: Array = []
+	for pos in spots:
+		var p: Vector3 = pos
+		xforms.append(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(p.x, y, p.z)))
+	_multi(root, "ObeliskEnergy", quad(Vector2(size, size)), magic_material(color, 0.90, "obelisk"), xforms)
+
 
 
 # --- ОКРУЖЕНИЕ ---------------------------------------------------------------
@@ -771,6 +1273,8 @@ static func _arena_ground(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 	root.add_child(rune_ring)
 	rune_ring.position = Vector3(0.0, 0.032, 0.0)
 	rune_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Одно аддитивное кольцо энергии поверх рунного круга (1 draw call).
+	_magic_ring(root, "RuneEnergy", 10.6, rune, Vector3(0.0, 0.036, 0.0), 0.92)
 
 	var glyph_transforms: Array = []
 	for i in 14:
@@ -805,7 +1309,7 @@ static func _arena_ground(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 
 	var grass: Array = []
 	var grass_colors: Array = []
-	for i in 170:
+	for i in 230:
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var x := side * rng.randf_range(9.0, 19.4)
 		var z := rng.randf_range(-11.4, 11.4)
@@ -813,19 +1317,23 @@ static func _arena_ground(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 		if absf(z) < 2.9:
 			z = (3.0 + rng.randf_range(0.0, 8.2)) * (1.0 if rng.randf() < 0.5 else -1.0)
 		grass.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.7, 1.35)))
-		var shade := rng.randf_range(0.60, 1.00)
-		grass_colors.append(Color(shade * 0.78, shade * 1.05, shade * 0.60))
-	_multi(root, "Grass", tuft_mesh(), _vertex_mat(Color(0.24, 0.30, 0.18), "arena", "flat", 0.0, 0.2), grass, grass_colors)
+		var shade := rng.randf_range(0.72, 1.08)
+		grass_colors.append(Color(shade * 0.96, shade * 1.18, shade * 0.74))
+	_pond_reeds("arena", rng, grass, grass_colors, 12)
+	_multi(root, "Grass", tuft_mesh(), foliage_material("arena"), grass, grass_colors)
 
 	var lanes: Array = []
 	for z in [-6.2, 6.2]:
 		lanes.append(_transform(Vector3(0.0, 0.006, float(z)), 0.0, 1.0))
 	_multi(root, "SideLanes", box(Vector3(34.0, 0.012, 2.0)), emissive(Color(0.10, 0.12, 0.11, 0.55), 0.0, 0.55), lanes)
 
+	_add_pond(root, "arena")
+	_ruin_dressing(root, "arena", rng, 5.6, true)
+
 
 static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color) -> void:
 	var stone := wall_material("arena")
-	var dark_stone := cover_material("arena")
+	var metal := metal_material("arena")
 
 	var merlons: Array = []
 	for i in 16:
@@ -874,9 +1382,9 @@ static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 		var pos: Vector3 = b[0]
 		cloth_xforms.append(Transform3D(Basis(Vector3.UP, float(b[1])), pos))
 		cloth_colors.append(b[2])
-		pole_xforms.append(Transform3D(Basis(), pos + Vector3(0.0, 0.15, 0.05)))
-	_multi(root, "Banners", quad(Vector2(1.55, 2.05)), cloth_material(), cloth_xforms, cloth_colors)
-	_multi(root, "BannerPoles", box(Vector3(0.06, 2.5, 0.06)), wood_material(), pole_xforms)
+		pole_xforms.append(Transform3D(Basis(), pos + Vector3(0.0, 0.10, 0.05)))
+	_multi(root, "Banners", banner_mesh(), cloth_material(), cloth_xforms, cloth_colors)
+	_multi(root, "BannerPoles", banner_pole_mesh(), wood_material(), pole_xforms)
 
 	# Факелы: 4 на северной стене, свет у двух центральных.
 	# Держатели и пламя — по одному MultiMesh, чтобы не плодить draw calls.
@@ -905,7 +1413,7 @@ static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 			flicker.add_child(light)
 			flicker.light = light
 			flicker.base_energy = 1.45
-	_multi(root, "TorchSconces", sconce_mesh(), dark_stone, sconce_xforms)
+	_multi(root, "TorchSconces", sconce_mesh(), metal, sconce_xforms)
 	_multi(root, "TorchFlames", sphere(0.15, 0.34, 7, 4), emissive(p["fire"], 1.8, 0.95), flame_xforms)
 
 	# Жаровни: только эмиссивные угли, без источников света.
@@ -915,7 +1423,7 @@ static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 	for b in brazier_spots:
 		brazier_xforms.append(_transform(b, 0.0, 1.0))
 		coal_xforms.append(_transform(b + Vector3(0.0, 1.02, 0.0), 0.0, 1.0))
-	_multi(root, "Braziers", brazier_mesh(), dark_stone, brazier_xforms)
+	_multi(root, "Braziers", brazier_mesh(), metal, brazier_xforms)
 	_multi(root, "Coals", sphere(0.34, 0.22, 6, 3), emissive(p["fire"], 1.6, 0.9), coal_xforms)
 
 	_sparks(root, brazier_spots[0] + Vector3(0.0, 1.0, 0.0), p["fire"], 16)
@@ -925,12 +1433,14 @@ static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 	var obelisks: Array = []
 	var obelisk_colors: Array = []
 	var rune_rings: Array = []
-	for pos in [Vector3(-17.5, 0.0, 10.6), Vector3(17.5, 0.0, 10.6)]:
+	var obelisk_spots := [Vector3(-17.5, 0.0, 10.6), Vector3(17.5, 0.0, 10.6)]
+	for pos in obelisk_spots:
 		obelisks.append(_transform(pos, 0.2, 0.9))
-		obelisk_colors.append(Color(0.58, 0.60, 0.62))
+		obelisk_colors.append(Color(0.64, 0.66, 0.68))
 		rune_rings.append(_transform(pos + Vector3(0.0, 1.15, 0.0), 0.0, 0.72))
-	_multi(root, "Obelisks", obelisk_mesh(), _vertex_mat(Color(0.64, 0.66, 0.68), "arena", "stone", 0.34, 0.35), obelisks, obelisk_colors)
+	_multi(root, "Obelisks", obelisk_mesh(), runed_stone_material("arena"), obelisks, obelisk_colors)
 	_multi(root, "ObeliskRunes", Fx.torus_mesh(1.0), rune_material(rune, 1.0, 0.7), rune_rings)
+	_obelisk_energy(root, obelisk_spots, rune, 0.035, 2.20)
 
 
 static func _arena_props(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color) -> void:
@@ -978,7 +1488,15 @@ static func _arena_props(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 		rocks.append(_transform(pos, rng.randf_range(0.0, TAU), rng.randf_range(0.35, 0.62)))
 		var g := rng.randf_range(0.50, 0.70)
 		rock_colors.append(Color(g, g, g * 0.92))
+	_pond_stones("arena", rng, rocks, rock_colors, 7)
 	_multi(root, "Boulders", sphere(1.0, 1.7, 7, 4), _vertex_mat(Color(0.50, 0.52, 0.48)), rocks, rock_colors)
+
+	# Кожаные мешки у ящиков: тёплый акцент рядом с деревом.
+	_add_sacks(root, "arena", rng, [
+		Vector3(-16.4, 0.0, 6.9), Vector3(-16.9, 0.0, 7.8),
+		Vector3(17.4, 0.0, -6.9), Vector3(18.3, 0.0, 7.6),
+		Vector3(-17.2, 0.0, -7.8),
+	])
 
 	# Кристаллы у знамён: эмиссивные осколки, без света.
 	var shards: Array = []
@@ -992,24 +1510,35 @@ static func _arena_props(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 static func _arena_backdrop(root: Node3D, p: Dictionary, rng: RandomNumberGenerator) -> void:
 	var tree_xforms: Array = []
 	var tree_colors: Array = []
+	var canopy_xforms: Array = []
+	var canopy_colors: Array = []
 	for i in 12:
 		var x := rng.randf_range(-26.0, 26.0)
 		var z := rng.randf_range(-24.0, -14.0)
-		tree_xforms.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.9, 1.9)))
-		var g := rng.randf_range(0.18, 0.30)
+		var tf := _transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.9, 1.9))
+		tree_xforms.append(tf)
+		canopy_xforms.append(tf)
+		var g := rng.randf_range(0.22, 0.34)
 		tree_colors.append(Color(g, g * 0.9, g * 0.8))
+		var c := rng.randf_range(0.55, 0.85)
+		canopy_colors.append(Color(c * 0.62, c * 0.92, c * 0.45))
 	for i in 6:
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var x := side * rng.randf_range(23.0, 30.0)
 		var z := rng.randf_range(-12.0, 10.0)
-		tree_xforms.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.8, 1.5)))
-		var g2 := rng.randf_range(0.16, 0.26)
+		var tf2 := _transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.8, 1.5))
+		tree_xforms.append(tf2)
+		canopy_xforms.append(tf2)
+		var g2 := rng.randf_range(0.20, 0.31)
 		tree_colors.append(Color(g2, g2 * 0.9, g2 * 0.8))
-	# Пара сухих деревьев внутри арены, у стен.
+		var c2 := rng.randf_range(0.50, 0.78)
+		canopy_colors.append(Color(c2 * 0.62, c2 * 0.92, c2 * 0.45))
+	# Пара сухих деревьев внутри арены, у стен: без кроны.
 	for pos in [Vector3(-17.6, 0.0, -9.4), Vector3(17.7, 0.0, 9.6)]:
 		tree_xforms.append(_transform(pos, rng.randf_range(0.0, TAU), 0.75))
-		tree_colors.append(Color(0.22, 0.20, 0.18))
+		tree_colors.append(Color(0.24, 0.22, 0.19))
 	_multi(root, "DeadTrees", tree_mesh(), bark_material(), tree_xforms, tree_colors)
+	_multi(root, "TreeCanopy", canopy_mesh(), foliage_material("arena", true), canopy_xforms, canopy_colors)
 
 	var rocks: Array = []
 	var rock_colors: Array = []
@@ -1029,8 +1558,12 @@ static func _arena_backdrop(root: Node3D, p: Dictionary, rng: RandomNumberGenera
 	var ruin_walls: Array = []
 	for i in 5:
 		var x := -24.0 + float(i) * 12.0
-		ruin_walls.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.25, 0.25)).scaled(Vector3(1.0, rng.randf_range(0.7, 1.4), 1.0)), Vector3(x, 1.2, -26.0)))
-	_multi(root, "DistantRuins", box(Vector3(8.0, 4.0, 1.2)), cover_material("arena"), ruin_walls)
+		ruin_walls.append(Transform3D(
+			Basis(Vector3.UP, rng.randf_range(-0.25, 0.25)).scaled(Vector3(
+				rng.randf_range(0.9, 1.2), rng.randf_range(0.7, 1.4), rng.randf_range(0.9, 1.2))),
+			Vector3(x, 1.2, -26.0)
+		))
+	_multi(root, "DistantRuins", ruin_arch_mesh(), cover_material("arena"), ruin_walls)
 
 
 static func _arena_atmosphere(root: Node3D, p: Dictionary, _rng: RandomNumberGenerator) -> void:
@@ -1055,6 +1588,7 @@ static func build_hub(parent: Node3D, region: String, gate_pos := Vector3(0.0, 0
 	_mesh_node(root, "Plaza", cylinder(4.6, 4.6, 0.02, 32), plaza, Vector3(0.0, -0.004, 0.0))
 	_mesh_node(root, "GatePlaza", cylinder(2.4, 2.4, 0.02, 24), plaza, Vector3(gate_pos.x, -0.004, gate_pos.z + 1.2))
 	_mesh_node(root, "Path", box(Vector3(3.0, 0.02, 9.0)), plaza, Vector3(0.0, 0.0, gate_pos.z * 0.5 + 1.6))
+	_add_pond(root, region)
 
 	var rune: Color = p["rune"]
 	var stone := wall_material(region)
@@ -1065,21 +1599,46 @@ static func build_hub(parent: Node3D, region: String, gate_pos := Vector3(0.0, 0
 	else:
 		_ruins_layout(root, p, rng, rune, stone, dark_stone, gate_pos, region)
 
+	# Ворота: аддитивное кольцо вокруг портала и два тканевых вымпела (2 DC).
+	var gate_energy := magic_material(p["fire"], 0.90, "gate")
+	_multi(root, "GateEnergy", quad(Vector2(3.5, 3.3)), gate_energy,
+		[Transform3D(Basis(), gate_pos + Vector3(0.0, 1.40, 0.05))])
+	var gate_banners: Array = []
+	var gate_banner_colors: Array = []
+	var gate_tint := Color(0.28, 0.48, 0.70) if region == "camp" else Color(0.56, 0.32, 0.72)
+	for side in [-1.0, 1.0]:
+		gate_banners.append(Transform3D(
+			Basis().scaled(Vector3(0.58, 0.72, 1.0)),
+			gate_pos + Vector3(side * 1.62, 2.02, 0.45)))
+		gate_banner_colors.append(gate_tint)
+	_multi(root, "GateBanners", banner_mesh(), cloth_material(region), gate_banners, gate_banner_colors)
+
 	# Общие силуэты за стенами: сухие деревья и валуны.
 	var tree_xforms: Array = []
 	var tree_colors: Array = []
+	var canopy_xforms: Array = []
+	var canopy_colors: Array = []
 	for i in 12:
 		var x := rng.randf_range(-26.0, 26.0)
 		var z := rng.randf_range(-24.0, -14.0)
-		tree_xforms.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.8, 1.8)))
-		var g := rng.randf_range(0.17, 0.28)
+		var tf := _transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.8, 1.8))
+		tree_xforms.append(tf)
+		canopy_xforms.append(tf)
+		var g := rng.randf_range(0.21, 0.32)
 		tree_colors.append(Color(g, g * 0.92, g * 0.82))
+		var c := rng.randf_range(0.52, 0.82)
+		canopy_colors.append(Color(c * 0.62, c * 0.92, c * 0.46))
 	for i in 6:
 		var side := 1.0 if i % 2 == 0 else -1.0
-		tree_xforms.append(_transform(Vector3(side * rng.randf_range(23.0, 30.0), 0.0, rng.randf_range(-11.0, 10.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.7, 1.5)))
-		var g2 := rng.randf_range(0.16, 0.26)
+		var tf2 := _transform(Vector3(side * rng.randf_range(23.0, 30.0), 0.0, rng.randf_range(-11.0, 10.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.7, 1.5))
+		tree_xforms.append(tf2)
+		canopy_xforms.append(tf2)
+		var g2 := rng.randf_range(0.20, 0.30)
 		tree_colors.append(Color(g2, g2 * 0.92, g2 * 0.82))
+		var c2 := rng.randf_range(0.48, 0.75)
+		canopy_colors.append(Color(c2 * 0.62, c2 * 0.92, c2 * 0.46))
 	_multi(root, "DeadTrees", tree_mesh(), bark_material(region), tree_xforms, tree_colors)
+	_multi(root, "TreeCanopy", canopy_mesh(), foliage_material(region, true), canopy_xforms, canopy_colors)
 
 	var rocks: Array = []
 	var rock_colors: Array = []
@@ -1094,19 +1653,22 @@ static func build_hub(parent: Node3D, region: String, gate_pos := Vector3(0.0, 0
 		rocks.append(_transform(Vector3(side * rng.randf_range(18.5, 20.0), 0.2, rng.randf_range(-10.0, 10.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.25, 0.55)))
 		var g2 := rng.randf_range(0.70, 0.95)
 		rock_colors.append(Color(g2, g2 * 0.97, g2 * 0.9))
+	_pond_stones(region, rng, rocks, rock_colors, 7)
 	_multi(root, "Rocks", sphere(1.0, 1.7, 7, 4), _vertex_mat(Color(0.45, 0.47, 0.44), region), rocks, rock_colors)
 
 	var grass: Array = []
 	var grass_colors: Array = []
-	for i in 120:
+	for i in 170:
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var x := side * rng.randf_range(9.0, 19.4)
 		var z := rng.randf_range(-11.2, 11.2)
 		grass.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.6, 1.2)))
-		var shade := rng.randf_range(0.60, 1.00)
-		grass_colors.append(Color(shade * 0.78, shade * 1.05, shade * 0.60))
-	_multi(root, "Grass", tuft_mesh(), _vertex_mat(Color(0.24, 0.30, 0.18), region, "flat", 0.0, 0.2), grass, grass_colors)
+		var shade := rng.randf_range(0.72, 1.08)
+		grass_colors.append(Color(shade * 0.96, shade * 1.18, shade * 0.74))
+	_pond_reeds(region, rng, grass, grass_colors, 12)
+	_multi(root, "Grass", tuft_mesh(), foliage_material(region), grass, grass_colors)
 
+	_ruin_dressing(root, region, rng, 4.6, true)
 	_camp_atmosphere(root, p, region)
 
 
@@ -1126,10 +1688,10 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 	var tents: Array = []
 	var tent_colors: Array = []
 	var tent_spots := [
-		[Vector3(-15.8, 0.0, 7.2), 0.5, Color(0.50, 0.42, 0.32)],
-		[Vector3(15.8, 0.0, 7.2), -0.5, Color(0.46, 0.40, 0.32)],
-		[Vector3(-16.2, 0.0, -5.0), 1.0, Color(0.44, 0.39, 0.31)],
-		[Vector3(16.2, 0.0, -5.4), -1.0, Color(0.40, 0.36, 0.30)],
+		[Vector3(-15.8, 0.0, 7.2), 0.5, Color(0.62, 0.52, 0.39)],
+		[Vector3(15.8, 0.0, 7.2), -0.5, Color(0.56, 0.48, 0.38)],
+		[Vector3(-16.2, 0.0, -5.0), 1.0, Color(0.54, 0.47, 0.37)],
+		[Vector3(16.2, 0.0, -5.4), -1.0, Color(0.50, 0.44, 0.36)],
 	]
 	for t in tent_spots:
 		var tent_pos: Vector3 = t[0]
@@ -1152,12 +1714,19 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 	var obelisks: Array = []
 	var obelisk_colors: Array = []
 	var obelisk_rings: Array = []
-	for pos in [Vector3(-16.0, 0.0, 1.0), Vector3(16.0, 0.0, 1.0), Vector3(-16.0, 0.0, -8.0), Vector3(16.0, 0.0, -8.0)]:
+	var obelisk_spots := [Vector3(-16.0, 0.0, 1.0), Vector3(16.0, 0.0, 1.0), Vector3(-16.0, 0.0, -8.0), Vector3(16.0, 0.0, -8.0)]
+	for pos in obelisk_spots:
 		obelisks.append(_transform(pos, rng.randf_range(-0.2, 0.2), 0.95))
-		obelisk_colors.append(Color(0.58, 0.60, 0.60))
+		obelisk_colors.append(Color(0.64, 0.65, 0.65))
 		obelisk_rings.append(_transform(pos + Vector3(0.0, 1.25, 0.0), 0.0, 0.74))
-	_multi(root, "Obelisks", obelisk_mesh(), _vertex_mat(Color(0.66, 0.67, 0.68), region, "stone", 0.34, 0.35), obelisks, obelisk_colors)
+	_multi(root, "Obelisks", obelisk_mesh(), runed_stone_material(region), obelisks, obelisk_colors)
 	_multi(root, "ObeliskRunes", Fx.torus_mesh(1.0), rune_material(rune, 1.0, 0.72), obelisk_rings)
+	_obelisk_energy(root, obelisk_spots, rune, 0.035, 2.20)
+	_add_sacks(root, region, rng, [
+		Vector3(-9.2, 0.0, 7.8), Vector3(-10.0, 0.0, 6.2),
+		Vector3(10.9, 0.0, 7.1), Vector3(11.8, 0.0, 7.9),
+		Vector3(-13.6, 0.0, 5.6), Vector3(14.0, 0.0, -2.6),
+	])
 
 	# Фонари: свет только у ворот (второй OmniLight3D сцены).
 	add_lantern(root, gate_pos + Vector3(-3.2, 0.0, 0.7), p["fire"], true)
@@ -1176,9 +1745,18 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 
 
 static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color, stone: ShaderMaterial, dark_stone: ShaderMaterial, gate_pos: Vector3, region := "ruins") -> void:
-	# Алтарь вместо костра.
-	var altar := _mesh_node(root, "Altar", box(Vector3(2.4, 0.35, 2.4)), dark_stone, Vector3(0.0, 0.18, 0.0))
-	altar.add_child(_make_mesh(box(Vector3(1.6, 0.55, 1.6)), dark_stone, Vector3(0.0, 0.35, 0.0)))
+	# Алтарь: ступени + рунная столешница (2 draw calls, как и раньше).
+	var altar_base := _merge([
+		[box(Vector3(2.40, 0.35, 2.40)), Transform3D(Basis(), Vector3(0.0, 0.18, 0.0))],
+		[box(Vector3(2.82, 0.14, 2.82)), Transform3D(Basis(), Vector3(0.0, 0.07, 0.0))],
+		[box(Vector3(2.10, 0.16, 2.10)), Transform3D(Basis(Vector3.UP, 0.06), Vector3(0.0, 0.43, 0.0))],
+	])
+	var altar := _mesh_node(root, "Altar", altar_base, dark_stone, Vector3.ZERO)
+	var altar_top := _merge([
+		[box(Vector3(1.65, 0.10, 1.65)), Transform3D(Basis(), Vector3(0.0, 0.56, 0.0))],
+		[box(Vector3(1.88, 0.07, 1.88)), Transform3D(Basis(), Vector3(0.0, 0.49, 0.0))],
+	])
+	altar.add_child(_make_mesh(altar_top, runed_stone_material(region), Vector3.ZERO))
 	var altar_fire := Node3D.new()
 	altar_fire.name = "AltarFire"
 	root.add_child(altar_fire)
@@ -1204,9 +1782,7 @@ static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 	flicker.light = light
 	flicker.base_energy = 1.7
 
-	var altar_ring := Fx.ring_node(2.0, Color(rune.r, rune.g, rune.b, 0.45))
-	root.add_child(altar_ring)
-	altar_ring.position = Vector3(0.0, 0.03, 0.0)
+	_magic_ring(root, "AltarEnergy", 4.2, rune, Vector3(0.0, 0.04, 0.0), 0.90)
 
 	# Обломки колонн и наклонённые обелиски.
 	var columns: Array = []
@@ -1218,6 +1794,8 @@ static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 		if pos.length() < 4.0:
 			continue
 		if absf(pos.x) < 4.2 and pos.z < -6.0:
+			continue
+		if _near_pond(region, pos, 1.4):
 			continue
 		var lean := rng.randf_range(-0.35, 0.35)
 		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, lean)
@@ -1232,6 +1810,8 @@ static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 		var sx := 1.0 if rng.randf() < 0.5 else -1.0
 		var sz := 1.0 if rng.randf() < 0.5 else -1.0
 		var pos := Vector3(sx * rng.randf_range(7.0, 17.0), 0.4, sz * rng.randf_range(5.5, 10.5))
+		if _near_pond(region, pos, 1.2):
+			continue
 		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.BACK, PI * 0.5)
 		drums.append(Transform3D(basis.scaled(Vector3(0.9, 0.9, 0.9)), pos))
 	_multi(root, "FallenDrums", drum_mesh(), stone, drums)
@@ -1239,12 +1819,14 @@ static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 	var obelisks: Array = []
 	var obelisk_colors: Array = []
 	var obelisk_rings: Array = []
-	for pos in [Vector3(-15.5, 0.0, 4.0), Vector3(15.5, 0.0, 4.0), Vector3(-15.5, 0.0, -7.0), Vector3(15.5, 0.0, -7.0)]:
+	var obelisk_spots := [Vector3(-15.5, 0.0, 4.0), Vector3(15.5, 0.0, 4.0), Vector3(-15.5, 0.0, -7.0), Vector3(15.5, 0.0, -7.0)]
+	for pos in obelisk_spots:
 		obelisks.append(_transform(pos, rng.randf_range(-0.25, 0.25), 1.0))
-		obelisk_colors.append(Color(0.60, 0.60, 0.64))
+		obelisk_colors.append(Color(0.64, 0.64, 0.68))
 		obelisk_rings.append(_transform(pos + Vector3(0.0, 1.3, 0.0), 0.0, 0.75))
-	_multi(root, "Obelisks", obelisk_mesh(), _vertex_mat(Color(0.68, 0.68, 0.72), region, "stone", 0.34, 0.35), obelisks, obelisk_colors)
+	_multi(root, "Obelisks", obelisk_mesh(), runed_stone_material(region), obelisks, obelisk_colors)
 	_multi(root, "ObeliskRunes", Fx.torus_mesh(1.0), rune_material(rune, 1.1, 0.75), obelisk_rings)
+	_obelisk_energy(root, obelisk_spots, rune, 0.035, 2.20)
 
 	# Один фонарь у ворот (акцентный свет).
 	add_lantern(root, gate_pos + Vector3(-3.2, 0.0, 0.7), rune, true)
@@ -1269,11 +1851,13 @@ static func add_campfire(parent: Node3D, pos: Vector3, region := "camp") -> Node
 	root.position = pos
 
 	var logs: Array = []
-	for i in 4:
-		var ang := TAU * float(i) / 4.0 + 0.3
+	for i in 5:
+		var ang := TAU * float(i) / 5.0 + 0.3
 		var basis := Basis(Vector3.UP, ang) * Basis(Vector3.BACK, deg_to_rad(64.0))
 		logs.append(Transform3D(basis, Vector3(cos(ang) * 0.28, 0.22, sin(ang) * 0.28)))
 	_multi(root, "Logs", cylinder(0.11, 0.13, 1.05, 6), wood_material(region), logs)
+	# Кованый треножник с котелком: 1 draw call, без источника света.
+	_mesh_node(root, "Tripod", tripod_mesh(), metal_material(region), Vector3.ZERO)
 
 	var fire: Color = Color(1.0, 0.56, 0.20) if region == "camp" else p["fire"]
 	var flicker := PropFlicker.new()
@@ -1316,7 +1900,7 @@ static func add_torch(parent: Node3D, pos: Vector3, color: Color, with_light := 
 
 	var sconce := MeshInstance3D.new()
 	sconce.mesh = sconce_mesh()
-	sconce.material_override = cover_material("arena")
+	sconce.material_override = metal_material("arena")
 	sconce.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(sconce)
 

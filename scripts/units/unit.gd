@@ -29,6 +29,11 @@ var hp: float = 100.0
 var mana: float = 0.0
 var alive := true
 var attack_cd := 0.0
+var stun_t := 0.0
+var damage_taken_mult := 1.0
+var _mark_t := 0.0
+var _mark_source: Unit = null
+var _mark_bonus := 0.0
 var target: Unit = null
 var visual_root: Node3D
 var net_id := 0
@@ -55,8 +60,12 @@ var _weapon_l: Node3D
 var _weapon_r: Node3D
 var _leg_l: Node3D
 var _leg_r: Node3D
+var _knee_l: Node3D
+var _knee_r: Node3D
 var _foot_l: Node3D
 var _foot_r: Node3D
+var _elbow_l: Node3D
+var _elbow_r: Node3D
 var _base_rot: Dictionary = {}
 var _base_scale: Dictionary = {}
 var _base_pos: Dictionary = {}
@@ -152,12 +161,19 @@ func _process(delta: float) -> void:
 		return
 	if not alive or visual_root == null:
 		return
+	if stun_t > 0.0:
+		stun_t = maxf(stun_t - delta, 0.0)
+	if _mark_t > 0.0:
+		_mark_t = maxf(_mark_t - delta, 0.0)
 	_anim_t += delta
 	_tick_anim(delta)
 
 
 func _physics_process(delta: float) -> void:
 	if not alive:
+		return
+	if stun_t > 0.0:
+		velocity = Vector3.ZERO
 		return
 	if Game.net_mode == "client":
 		var h := self as Hero
@@ -275,15 +291,20 @@ func _cache_rig() -> void:
 	_weapon_r = _find_node("WeaponR")
 	_leg_l = _find_node("LegL")
 	_leg_r = _find_node("LegR")
+	_knee_l = _find_node("KneeL")
+	_knee_r = _find_node("KneeR")
 	_foot_l = _find_node("FootL")
 	_foot_r = _find_node("FootR")
+	_elbow_l = _find_node("ElbowL")
+	_elbow_r = _find_node("ElbowR")
 
 	_base_rot.clear()
 	_base_scale.clear()
 	_base_pos.clear()
 	var nodes: Array = [
 		_body_pivot, _torso, _head, _cloak, _arm_l, _arm_r,
-		_weapon_l, _weapon_r, _leg_l, _leg_r, _foot_l, _foot_r,
+		_weapon_l, _weapon_r, _leg_l, _leg_r, _knee_l, _knee_r,
+		_foot_l, _foot_r, _elbow_l, _elbow_r,
 	]
 	for n in nodes:
 		if n is Node3D:
@@ -480,6 +501,21 @@ func _animate_limbs() -> void:
 	if _leg_r != null:
 		var rr: Vector3 = _base_rot.get(_leg_r, Vector3.ZERO)
 		_leg_r.rotation = Vector3(rr.x - swing * 0.55, rr.y, rr.z)
+
+	# Колено сгибается только когда нога уходит назад: получается шаг, а не ходули.
+	if _knee_l != null:
+		var kl: Vector3 = _base_rot.get(_knee_l, Vector3.ZERO)
+		_knee_l.rotation = Vector3(kl.x + maxf(0.0, -swing) * 0.70, kl.y, kl.z)
+	if _knee_r != null:
+		var kr: Vector3 = _base_rot.get(_knee_r, Vector3.ZERO)
+		_knee_r.rotation = Vector3(kr.x + maxf(0.0, swing) * 0.70, kr.y, kr.z)
+
+	if _elbow_l != null:
+		var el: Vector3 = _base_rot.get(_elbow_l, Vector3.ZERO)
+		_elbow_l.rotation = Vector3(el.x - maxf(0.0, -swing) * 0.26 - _attack_k * 0.20, el.y, el.z)
+	if _elbow_r != null:
+		var er: Vector3 = _base_rot.get(_elbow_r, Vector3.ZERO)
+		_elbow_r.rotation = Vector3(er.x - maxf(0.0, swing) * 0.26 - _attack_k * 0.34, er.y, er.z)
 
 	if _arm_l != null:
 		var al: Vector3 = _base_rot.get(_arm_l, Vector3.ZERO)
@@ -697,6 +733,28 @@ func _free_after_death() -> void:
 
 # ---------------------------------------------------------------- бой
 
+## Оглушение/остановка времени: юнит не двигается и не кастует.
+func stun(duration: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	stun_t = maxf(stun_t, duration)
+	velocity = Vector3.ZERO
+	_gait = 0.0
+
+
+func is_stunned() -> bool:
+	return stun_t > 0.0
+
+
+## Метка: помеченный враг получает больше урона именно от источника метки.
+func mark_by(source: Unit, duration: float, bonus: float) -> void:
+	if source == null or duration <= 0.0:
+		return
+	_mark_source = source
+	_mark_t = maxf(_mark_t, duration)
+	_mark_bonus = maxf(_mark_bonus, bonus)
+
+
 func take_damage(amount: float, source: Node = null) -> void:
 	if Game.net_mode == "client":
 		return
@@ -704,6 +762,9 @@ func take_damage(amount: float, source: Node = null) -> void:
 		return
 	var damage := amount
 	var crit := false
+	if _mark_t > 0.0 and source == _mark_source:
+		damage *= 1.0 + _mark_bonus
+	damage *= damage_taken_mult
 	if source is Hero:
 		if Game.rng.randf() < 0.12:
 			damage *= 1.5

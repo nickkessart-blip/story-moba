@@ -138,6 +138,163 @@ static func ten_kit() -> Array[AbilityDef]:
 	return out
 
 
+## Варг: берсерк с двуручным мечом, по мотивам Guts. Тяжёлый, но с рывком.
+static func varg_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Разрубающий взмах", "Q", AbilityDef.CastType.GROUND_AOE, 5.0, 25.0, 70.0, 5.0, 3.0, Color(1.0, 0.42, 0.30)))
+	out.append(_ability(&"w", "Стальная воля", "W", AbilityDef.CastType.SELF, 14.0, 40.0, 60.0, 0.0, 3.2, Color(0.85, 0.30, 0.28)))
+	out.append(_ability(&"e", "Волчий рывок", "E", AbilityDef.CastType.DASH, 9.0, 25.0, 0.0, 6.5, 0.0, Color(0.95, 0.86, 0.70)))
+	out.append(_ability(&"r", "Берсерк", "R", AbilityDef.CastType.SELF, 26.0, 90.0, 130.0, 0.0, 4.2, Color(0.95, 0.20, 0.16), 6))
+	return out
+
+
+static func varg() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"varg"
+	h.display_name = "Варг"
+	h.max_hp = 950.0
+	h.max_mana = 200.0
+	h.move_speed = 5.2
+	h.attack_range = 2.4
+	h.attack_damage = 52.0
+	h.attack_interval = 1.0
+	h.ranged = false
+	h.body_color = Color(0.56, 0.48, 0.50)
+	h.abilities = varg_kit()
+	return h
+
+
+## Ткач: паутинный мобильный убийца. Уникальное: метка паутины (+25% урона).
+static func tkach_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Паутина", "Q", AbilityDef.CastType.GROUND_AOE, 4.0, 25.0, 40.0, 8.0, 2.2, Color(0.82, 0.92, 1.0)))
+	out.append(_ability(&"w", "Веб-рывок", "W", AbilityDef.CastType.DASH, 8.0, 25.0, 0.0, 7.0, 0.0, Color(0.7, 0.9, 1.0)))
+	out.append(_ability(&"e", "Паучье чутьё", "E", AbilityDef.CastType.SELF, 12.0, 35.0, 80.0, 0.0, 2.4, Color(0.9, 0.97, 1.0)))
+	out.append(_ability(&"r", "Кокон", "R", AbilityDef.CastType.GROUND_AOE, 24.0, 80.0, 60.0, 7.0, 3.2, Color(0.75, 0.88, 1.0), 6))
+	return out
+
+
+## Багряный: вампир-аристократ. Уникальное: остановка времени и вампиризм.
+static func bagram_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Кровавый шип", "Q", AbilityDef.CastType.PROJECTILE, 3.5, 20.0, 55.0, 9.0, 0.5, Color(0.95, 0.25, 0.35)))
+	out.append(_ability(&"w", "Испить", "W", AbilityDef.CastType.SELF, 12.0, 35.0, 90.0, 0.0, 2.6, Color(0.85, 0.2, 0.3)))
+	out.append(_ability(&"e", "Послеобраз", "E", AbilityDef.CastType.DASH, 8.0, 20.0, 0.0, 6.0, 0.0, Color(0.95, 0.55, 0.45)))
+	out.append(_ability(&"r", "Остановка времени", "R", AbilityDef.CastType.SELF, 26.0, 90.0, 40.0, 0.0, 4.0, Color(1.0, 0.85, 0.45), 6))
+	return out
+
+
+## Звёздный: стенд-боец. Уникальное: эхо стенда повторяет атаки.
+static func zvezdny_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "ОРА-ОРА", "Q", AbilityDef.CastType.GROUND_AOE, 4.5, 25.0, 65.0, 4.0, 2.2, Color(0.75, 0.55, 1.0)))
+	out.append(_ability(&"w", "Звёздный палец", "W", AbilityDef.CastType.PROJECTILE, 6.0, 25.0, 60.0, 8.0, 0.5, Color(0.65, 0.45, 1.0)))
+	out.append(_ability(&"e", "Стенд-рывок", "E", AbilityDef.CastType.DASH, 8.0, 20.0, 0.0, 6.0, 0.0, Color(0.85, 0.75, 1.0)))
+	out.append(_ability(&"r", "Эхо стенда", "R", AbilityDef.CastType.SELF, 24.0, 80.0, 50.0, 0.0, 2.0, Color(0.7, 0.45, 1.0), 6))
+	return out
+
+
+## Ассасин: скрытые клинки. Уникальное: казнь цели с низким HP.
+static func assassin_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Скрытый клинок", "Q", AbilityDef.CastType.PROJECTILE, 3.0, 20.0, 70.0, 4.5, 0.4, Color(0.92, 0.9, 0.82)))
+	out.append(_ability(&"w", "Прыжок веры", "W", AbilityDef.CastType.DASH, 7.0, 20.0, 0.0, 6.5, 0.0, Color(0.88, 0.86, 0.8)))
+	out.append(_ability(&"e", "Парирование", "E", AbilityDef.CastType.SELF, 11.0, 30.0, 70.0, 0.0, 2.2, Color(0.95, 0.7, 0.6)))
+	out.append(_ability(&"r", "Приговор", "R", AbilityDef.CastType.SELF, 22.0, 70.0, 120.0, 0.0, 3.0, Color(0.9, 0.2, 0.2), 6))
+	return out
+
+
+## Лис: ниндзя с теневым клоном. Уникальное: следующая способность кастуется дважды.
+static func lis_kit() -> Array[AbilityDef]:
+	var out: Array[AbilityDef] = []
+	out.append(_ability(&"q", "Кунай", "Q", AbilityDef.CastType.PROJECTILE, 3.0, 18.0, 50.0, 9.0, 0.4, Color(0.95, 0.7, 0.25)))
+	out.append(_ability(&"w", "Спираль", "W", AbilityDef.CastType.GROUND_AOE, 8.0, 35.0, 55.0, 7.0, 2.6, Color(1.0, 0.55, 0.2)))
+	out.append(_ability(&"e", "Теневой клон", "E", AbilityDef.CastType.SELF, 14.0, 30.0, 0.0, 0.0, 0.0, Color(0.6, 0.8, 1.0)))
+	out.append(_ability(&"r", "Расенган", "R", AbilityDef.CastType.SELF, 22.0, 80.0, 120.0, 0.0, 3.2, Color(0.5, 0.85, 1.0), 6))
+	return out
+
+
+static func tkach() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"tkach"
+	h.display_name = "Ткач"
+	h.max_hp = 560.0
+	h.max_mana = 260.0
+	h.move_speed = 6.1
+	h.attack_range = 2.2
+	h.attack_damage = 50.0
+	h.attack_interval = 0.8
+	h.ranged = false
+	# Нейтральный тинт: красно-синие панели костюма заданы вершинными цветами и не сливаются с врагами.
+	h.body_color = Color(0.86, 0.88, 0.96)
+	h.abilities = tkach_kit()
+	return h
+
+
+static func bagram() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"bagram"
+	h.display_name = "Багряный"
+	h.max_hp = 620.0
+	h.max_mana = 320.0
+	h.move_speed = 5.4
+	h.attack_range = 2.2
+	h.attack_damage = 46.0
+	h.attack_interval = 0.85
+	h.ranged = false
+	h.body_color = Color(0.85, 0.72, 0.48)
+	h.abilities = bagram_kit()
+	return h
+
+
+static func zvezdny() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"zvezdny"
+	h.display_name = "Звёздный"
+	h.max_hp = 680.0
+	h.max_mana = 280.0
+	h.move_speed = 5.5
+	h.attack_range = 2.3
+	h.attack_damage = 52.0
+	h.attack_interval = 0.85
+	h.ranged = false
+	h.body_color = Color(0.30, 0.34, 0.62)
+	h.abilities = zvezdny_kit()
+	return h
+
+
+static func assassin() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"assassin"
+	h.display_name = "Ассасин"
+	h.max_hp = 520.0
+	h.max_mana = 240.0
+	h.move_speed = 6.3
+	h.attack_range = 2.2
+	h.attack_damage = 55.0
+	h.attack_interval = 0.75
+	h.ranged = false
+	h.body_color = Color(0.88, 0.86, 0.80)
+	h.abilities = assassin_kit()
+	return h
+
+
+static func lis() -> HeroDef:
+	var h := HeroDef.new()
+	h.id = &"lis"
+	h.display_name = "Лис"
+	h.max_hp = 600.0
+	h.max_mana = 260.0
+	h.move_speed = 6.0
+	h.attack_range = 2.2
+	h.attack_damage = 48.0
+	h.attack_interval = 0.8
+	h.ranged = false
+	h.body_color = Color(0.92, 0.52, 0.16)
+	h.abilities = lis_kit()
+	return h
+
+
 static func mira() -> HeroDef:
 	var h := HeroDef.new()
 	h.id = &"mira"
@@ -187,7 +344,10 @@ static func ten() -> HeroDef:
 
 
 static func hero_list() -> Array[String]:
-	return ["atlas", "kenta", "rin", "mira", "grom", "ten"]
+	return [
+		"atlas", "kenta", "rin", "mira", "grom", "ten", "varg",
+		"tkach", "bagram", "zvezdny", "assassin", "lis",
+	]
 
 
 static func hero_by_id(id: String) -> HeroDef:
@@ -202,6 +362,18 @@ static func hero_by_id(id: String) -> HeroDef:
 			return grom()
 		"ten":
 			return ten()
+		"varg":
+			return varg()
+		"tkach":
+			return tkach()
+		"bagram":
+			return bagram()
+		"zvezdny":
+			return zvezdny()
+		"assassin":
+			return assassin()
+		"lis":
+			return lis()
 		_:
 			return atlas()
 
@@ -210,14 +382,45 @@ static func skin_count() -> int:
 	return 3
 
 
+const SKIN_NAMES := {
+	"atlas": ["Стальной", "Пепельный"],
+	"kenta": ["Школа Волка", "Лунный клинок"],
+	"rin": ["Алый пилот", "Ночной прицел"],
+	"mira": ["Тёплый свет", "Холодный хор"],
+	"grom": ["Золотой кузнец", "Угольный молот"],
+	"ten": ["Тень разлома", "Багровый шёпот"],
+	"varg": ["Чёрный меч", "Волчья ярость"],
+	"tkach": ["Алый ткач", "Ночная паутина"],
+	"bagram": ["Золотой вампир", "Кровавая луна"],
+	"zvezdny": ["Звёздный стенд", "Фиолетовое эхо"],
+	"assassin": ["Белое братство", "Призрак Венеции"],
+	"lis": ["Оранжевый лис", "Лунный клон"],
+}
+
+
 static func skin_name(id: String, index: int) -> String:
+	if index <= 0:
+		return "Стандарт"
+	var names: Array = SKIN_NAMES.get(id, ["Светлый", "Тёмный"])
+	return str(names[(index - 1) % maxi(names.size(), 1)])
+
+
+## 2 скина + стандарт. Меняют тело, свечение и цвет VFX, а не только оттенок.
+static func skin_palette(id: String, index: int) -> Dictionary:
+	var base: Color = hero_by_id(id).body_color
+	var body := base
+	var accent := Color(0.66, 0.86, 1.0)
+	var vfx := Color(0.70, 0.86, 1.0)
 	match index % 3:
 		1:
-			return "Светлый"
+			body = base.lightened(0.22).lerp(Color(0.92, 0.86, 0.70), 0.18)
+			accent = Color(1.0, 0.78, 0.38)
+			vfx = Color(1.0, 0.70, 0.30)
 		2:
-			return "Тёмный"
-		_:
-			return "Стандарт"
+			body = base.darkened(0.28).lerp(Color(0.46, 0.30, 0.68), 0.22)
+			accent = Color(0.62, 0.96, 0.92)
+			vfx = Color(0.45, 0.90, 1.0)
+	return {"body": body, "accent": accent, "vfx": vfx, "name": skin_name(id, index)}
 
 
 static func _relic(id: String, title: String, description: String, kind: RelicDef.Kind, value: float) -> RelicDef:
@@ -308,14 +511,7 @@ static func _item(id: String, title: String, description: String, slot: ItemDef.
 
 
 static func skin_color(id: String, index: int) -> Color:
-	var base: Color = hero_by_id(id).body_color
-	match index % 3:
-		1:
-			return base.lightened(0.22)
-		2:
-			return base.darkened(0.3)
-		_:
-			return base
+	return skin_palette(id, index)["body"]
 
 
 ## Совместимость: команда 0 — Атлас, команда 1 — Кэнта.

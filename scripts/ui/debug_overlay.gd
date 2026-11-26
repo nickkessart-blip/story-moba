@@ -7,6 +7,7 @@ extends CanvasLayer
 ## после BENCH_WARMUP секунд считает отдельную «прогретую» статистику.
 
 var _label: Label
+var _panel: Panel
 var _timer := 0.0
 
 var _bench_left := -1.0
@@ -29,16 +30,22 @@ var _warm_max_dc := 0
 
 func _ready() -> void:
 	layer = 20
+	_panel = Panel.new()
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.position = Vector2(930, 648)
+	_panel.size = Vector2(260, 40)
+	_panel.add_theme_stylebox_override("panel", UiStyle.panel("debug"))
+	add_child(_panel)
+
 	_label = Label.new()
-	_label.position = Vector2(930, 648)
-	_label.add_theme_font_size_override("font_size", 10)
-	_label.add_theme_color_override("font_color", Color(0.45, 0.47, 0.5))
-	_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	_label.add_theme_constant_override("shadow_offset_x", 1)
-	_label.add_theme_constant_override("shadow_offset_y", 1)
-	add_child(_label)
+	_label.position = Vector2(7, 4)
+	_label.add_theme_font_size_override("font_size", 11)
+	UiStyle.apply_label(_label, "caption")
+	_panel.add_child(_label)
+	_fit_panel()
 	if OS.get_environment("HIDE_DEBUG") == "1":
 		_label.visible = false
+		_panel.visible = false
 
 	var seconds := OS.get_environment("BENCH_SECONDS")
 	if seconds != "":
@@ -72,6 +79,7 @@ func _process(delta: float) -> void:
 	elif Game.net_mode == "host":
 		text += "\nNET host peers %d snaps %d/s" % [Net.peer_count(), Net.snapshots_sent]
 	_label.text = text
+	_fit_panel()
 
 	if _bench_left > 0.0:
 		_bench_left -= 0.25
@@ -113,6 +121,16 @@ func _process(delta: float) -> void:
 			get_tree().quit()
 
 
+func _fit_panel() -> void:
+	if _label == null or _panel == null:
+		return
+	var wanted := _label.get_minimum_size()
+	_label.size = wanted
+	_panel.size = Vector2(maxf(wanted.x + 14.0, 150.0), maxf(wanted.y + 8.0, 44.0))
+	_panel.position = Vector2(1280.0 - 8.0 - _panel.size.x, 720.0 - 8.0 - _panel.size.y)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
 		_label.visible = not _label.visible
+		_panel.visible = _label.visible

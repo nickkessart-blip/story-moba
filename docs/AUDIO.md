@@ -2,11 +2,17 @@
 
 ## Происхождение
 
-Все фоновые треки — собственный процедурный синтез автора. Исходники взяты из
-репозитория автора [nickkessart-blip/Triglav](https://github.com/nickkessart-blip/Triglav),
-каталог `assets/music/` (сборка v11.0.0, коммит `2d9a60c6`). Музыка синтезирована
-генератором `tools/compose_music.py` того же репозитория: аддитивный синтез без
-сэмплов, детерминированный результат, 16 тактов на трек.
+Фоновые треки v2 — собственный процедурный синтез проекта: `tools/gen_music_v2.py`
+(Python 3 + numpy, стандартный `wave`, без ffmpeg и сэмплов). Ориентир настроения —
+атмосферный тёмный русский хип-хоп/трэп 2014+ (в духе ATL): глубокий 808, полутарный
+бит, разреженные колокола и пэды, винил и дождь. Мелодии и партии оригинальные,
+чужие треки не используются и не цитируются. Треки бесшовно зациклены (сшивка хвоста
+с началом) и лежат в `assets/audio/music_v2/`.
+
+Старые треки из [nickkessart-blip/Triglav](https://github.com/nickkessart-blip/Triglav)
+(`assets/audio/music/*.mp3`) оставлены в репозитории как архив и больше не играют.
+Стингеры `victory.wav` и `defeat.wav` синтезированы локально скриптом
+`tools/gen_stingers.py`.
 
 Стингеры `victory.wav` и `defeat.wav` синтезированы локально скриптом
 `tools/gen_stingers.py` (Python 3 + numpy, стандартный модуль `wave`, без ffmpeg).
@@ -20,18 +26,18 @@
 
 | Трек | Файл | Контекст | Длительность | BPM | Trim |
 |---|---|---|---:|---:|---:|
-| `menu` | `assets/audio/music/menu.mp3` | главное меню | 53.3 с | 72 | -1.0 dB |
-| `camp` | `assets/audio/music/camp.mp3` | лагерь, `play_hub()` | 50.5 с | 76 | -0.5 dB |
-| `ruins` | `assets/audio/music/ruins.mp3` | руины, `play_hub(true)` | 64.0 с | 60 | -1.5 dB |
-| `battle_forest` | `assets/audio/music/battle_forest.mp3` | `prologue`, `tutorial`, `defense`, `escort` | 36.9 с | 104 | +0.5 dB |
-| `battle_stone` | `assets/audio/music/battle_stone.mp3` | `siege`, `warden` | 40.0 с | 96 | 0.0 dB |
-| `battle_swamp` | `assets/audio/music/battle_swamp.mp3` | `oracle` | 45.7 с | 84 | -1.0 dB |
-| `battle_ice` | `assets/audio/music/battle_ice.mp3` | `colossus` | 34.3 с | 112 | +1.0 dB |
-| `boss` | `assets/audio/music/boss.mp3` | сигнал `EventBus.boss_engaged` | 30.0 с | 128 | +1.5 dB |
-| `ritual` | `assets/audio/music/ritual.mp3` | миссия `ritual` | 59.1 с | 65 | -1.0 dB |
+| `menu` | `assets/audio/music_v2/menu.wav` | главное меню | 22.5 с | 128 | -1.0 dB |
+| `camp` | `assets/audio/music_v2/camp.wav` | лагерь, `play_hub()` | 24.0 с | 120 | -0.5 dB |
+| `ruins` | `assets/audio/music_v2/ruins.wav` | руины, `play_hub(true)` | 26.7 с | 108 | -1.5 dB |
+| `battle_forest` | `assets/audio/music_v2/battle_forest.wav` | `prologue`, `tutorial`, `defense`, `escort` | 20.0 с | 144 | +0.5 dB |
+| `battle_stone` | `assets/audio/music_v2/battle_stone.wav` | `siege`, `warden` | 20.9 с | 138 | 0.0 dB |
+| `battle_swamp` | `assets/audio/music_v2/battle_swamp.wav` | `oracle` | 21.8 с | 132 | -1.0 dB |
+| `battle_ice` | `assets/audio/music_v2/battle_ice.wav` | `colossus` | 19.7 с | 146 | +1.0 dB |
+| `boss` | `assets/audio/music_v2/boss.wav` | сигнал `EventBus.boss_engaged` | 19.2 с | 150 | +1.5 dB |
+| `ritual` | `assets/audio/music_v2/ritual.wav` | миссия `ritual` | 24.4 с | 118 | -1.0 dB |
 
-Все MP3 — 128 kbps, 44.1 kHz. Длительности совпадают с `score.json` генератора.
-Размеры файлов: 481–1025 КБ (см. каталог `assets/audio/music`).
+WAV: 16-bit mono, 22.05 kHz, RMS ≈ −14 dBFS, пик −0.9 dBFS. Плейлист зацикливается
+через `AudioStreamWAV.LOOP_FORWARD` в `Music._configure_loop()`. Размеры 0.7–1.1 МБ.
 
 Маршрутизация миссий задана в `MISSION_TRACKS` внутри `scripts/core/music.gd`.
 Неизвестный `mission_id` безопасно откатывается на `battle_forest`.
