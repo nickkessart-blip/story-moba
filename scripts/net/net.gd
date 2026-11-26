@@ -13,7 +13,9 @@ const PORT := 27015
 
 var is_host := false
 var in_game := false
+var epoch := 0
 var _started_peers: Dictionary = {}
+var _last_action_ms: Dictionary = {}
 var _next_id := 0
 var _units: Dictionary = {}
 var _last_seen: Dictionary = {}
@@ -38,6 +40,7 @@ func host_game(max_players := 4) -> Error:
 		return err
 	multiplayer.multiplayer_peer = peer
 	is_host = true
+	epoch += 1
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	print("NET host on %d" % PORT)
@@ -63,6 +66,7 @@ func leave() -> void:
 	is_host = false
 	in_game = false
 	_started_peers.clear()
+	_last_action_ms.clear()
 	Game.net_mode = "solo"
 
 
@@ -132,12 +136,12 @@ func _send_snapshot() -> void:
 			])
 	if data.is_empty():
 		return
-	rpc_snapshot.rpc(data)
+	rpc_snapshot.rpc(data, epoch)
 
 
 @rpc("authority", "call_remote", "unreliable", 2)
-func rpc_snapshot(data: Array) -> void:
-	if is_host:
+func rpc_snapshot(data: Array, match_epoch: int) -> void:
+	if is_host or match_epoch != epoch:
 		return
 	if data.size() != _last_count:
 		_last_count = data.size()
@@ -191,30 +195,30 @@ func broadcast_action(action: String, data: Array) -> void:
 func broadcast_spawn(id: int, kind: String, team: int, pos: Vector3, tier: float) -> void:
 	if not is_host or multiplayer.multiplayer_peer == null:
 		return
-	rpc_spawn.rpc(id, kind, team, pos, tier)
+	rpc_spawn.rpc(id, kind, team, pos, tier, epoch)
 
 
 func broadcast_despawn(id: int) -> void:
 	if not is_host or multiplayer.multiplayer_peer == null:
 		return
-	rpc_despawn.rpc(id)
+	rpc_despawn.rpc(id, epoch)
 
 
 func broadcast_stage(index: int, total: int, title: String, hint: String) -> void:
 	if not is_host or multiplayer.multiplayer_peer == null:
 		return
-	rpc_stage.rpc(index, total, title, hint)
+	rpc_stage.rpc(index, total, title, hint, epoch)
 
 
 func broadcast_finish(winner: int) -> void:
 	if not is_host or multiplayer.multiplayer_peer == null:
 		return
-	rpc_finish.rpc(winner)
+	rpc_finish.rpc(winner, epoch)
 
 
 @rpc("authority", "call_remote", "reliable")
-func rpc_spawn(id: int, kind: String, team: int, pos: Vector3, tier: float) -> void:
-	if is_host:
+func rpc_spawn(id: int, kind: String, team: int, pos: Vector3, tier: float, match_epoch: int) -> void:
+	if is_host or match_epoch != epoch:
 		return
 	var unit := UnitFactory.make(kind, team, tier)
 	unit.net_id = id
@@ -226,8 +230,8 @@ func rpc_spawn(id: int, kind: String, team: int, pos: Vector3, tier: float) -> v
 
 
 @rpc("authority", "call_remote", "reliable")
-func rpc_despawn(id: int) -> void:
-	if is_host:
+func rpc_despawn(id: int, match_epoch: int) -> void:
+	if is_host or match_epoch != epoch:
 		return
 	var unit := unit_by_id(id)
 	if unit != null and not (unit is Hero):
@@ -235,7 +239,9 @@ func rpc_despawn(id: int) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func rpc_stage(index: int, total: int, title: String, hint: String) -> void:
+func rpc_stage(index: int, total: int, title: String, hint: String, match_epoch: int) -> void:
+	if match_epoch != epoch:
+		return
 	print("NET stage %d/%d: %s" % [index + 1, total, title])
 	EventBus.encounter_stage.emit(index, total, title)
 	if hint != "":
@@ -243,23 +249,36 @@ func rpc_stage(index: int, total: int, title: String, hint: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func rpc_finish(winner: int) -> void:
+func rpc_finish(winner: int, match_epoch: int) -> void:
+	if match_epoch != epoch:
+		return
 	Game.end_match(winner)
 
 
 @rpc("any_peer", "call_remote", "reliable", 1)
 func rpc_action(_sender: int, action: String, data: Array) -> void:
-	action_received.emit(multiplayer.get_remote_sender_id(), action, data)
+	if action not in ["move", "cast", "attack", "stop"]:
+		return
+	if data.size() > 4:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var now := Time.get_ticks_msec()
+	if now - int(_last_action_ms.get(peer, 0)) < 16:
+		return
+	_last_action_ms[peer] = now
+	action_received.emit(peer, action, data)
 
 
 @rpc("authority", "call_remote", "reliable")
-func rpc_start(mission: String, seed: int, host_hero: String, client_hero: String) -> void:
+func rpc_start(mission: String, seed: int, host_hero: String, client_hero: String, match_epoch: int) -> void:
 	Game.net_mode = "client"
 	Game.selected_mission_id = mission
 	Game.net_seed = seed
 	Game.host_hero = host_hero
 	Game.client_hero = client_hero
+	Game.net_epoch = match_epoch
 	Game.continue_from_save = false
+	epoch = match_epoch
 	get_tree().change_scene_to_file("res://main.tscn")
 
 
@@ -267,15 +286,23 @@ func send_start(peer_id: int) -> void:
 	if _started_peers.has(peer_id):
 		return
 	_started_peers[peer_id] = true
-	rpc_start.rpc_id(peer_id, Game.selected_mission_id, Game.net_seed, Game.host_hero, Game.client_hero)
+	rpc_start.rpc_id(peer_id, Game.selected_mission_id, Game.net_seed, Game.host_hero, Game.client_hero, epoch)
+
+
+func restart_all() -> void:
+	epoch += 1
+	_started_peers.clear()
+	Game.net_epoch = epoch
+	for id in multiplayer.get_peers():
+		send_start(id)
+	get_tree().reload_current_scene()
 
 
 func _on_peer_connected(id: int) -> void:
 	print("NET peer joined %d" % id)
 	peer_joined.emit(id)
 	if Game.net_mode == "host" and in_game:
-		send_start(id)
-		get_tree().reload_current_scene()
+		restart_all()
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -296,6 +323,8 @@ func _on_connection_failed() -> void:
 
 func _on_server_disconnected() -> void:
 	print("NET server disconnected")
+	Game.net_mode = "solo"
+	get_tree().change_scene_to_file("res://menu.tscn")
 
 
 func _dev_host() -> void:
@@ -306,6 +335,7 @@ func _dev_host() -> void:
 	Game.net_seed = 424242
 	Game.host_hero = "atlas"
 	Game.client_hero = "rin"
+	Game.net_epoch = epoch
 	get_tree().change_scene_to_file("res://main.tscn")
 	await get_tree().create_timer(25.0).timeout
 	print("NET host done")

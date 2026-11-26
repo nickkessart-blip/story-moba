@@ -23,6 +23,7 @@ func _ready() -> void:
 	EventBus.unit_died.connect(_on_unit_grant_xp)
 	EventBus.hero_leveled.connect(_on_hero_leveled)
 	Net.action_received.connect(_on_net_action)
+	Net.peer_left.connect(_on_peer_left)
 	_spawn_encounter()
 	_build_hud()
 	Net.mark_in_game()
@@ -242,6 +243,12 @@ func _on_net_action(sender: int, action: String, data: Array) -> void:
 	var hero: Hero = player if sender == 1 else player2
 	if hero != null and is_instance_valid(hero):
 		hero.apply_net_action(action, data)
+
+
+func _on_peer_left(_id: int) -> void:
+	if Game.net_mode == "host" and player2 != null:
+		player2.queue_free()
+		player2 = null
 
 
 func _build_hud() -> void:

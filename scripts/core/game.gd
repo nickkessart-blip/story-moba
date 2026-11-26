@@ -11,6 +11,7 @@ var selected_hero_id := "atlas"
 var selected_mission_id := "prologue"
 var net_mode := "solo"
 var net_seed := 1
+var net_epoch := 0
 var host_hero := "atlas"
 var client_hero := "rin"
 var rng := RandomNumberGenerator.new()

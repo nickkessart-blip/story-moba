@@ -161,6 +161,7 @@ func _on_coop_host() -> void:
 	Game.net_seed = randi()
 	Game.host_hero = Game.selected_hero_id
 	Game.client_hero = "rin" if Game.host_hero != "rin" else "atlas"
+	Game.net_epoch = Net.epoch
 	get_tree().change_scene_to_file("res://main.tscn")
 
 
