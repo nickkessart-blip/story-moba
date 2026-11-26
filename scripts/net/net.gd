@@ -19,6 +19,7 @@ var _units: Dictionary = {}
 var _last_seen: Dictionary = {}
 var _snap_acc := 0.0
 var _cleanup_acc := 0.0
+var _snap_logged := false
 
 
 func _ready() -> void:
@@ -74,6 +75,7 @@ func reset_ids() -> void:
 	_next_id = 0
 	_units.clear()
 	_last_seen.clear()
+	_snap_logged = false
 
 
 func next_unit_id() -> int:
@@ -128,6 +130,9 @@ func _send_snapshot() -> void:
 func rpc_snapshot(data: Array) -> void:
 	if is_host:
 		return
+	if not _snap_logged:
+		_snap_logged = true
+		print("NET snapshot units=%d" % data.size())
 	var now := Time.get_ticks_msec()
 	for rec in data:
 		var id := int(rec[0])
