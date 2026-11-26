@@ -254,6 +254,8 @@ func _on_peer_left(_id: int) -> void:
 
 
 func _on_match_ended_progress(winner: int) -> void:
+	if winner == 0 and Game.selected_mission_id == Game.quest_mission:
+		Game.quest_mission = ""
 	Progress.record(
 		Game.selected_mission_id,
 		"victory" if winner == 0 else "defeat",

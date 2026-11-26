@@ -108,7 +108,13 @@ func _spawn_pylons() -> void:
 		add_child(label)
 		label.global_position = pos + Vector3(0.0, 3.0, 0.0)
 
-		_pylons.append({"id": id, "pos": pos, "label": label})
+		_pylons.append({"id": id, "pos": pos, "label": label, "crystal": crystal, "color": color})
+
+		var quest_ring := Fx.ring_node(1.2, Color(0.95, 0.8, 0.4, 0.6))
+		add_child(quest_ring)
+		quest_ring.global_position = pos + Vector3(0.0, 0.03, 0.0)
+		quest_ring.visible = false
+		_pylons[_pylons.size() - 1]["ring"] = quest_ring
 
 
 func _spawn_campfire() -> void:
@@ -230,6 +236,8 @@ func _talk() -> void:
 	get_tree().paused = true
 	dlg.finished.connect(func() -> void:
 		get_tree().paused = false
+		Game.quest_mission = _next_mission()
+		_refresh_quest()
 		_update_status()
 	)
 	dlg.play(Catalog.dialogue_npc(_next_mission()))
@@ -279,12 +287,26 @@ func _build_ui() -> void:
 	root.add_child(_prompt)
 
 
+func _refresh_quest() -> void:
+	for pylon in _pylons:
+		var active: bool = pylon["id"] == Game.quest_mission
+		var crystal: MeshInstance3D = pylon["crystal"]
+		var label: Label3D = pylon["label"]
+		var ring: MeshInstance3D = pylon["ring"]
+		crystal.scale = Vector3(1.4, 1.4, 1.4) if active else Vector3.ONE
+		label.modulate = Color(1.0, 0.85, 0.4) if active else pylon["color"]
+		ring.visible = active
+
+
 func _update_status() -> void:
 	var done := 0
 	for id in _missions:
 		if Progress.completed(id):
 			done += 1
-	_status.text = "Пройдено миссий: %d / %d · всего %d" % [done, _missions.size(), Progress.completed_count()]
+	var text := "Пройдено миссий: %d / %d · всего %d" % [done, _missions.size(), Progress.completed_count()]
+	if Game.quest_mission != "":
+		text += " · задание: %s" % Catalog.mission_title(Game.quest_mission)
+	_status.text = text
 
 
 func _process(_delta: float) -> void:
@@ -319,7 +341,10 @@ func _process(_delta: float) -> void:
 			"":
 				pass
 			_:
-				_prompt.text = "Пробел — начать: %s" % Catalog.mission_title(near)
+				var title := Catalog.mission_title(near)
+				if near == Game.quest_mission:
+					title = "Задание: " + title
+				_prompt.text = "Пробел — начать: %s" % title
 
 
 func _unhandled_input(event: InputEvent) -> void:
