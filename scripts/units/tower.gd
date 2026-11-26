@@ -7,11 +7,11 @@ var _retarget := 0.0
 
 
 func _ready() -> void:
-	max_hp = 1400.0
+	max_hp = 1900.0
 	move_speed = 0.0
-	attack_range = 9.0
-	attack_damage = 65.0
-	attack_interval = 1.2
+	attack_range = 9.5
+	attack_damage = 75.0
+	attack_interval = 1.35
 	body_height = 3.4
 	body_radius = 0.9
 	xp_reward = 200.0

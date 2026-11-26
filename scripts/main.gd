@@ -18,9 +18,12 @@ func _ready() -> void:
 	EventBus.encounter_stage.connect(_on_stage_checkpoint)
 	EventBus.encounter_finished.connect(_on_encounter_done)
 	EventBus.unit_died.connect(_on_unit_grant_xp)
+	EventBus.hero_leveled.connect(_on_hero_leveled)
 	_spawn_encounter()
 	_build_hud()
 	Game.start_match()
+	Telemetry.begin(Game.selected_mission_id, Game.selected_hero_id)
+	Telemetry.event("start", {"mission": Game.selected_mission_id, "hero": Game.selected_hero_id})
 
 	var bench := OS.get_environment("BENCH_UNITS")
 	if bench != "":
@@ -134,6 +137,8 @@ func _load_checkpoint() -> void:
 
 
 func _on_stage_checkpoint(index: int, _total: int, title: String) -> void:
+	Telemetry.event("stage", {"index": index, "title": title})
+	Telemetry.flush("running")
 	SaveGame.write({
 		"stage": index,
 		"mission": Game.selected_mission_id,
@@ -145,6 +150,8 @@ func _on_stage_checkpoint(index: int, _total: int, title: String) -> void:
 
 
 func _on_encounter_done() -> void:
+	Telemetry.event("victory", {})
+	Telemetry.finish("victory")
 	SaveGame.clear()
 	Game.continue_from_save = false
 
@@ -154,12 +161,28 @@ func _on_unit_grant_xp(unit: Node, _killer: Node) -> void:
 	if not (unit is Unit):
 		return
 	var dead := unit as Unit
+	if dead == player:
+		Telemetry.event("player_death", {})
 	if dead.xp_reward <= 0.0:
 		return
+	var kind := "unit"
+	if dead is Boss:
+		kind = "boss"
+	elif dead is Minion:
+		kind = "minion"
+	elif dead is Tower:
+		kind = "tower"
+	elif dead is Hero:
+		kind = "hero"
+	Telemetry.event("kill", {"kind": kind, "team": dead.team, "xp": dead.xp_reward})
 	for h in [player, enemy]:
 		if h != null and is_instance_valid(h) and h.alive and h.team != dead.team:
 			if h.global_position.distance_to(dead.global_position) <= 18.0:
 				h.gain_xp(dead.xp_reward)
+
+
+func _on_hero_leveled(hero: Node, level: int) -> void:
+	Telemetry.event("level", {"level": level, "player": hero == player})
 
 
 func _build_hud() -> void:
@@ -181,6 +204,11 @@ func _spawn_bench_units(count: int) -> void:
 		m.global_position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
 		m.max_hp = 100000.0
 		m.hp = 100000.0
+
+
+func _exit_tree() -> void:
+	MatLib.clear_cache()
+	Fx.clear_cache()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -56,3 +56,7 @@ static func ring(parent: Node, point: Vector3, radius: float, color: Color, dura
 ## Короткая вспышка попадания.
 static func flash(parent: Node, point: Vector3, color: Color) -> void:
 	ring(parent, point, 0.55, color, 0.16)
+
+
+static func clear_cache() -> void:
+	_torus_cache.clear()

@@ -26,3 +26,7 @@ static func billboard(color: Color) -> StandardMaterial3D:
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.billboard_keep_scale = true
 	return m
+
+
+static func clear_cache() -> void:
+	_cache.clear()
