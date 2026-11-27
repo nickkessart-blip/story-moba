@@ -73,6 +73,7 @@ func _ready() -> void:
 	_portrait.custom_minimum_size = Vector2(116, 116)
 	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_portrait.material = UiStyle.paint_material()
 	_portrait_frame.add_child(_portrait)
 
 	var box := VBoxContainer.new()

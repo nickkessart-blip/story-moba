@@ -50,12 +50,7 @@ func _build_ui() -> void:
 	add_child(layer)
 
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.07, 0.09, 0.94)
-	style.border_color = Color(0.85, 0.7, 0.3, 0.7)
-	style.set_border_width_all(2)
-	style.set_content_margin_all(14)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UiStyle.panel("menu"))
 	layer.add_child(panel)
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(360, 0)
@@ -67,7 +62,7 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.text = "ГИМНАЗИЯ БОССА"
 	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	UiStyle.apply_label(title, "gold")
 	box.add_child(title)
 
 	_slider(box, "radius", "Радиус слэма", 2.0, 8.0, boss.slam_radius)
@@ -77,6 +72,7 @@ func _build_ui() -> void:
 	var reset := Button.new()
 	reset.text = "Сбросить бой"
 	reset.custom_minimum_size = Vector2(0, 34)
+	UiStyle.apply_button(reset)
 	reset.pressed.connect(_reset)
 	box.add_child(reset)
 
@@ -84,7 +80,7 @@ func _build_ui() -> void:
 	hint.text = "Игрок неуязвим. Босс не умирает. Крути слайдеры и смотри телеграф."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
+	UiStyle.apply_label(hint, "muted")
 	box.add_child(hint)
 
 
@@ -96,6 +92,7 @@ func _slider(parent: VBoxContainer, key: String, title: String, minv: float, max
 	var label := Label.new()
 	label.text = title
 	label.custom_minimum_size = Vector2(120, 0)
+	UiStyle.apply_label(label, "body")
 	row.add_child(label)
 
 	var slider := HSlider.new()
@@ -104,6 +101,7 @@ func _slider(parent: VBoxContainer, key: String, title: String, minv: float, max
 	slider.step = 0.05
 	slider.value = value
 	slider.custom_minimum_size = Vector2(130, 22)
+	UiStyle.apply_slider(slider)
 	row.add_child(slider)
 
 	var value_label := Label.new()

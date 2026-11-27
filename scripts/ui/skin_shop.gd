@@ -48,6 +48,7 @@ func _ready() -> void:
 	portrait.custom_minimum_size = Vector2(210, 210)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.material = UiStyle.paint_material()
 	portrait.texture = Portraits.for_hero(_hero_id)
 	portrait_frame.add_child(portrait)
 
