@@ -602,23 +602,275 @@ static func _merge(parts: Array) -> ArrayMesh:
 	return st.commit()
 
 
+# --- ХЕЛПЕРЫ ГРАНЁНОЙ ГЕОМЕТРИИ ----------------------------------------------
+# Пропы массовые (MultiMesh), поэтому все хелперы считают треугольники вручную
+# и не используют дорогие операции вроде CSG. Цель — убрать «угловатость»:
+# фаски на коробках, тела вращения с 8–12 сегментами, гнутые рёбра арок.
+
+static func _axis_vec(axis: int, value: float) -> Vector3:
+	match axis:
+		0:
+			return Vector3(value, 0.0, 0.0)
+		1:
+			return Vector3(0.0, value, 0.0)
+		_:
+			return Vector3(0.0, 0.0, value)
+
+
+## Плоская UV-развёртка по доминирующей оси нормали (triplanar-материалам UV не важны).
+static func _uv_plane(p: Vector3, n: Vector3, size: Vector3) -> Vector2:
+	var ax := absf(n.x)
+	var ay := absf(n.y)
+	var az := absf(n.z)
+	if ax >= ay and ax >= az:
+		return Vector2(0.5 + p.z / maxf(size.z, 0.001), 0.5 + p.y / maxf(size.y, 0.001))
+	if ay >= az:
+		return Vector2(0.5 + p.x / maxf(size.x, 0.001), 0.5 + p.z / maxf(size.z, 0.001))
+	return Vector2(0.5 + p.x / maxf(size.x, 0.001), 0.5 + p.y / maxf(size.y, 0.001))
+
+
+## Godot считает лицевой CW-сторону. Переставляем две вершины, если обход
+## оказался CCW относительно желаемой нормали.
+static func _emit_tri_uv(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3,
+		ua: Vector2, ub: Vector2, uc: Vector2) -> void:
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var tv := b
+		b = c
+		c = tv
+		var tuv := ub
+		ub = uc
+		uc = tuv
+	st.set_normal(n)
+	st.set_uv(ua)
+	st.add_vertex(a)
+	st.set_normal(n)
+	st.set_uv(ub)
+	st.add_vertex(b)
+	st.set_normal(n)
+	st.set_uv(uc)
+	st.add_vertex(c)
+
+
+static func _emit_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3,
+		size := Vector3.ONE) -> void:
+	_emit_tri_uv(st, a, b, c, n,
+		_uv_plane(a, n, size), _uv_plane(b, n, size), _uv_plane(c, n, size))
+
+
+static func _emit_quad(st: SurfaceTool, pts: Array, n: Vector3, size := Vector3.ONE) -> void:
+	_emit_tri(st, pts[0], pts[1], pts[2], n, size)
+	_emit_tri(st, pts[0], pts[2], pts[3], n, size)
+
+
+## Коробка с фаской по всем 12 рёбрам (44 треугольника вместо 12):
+## читается как обтёсанный камень/доска, а не как куб из конструктора.
+static func _bevel_box(size: Vector3, bevel := 0.04) -> ArrayMesh:
+	var h := size * 0.5
+	var b := clampf(bevel, 0.002, minf(h.x, minf(h.y, h.z)) * 0.55)
+	var key := "bev:%s:%.3f" % [str(size), b]
+	if _meshes.has(key):
+		return _meshes[key]
+	var inner := h - Vector3(b, b, b)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Шесть основных граней.
+	for axis in 3:
+		for sgn in [-1.0, 1.0]:
+			var n := _axis_vec(axis, float(sgn))
+			var t1 := (axis + 1) % 3
+			var t2 := (axis + 2) % 3
+			var c := n * h[axis]
+			var e1 := _axis_vec(t1, inner[t1])
+			var e2 := _axis_vec(t2, inner[t2])
+			_emit_quad(st, [c - e1 - e2, c + e1 - e2, c + e1 + e2, c - e1 + e2], n, size)
+	# Двенадцать рёберных фасок.
+	for a1 in 3:
+		for a2 in range(a1 + 1, 3):
+			var k := 3 - a1 - a2
+			for s1 in [-1.0, 1.0]:
+				for s2 in [-1.0, 1.0]:
+					var pa := _axis_vec(a1, h[a1] * float(s1)) + _axis_vec(a2, inner[a2] * float(s2))
+					var pb := _axis_vec(a1, inner[a1] * float(s1)) + _axis_vec(a2, h[a2] * float(s2))
+					var pa0 := pa - _axis_vec(k, inner[k])
+					var pb0 := pb - _axis_vec(k, inner[k])
+					var pa1 := pa + _axis_vec(k, inner[k])
+					var pb1 := pb + _axis_vec(k, inner[k])
+					var n := (_axis_vec(a1, float(s1)) + _axis_vec(a2, float(s2))).normalized()
+					_emit_quad(st, [pa0, pb0, pb1, pa1], n, size)
+	# Восемь угловых треугольников.
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var n := Vector3(float(sx), float(sy), float(sz)).normalized()
+				var px := Vector3(h.x * float(sx), inner.y * float(sy), inner.z * float(sz))
+				var py := Vector3(inner.x * float(sx), h.y * float(sy), inner.z * float(sz))
+				var pz := Vector3(inner.x * float(sx), inner.y * float(sy), h.z * float(sz))
+				_emit_tri(st, px, py, pz, n, size)
+	st.index()
+	var mesh := st.commit() as ArrayMesh
+	_meshes[key] = mesh
+	return mesh
+
+
+## Тело вращения по профилю [(r, y), ...]. Нормали сглажены по профилю,
+## UV: u — вокруг оси, v — 0 у нижнего торца, 1 у верхнего (для ткани/травы).
+static func _lathe(profile: Array, segments := 10, cap_bottom := true, cap_top := true) -> ArrayMesh:
+	var pts: Array = []
+	for p in profile:
+		var v: Vector2 = p
+		if pts.is_empty() or not (pts[pts.size() - 1] as Vector2).is_equal_approx(v):
+			pts.append(v)
+	var mesh := ArrayMesh.new()
+	if pts.size() < 2 or segments < 3:
+		return mesh
+	var base_y: float = pts[0].y
+	var span := maxf(float(pts[pts.size() - 1].y) - base_y, 0.001)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring_normals: Array = []
+	for k in pts.size():
+		var prev: Vector2 = pts[maxi(k - 1, 0)]
+		var next: Vector2 = pts[mini(k + 1, pts.size() - 1)]
+		var tangent := next - prev
+		var n := Vector2(tangent.y, -tangent.x).normalized()
+		if n == Vector2.ZERO:
+			n = Vector2(1.0, 0.0)
+		ring_normals.append(n)
+	for k in pts.size() - 1:
+		var ra: float = pts[k].x
+		var ya: float = pts[k].y
+		var rb: float = pts[k + 1].x
+		var yb: float = pts[k + 1].y
+		if absf(rb - ra) < 0.00001 and absf(yb - ya) < 0.00001:
+			continue
+		var na: Vector2 = ring_normals[k]
+		var nb: Vector2 = ring_normals[k + 1]
+		var va := (ya - base_y) / span
+		var vb := (yb - base_y) / span
+		for i in segments:
+			var t0 := TAU * float(i) / float(segments)
+			var t1 := TAU * float(i + 1) / float(segments)
+			var u0 := float(i) / float(segments)
+			var u1 := float(i + 1) / float(segments)
+			var p00 := Vector3(cos(t0) * ra, ya, sin(t0) * ra)
+			var p10 := Vector3(cos(t1) * ra, ya, sin(t1) * ra)
+			var p11 := Vector3(cos(t1) * rb, yb, sin(t1) * rb)
+			var p01 := Vector3(cos(t0) * rb, yb, sin(t0) * rb)
+			var n00 := Vector3(cos(t0) * na.x, na.y, sin(t0) * na.x).normalized()
+			var n10 := Vector3(cos(t1) * na.x, na.y, sin(t1) * na.x).normalized()
+			var n11 := Vector3(cos(t1) * nb.x, nb.y, sin(t1) * nb.x).normalized()
+			var n01 := Vector3(cos(t0) * nb.x, nb.y, sin(t0) * nb.x).normalized()
+			var nq := (n00 + n10 + n11 + n01).normalized()
+			_emit_tri_uv(st, p00, p10, p11, nq, Vector2(u0, va), Vector2(u1, va), Vector2(u1, vb))
+			_emit_tri_uv(st, p00, p11, p01, nq, Vector2(u0, va), Vector2(u1, vb), Vector2(u0, vb))
+	if cap_bottom and float(pts[0].x) > 0.0001:
+		var r: float = pts[0].x
+		var y: float = pts[0].y
+		var size := Vector3(r * 2.0, r * 2.0, r * 2.0)
+		for i in segments:
+			var t0 := TAU * float(i) / float(segments)
+			var t1 := TAU * float(i + 1) / float(segments)
+			_emit_tri(st, Vector3(0.0, y, 0.0),
+				Vector3(cos(t0) * r, y, sin(t0) * r),
+				Vector3(cos(t1) * r, y, sin(t1) * r), Vector3.DOWN, size)
+	if cap_top and float(pts[pts.size() - 1].x) > 0.0001:
+		var r: float = pts[pts.size() - 1].x
+		var y: float = pts[pts.size() - 1].y
+		var size := Vector3(r * 2.0, r * 2.0, r * 2.0)
+		for i in segments:
+			var t0 := TAU * float(i) / float(segments)
+			var t1 := TAU * float(i + 1) / float(segments)
+			_emit_tri(st, Vector3(0.0, y, 0.0),
+				Vector3(cos(t0) * r, y, sin(t0) * r),
+				Vector3(cos(t1) * r, y, sin(t1) * r), Vector3.UP, size)
+	st.index()
+	mesh = st.commit() as ArrayMesh
+	return mesh
+
+
+## Круглый/гранёный стержень (брус, ножка, ствол) по оси Y, центр в нуле.
+static func _rod(r_bottom: float, r_top: float, height: float, segments := 8) -> ArrayMesh:
+	var key := "rod:%.3f:%.3f:%.3f:%d" % [r_bottom, r_top, height, segments]
+	if _meshes.has(key):
+		return _meshes[key]
+	var m := _lathe([
+		Vector2(maxf(r_bottom, 0.0), -height * 0.5),
+		Vector2(maxf(r_top, 0.0), height * 0.5),
+	], segments)
+	_meshes[key] = m
+	return m
+
+
+## Гнутая балка по квадратичной кривой: арка/перекрытие с живым ребром.
+static func _curved_band(p0: Vector3, p1: Vector3, p2: Vector3, steps := 12,
+		thickness := 0.55, depth := 1.2) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pos: Array = []
+	var nrm: Array = []
+	for s in steps + 1:
+		var t := float(s) / float(steps)
+		pos.append(p0 * (1.0 - t) * (1.0 - t) + p1 * 2.0 * (1.0 - t) * t + p2 * t * t)
+		var tangent := ((p1 - p0) * (1.0 - t) + (p2 - p1) * t).normalized()
+		nrm.append(Vector3(-tangent.y, tangent.x, 0.0))
+	var hz := Vector3(0.0, 0.0, depth * 0.5)
+	var ht := thickness * 0.5
+	for s in steps:
+		var pa: Vector3 = pos[s]
+		var pb: Vector3 = pos[s + 1]
+		var na: Vector3 = nrm[s]
+		var nb: Vector3 = nrm[s + 1]
+		var a_ob := pa + na * ht + hz
+		var a_ib := pa - na * ht + hz
+		var a_if := pa - na * ht - hz
+		var a_of := pa + na * ht - hz
+		var b_ob := pb + nb * ht + hz
+		var b_ib := pb - nb * ht + hz
+		var b_if := pb - nb * ht - hz
+		var b_of := pb + nb * ht - hz
+		_emit_quad(st, [a_ob, a_ib, b_ib, b_ob], Vector3(0.0, 0.0, 1.0))
+		_emit_quad(st, [a_of, a_if, b_if, b_of], Vector3(0.0, 0.0, -1.0))
+		var n_out := (na + nb).normalized()
+		_emit_quad(st, [a_ob, a_of, b_of, b_ob], n_out)
+		_emit_quad(st, [a_ib, a_if, b_if, b_ib], -n_out)
+	var n_start: Vector3 = nrm[0]
+	var n_end: Vector3 = nrm[steps]
+	var e0: Vector3 = pos[0]
+	var e1: Vector3 = pos[steps]
+	_emit_quad(st, [e0 + n_start * ht + hz, e0 - n_start * ht + hz,
+		e0 - n_start * ht - hz, e0 + n_start * ht - hz], -((p1 - p0).normalized()))
+	_emit_quad(st, [e1 + n_end * ht + hz, e1 - n_end * ht + hz,
+		e1 - n_end * ht - hz, e1 + n_end * ht - hz], (p2 - p1).normalized())
+	st.index()
+	return st.commit() as ArrayMesh
+
+
 static func tree_mesh() -> ArrayMesh:
 	if _meshes.has("tree"):
 		return _meshes["tree"]
 	var parts: Array = []
-	# Ствол с корневыми лапами: низкая полигональность, но живой силуэт.
-	parts.append([cylinder(0.13, 0.30, 3.9, 6), Transform3D(Basis(), Vector3(0.0, 1.95, 0.0))])
+	# Конусный ствол с лёгкой энтазисой: 8 граней вместо 6 и живой силуэт.
+	var trunk := _lathe([
+		Vector2(0.320, 0.00),
+		Vector2(0.270, 0.22),
+		Vector2(0.200, 0.95),
+		Vector2(0.165, 1.90),
+		Vector2(0.135, 2.85),
+		Vector2(0.100, 3.90),
+	], 8)
+	parts.append([trunk, Transform3D()])
+	# Корневые лапы.
 	for i in 3:
 		var ang := TAU * float(i) / 3.0 + 0.5
 		var root_basis := Basis(Vector3.UP, ang) * Basis(Vector3.BACK, deg_to_rad(58.0))
-		parts.append([cylinder(0.03, 0.15, 0.85, 4),
+		parts.append([_rod(0.03, 0.15, 0.85, 6),
 			Transform3D(root_basis, Vector3(cos(ang) * 0.20, 0.30, sin(ang) * 0.20))])
 	# Короткие ветви спрятаны внутри кроны: длинные тёмные цилиндры сверху
 	# читались как чёрные доски над деревьями.
 	for i in 2:
 		var ang := TAU * float(i) / 2.0 + 0.7
 		var branch_basis := Basis(Vector3.UP, ang) * Basis(Vector3.RIGHT, 0.9)
-		parts.append([cylinder(0.02, 0.07, 0.62, 5),
+		parts.append([_rod(0.02, 0.07, 0.62, 6),
 			Transform3D(branch_basis, Vector3(cos(ang) * 0.18, 2.55, sin(ang) * 0.18))])
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["tree"] = mesh
@@ -643,11 +895,12 @@ static func canopy_mesh() -> ArrayMesh:
 		[Vector3(0.0, 3.12, 0.0), Vector3(0.70, 0.50, 0.70)],
 		[Vector3(0.34, 2.88, -0.34), Vector3(0.56, 0.44, 0.56)],
 	]
-	var blob_mesh := sphere(1.0, 1.0, 7, 5)
+	var blob_mesh := sphere(1.0, 1.0, 8, 5)
 	for b in blobs:
 		var pos: Vector3 = b[0]
 		var scl: Vector3 = b[1]
 		st.append_from(blob_mesh, 0, Transform3D(Basis().scaled(scl), pos))
+	st.index()
 	var mesh := st.commit() as ArrayMesh
 	_meshes["canopy"] = mesh
 	return mesh
@@ -656,12 +909,26 @@ static func canopy_mesh() -> ArrayMesh:
 static func column_mesh() -> ArrayMesh:
 	if _meshes.has("column"):
 		return _meshes["column"]
+	# Каннелюры заменены мягкой энтазисой: 12 граней и фасонные базы.
+	var shaft := _lathe([
+		Vector2(0.520, 0.50),
+		Vector2(0.500, 1.10),
+		Vector2(0.465, 2.00),
+		Vector2(0.430, 2.95),
+		Vector2(0.400, 3.92),
+	], 12)
+	var echinus := _lathe([
+		Vector2(0.400, 3.84),
+		Vector2(0.540, 3.94),
+		Vector2(0.600, 4.00),
+	], 12, false, false)
 	var parts: Array = [
-		[box(Vector3(1.55, 0.4, 1.55)), Transform3D(Basis(), Vector3(0.0, 0.2, 0.0))],
-		[box(Vector3(1.28, 0.22, 1.28)), Transform3D(Basis(Vector3.UP, 0.12), Vector3(0.0, 0.48, 0.0))],
-		[cylinder(0.38, 0.52, 3.5, 8), Transform3D(Basis(), Vector3(0.0, 2.15, 0.0))],
-		[box(Vector3(1.25, 0.28, 1.25)), Transform3D(Basis(), Vector3(0.0, 4.0, 0.0))],
-		[box(Vector3(0.80, 0.45, 0.80)), Transform3D(Basis(Vector3.UP, 0.3), Vector3(0.10, 4.35, 0.0))],
+		[_bevel_box(Vector3(1.55, 0.40, 1.55), 0.05), Transform3D(Basis(), Vector3(0.0, 0.20, 0.0))],
+		[_bevel_box(Vector3(1.28, 0.22, 1.28), 0.03), Transform3D(Basis(Vector3.UP, 0.12), Vector3(0.0, 0.48, 0.0))],
+		[shaft, Transform3D()],
+		[echinus, Transform3D()],
+		[_bevel_box(Vector3(1.25, 0.28, 1.25), 0.05), Transform3D(Basis(), Vector3(0.0, 4.00, 0.0))],
+		[_bevel_box(Vector3(0.80, 0.45, 0.80), 0.04), Transform3D(Basis(Vector3.UP, 0.3), Vector3(0.10, 4.35, 0.0))],
 		# Скол на капители: обломок, а не ровная коробка.
 		[box(Vector3(0.46, 0.30, 0.42)), Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, 0.4), Vector3(0.72, 4.05, 0.18))],
 	]
@@ -673,10 +940,18 @@ static func column_mesh() -> ArrayMesh:
 static func sconce_mesh() -> ArrayMesh:
 	if _meshes.has("sconce"):
 		return _meshes["sconce"]
+	var cup := _lathe([
+		Vector2(0.115, 2.21),
+		Vector2(0.160, 2.28),
+		Vector2(0.225, 2.40),
+		Vector2(0.260, 2.48),
+		Vector2(0.235, 2.52),
+	], 10)
 	var parts: Array = [
-		[box(Vector3(0.18, 0.55, 0.16)), Transform3D(Basis(), Vector3(0.0, 1.95, 0.10))],
-		[box(Vector3(0.16, 0.16, 0.42)), Transform3D(Basis(), Vector3(0.0, 2.18, 0.28))],
-		[cylinder(0.24, 0.13, 0.22, 6), Transform3D(Basis(), Vector3(0.0, 2.32, 0.42))],
+		[_bevel_box(Vector3(0.18, 0.55, 0.16), 0.015), Transform3D(Basis(), Vector3(0.0, 1.95, 0.10))],
+		[_rod(0.050, 0.043, 0.42, 8),
+			Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 2.18, 0.28))],
+		[cup, Transform3D(Basis(), Vector3(0.0, 0.0, 0.42))],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["sconce"] = mesh
@@ -686,11 +961,21 @@ static func sconce_mesh() -> ArrayMesh:
 static func brazier_mesh() -> ArrayMesh:
 	if _meshes.has("brazier"):
 		return _meshes["brazier"]
-	var parts: Array = [
-		[cylinder(0.16, 0.30, 0.85, 6), Transform3D(Basis(), Vector3(0.0, 0.42, 0.0))],
-		[cylinder(0.52, 0.30, 0.34, 8), Transform3D(Basis(), Vector3(0.0, 0.98, 0.0))],
-	]
-	var mesh := _merge(parts) as ArrayMesh
+	# Цельная чаша с развальцованным венчиком и устойчивой ножкой: 12 граней.
+	var bowl := _lathe([
+		Vector2(0.300, 0.00),
+		Vector2(0.300, 0.05),
+		Vector2(0.230, 0.12),
+		Vector2(0.160, 0.22),
+		Vector2(0.150, 0.52),
+		Vector2(0.210, 0.66),
+		Vector2(0.340, 0.80),
+		Vector2(0.470, 0.92),
+		Vector2(0.540, 1.02),
+		Vector2(0.552, 1.07),
+		Vector2(0.520, 1.10),
+	], 12)
+	var mesh := _merge([[bowl, Transform3D()]]) as ArrayMesh
 	_meshes["brazier"] = mesh
 	return mesh
 
@@ -698,13 +983,30 @@ static func brazier_mesh() -> ArrayMesh:
 static func tent_mesh() -> ArrayMesh:
 	if _meshes.has("tent"):
 		return _meshes["tent"]
+	# 12 граней и мягкий профиль вместо прямого 7-гранного конуса.
+	var body := _lathe([
+		Vector2(1.620, 0.02),
+		Vector2(1.500, 0.28),
+		Vector2(1.310, 0.62),
+		Vector2(1.080, 0.98),
+		Vector2(0.800, 1.34),
+		Vector2(0.500, 1.68),
+		Vector2(0.240, 1.93),
+		Vector2(0.080, 2.06),
+	], 12)
+	# Нижняя юбка и подвёрнутый край: палатка, а не гладкий конус.
+	var skirt := _lathe([
+		Vector2(1.760, 0.00),
+		Vector2(1.700, 0.10),
+		Vector2(1.600, 0.30),
+		Vector2(1.560, 0.42),
+	], 12, false, false)
 	var parts: Array = [
-		[cylinder(0.0, 1.62, 2.05, 7), Transform3D(Basis(), Vector3(0.0, 1.08, 0.0))],
-		# Нижняя юбка и подвёрнутый край: палатка, а не гладкий конус.
-		[cylinder(1.56, 1.74, 0.40, 7), Transform3D(Basis(), Vector3(0.0, 0.20, 0.0))],
-		[box(Vector3(1.92, 0.18, 0.18)), Transform3D(Basis(Vector3.UP, 0.35), Vector3(0.0, 2.14, 0.0))],
-		[cylinder(0.10, 0.10, 1.90, 5),
-			Transform3D(Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.UP, 0.35), Vector3(0.0, 2.20, 0.0))],
+		[body, Transform3D()],
+		[skirt, Transform3D()],
+		[_rod(0.055, 0.050, 2.10, 8),
+			Transform3D(Basis(Vector3.UP, 0.35) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.0, 2.12, 0.0))],
+		[_rod(0.045, 0.035, 0.36, 8), Transform3D(Basis(), Vector3(0.0, 2.20, 0.0))],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["tent"] = mesh
@@ -718,35 +1020,51 @@ static func tuft_mesh() -> ArrayMesh:
 		return _meshes["tuft"]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		var ang := TAU * float(i) / 5.0 + 0.21
+	# Шесть травинок с изломом посередине: ветер гнёт их плавнее, а не как доски.
+	for i in 6:
+		var ang := TAU * float(i) / 6.0 + 0.19
 		var side := Vector3(cos(ang + PI * 0.5), 0.0, sin(ang + PI * 0.5))
-		var base := Vector3(cos(ang) * 0.045, 0.0, sin(ang) * 0.045)
-		var height := 0.50 - float(i % 3) * 0.065
-		var lean := Vector3(cos(ang) * 0.11, 0.0, sin(ang) * 0.11)
-		var half := 0.047 - float(i % 2) * 0.012
-		var bl := base - side * half
-		var br := base + side * half
-		var tl := base + lean + Vector3(0.0, height, 0.0) - side * (half * 0.22)
-		var tr := base + lean + Vector3(0.0, height, 0.0) + side * (half * 0.22)
-		for corner in [[bl, Vector2(0.0, 0.0)], [br, Vector2(1.0, 0.0)], [tr, Vector2(1.0, 1.0)],
-				[bl, Vector2(0.0, 0.0)], [tr, Vector2(1.0, 1.0)], [tl, Vector2(0.0, 1.0)]]:
-			st.set_normal(Vector3.UP)
-			st.set_uv(corner[1])
-			st.add_vertex(corner[0])
+		var base := Vector3(cos(ang) * 0.050, 0.0, sin(ang) * 0.050)
+		var height := 0.52 - float(i % 3) * 0.065
+		var lean := Vector3(cos(ang) * 0.13, 0.0, sin(ang) * 0.13)
+		var half := 0.048 - float(i % 2) * 0.011
+		var mid := base + lean * 0.42 + Vector3(0.0, height * 0.52, 0.0)
+		var tip := base + lean + Vector3(0.0, height, 0.0)
+		var b_l := base - side * half
+		var b_r := base + side * half
+		var m_l := mid - side * half * 0.78
+		var m_r := mid + side * half * 0.78
+		var t_l := tip - side * half * 0.12
+		var t_r := tip + side * half * 0.12
+		var quads := [
+			[[b_l, Vector2(0.0, 0.0)], [b_r, Vector2(1.0, 0.0)],
+				[m_r, Vector2(1.0, 0.45)], [m_l, Vector2(0.0, 0.45)]],
+			[[m_l, Vector2(0.0, 0.45)], [m_r, Vector2(1.0, 0.45)],
+				[t_r, Vector2(1.0, 1.0)], [t_l, Vector2(0.0, 1.0)]],
+		]
+		for q in quads:
+			for idx in [0, 1, 2, 0, 2, 3]:
+				var c: Array = q[idx]
+				st.set_normal(Vector3.UP)
+				st.set_uv(c[1])
+				st.add_vertex(c[0])
+	st.index()
 	var mesh := st.commit() as ArrayMesh
 	_meshes["tuft"] = mesh
 	return mesh
 
 
 ## Знамёночное полотно: сетка с крупными складками и рваным низом.
+## Двойные грани — ткань читается и с изнанки (раньше обратная сторона отсекалась).
 static func banner_mesh() -> ArrayMesh:
 	if _meshes.has("banner"):
 		return _meshes["banner"]
-	var cols := 4
-	var rows := 6
+	var cols := 6
+	var rows := 9
 	var w := 1.55
 	var h := 2.05
+	# Неровный низ: вырез-ласточка по центру и рваные зубцы.
+	var bottom := [0.00, -0.05, 0.12, 0.20, 0.10, -0.06, 0.00]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var verts: Array = []
@@ -755,39 +1073,49 @@ static func banner_mesh() -> ArrayMesh:
 			var u := float(i) / float(cols)
 			var v := float(j) / float(rows)
 			var y := (v - 0.5) * h
-			if j == 0 and (i == 1 or i == 3):
-				y += 0.17
-			var z := sin(u * PI * 1.6 + v * 2.2) * 0.10 * (0.75 - 0.25 * v)
-			verts.append(Vector3((u - 0.5) * w, y, z))
+			if j == 0:
+				y += float(bottom[i])
+			var fold := sin(u * PI * 1.65 + v * 2.4) * 0.115 * (0.70 + 0.30 * (1.0 - v))
+			fold += sin(u * PI * 4.2 + 0.6) * 0.018
+			var x := (u - 0.5) * w
+			x += sin(v * 3.1 + u * 5.0) * 0.012
+			verts.append(Vector3(x, y, fold))
 	var stride := cols + 1
 	for j in rows:
 		for i in cols:
-			var a := j * stride + i
-			var b := a + 1
-			var c := a + stride
-			var d := c + 1
-			for corner in [[verts[a], Vector2(float(i) / float(cols), float(j) / float(rows))],
-					[verts[b], Vector2(float(i + 1) / float(cols), float(j) / float(rows))],
-					[verts[d], Vector2(float(i + 1) / float(cols), float(j + 1) / float(rows))],
-					[verts[a], Vector2(float(i) / float(cols), float(j) / float(rows))],
-					[verts[d], Vector2(float(i + 1) / float(cols), float(j + 1) / float(rows))],
-					[verts[c], Vector2(float(i) / float(cols), float(j + 1) / float(rows))]]:
-				st.set_uv(corner[1])
-				st.add_vertex(corner[0])
-	st.generate_normals()
+			var a: Vector3 = verts[j * stride + i]
+			var b: Vector3 = verts[j * stride + i + 1]
+			var c: Vector3 = verts[(j + 1) * stride + i]
+			var d: Vector3 = verts[(j + 1) * stride + i + 1]
+			var ua := Vector2(float(i) / float(cols), float(j) / float(rows))
+			var ub := Vector2(float(i + 1) / float(cols), float(j) / float(rows))
+			var uc := Vector2(float(i) / float(cols), float(j + 1) / float(rows))
+			var ud := Vector2(float(i + 1) / float(cols), float(j + 1) / float(rows))
+			var n := (b - a).cross(c - a).normalized()
+			_emit_tri_uv(st, a, b, d, n, ua, ub, ud)
+			_emit_tri_uv(st, a, d, c, n, ua, ud, uc)
+			_emit_tri_uv(st, a, b, d, -n, ua, ub, ud)
+			_emit_tri_uv(st, a, d, c, -n, ua, ud, uc)
+	st.index()
 	var mesh := st.commit() as ArrayMesh
 	_meshes["banner"] = mesh
 	return mesh
 
 
-## Древко с перекладиной и навершием.
+## Древко с перекладиной и навершием: гранёные брёвна вместо коробок.
 static func banner_pole_mesh() -> ArrayMesh:
 	if _meshes.has("banner_pole"):
 		return _meshes["banner_pole"]
+	var finial := _lathe([
+		Vector2(0.100, 1.28),
+		Vector2(0.075, 1.38),
+		Vector2(0.020, 1.46),
+	], 6)
 	var parts: Array = [
-		[box(Vector3(0.07, 2.60, 0.07)), Transform3D(Basis(), Vector3.ZERO)],
-		[box(Vector3(1.82, 0.08, 0.08)), Transform3D(Basis(), Vector3(0.0, 1.02, 0.0))],
-		[box(Vector3(0.12, 0.15, 0.12)), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, 1.34, 0.0))],
+		[_rod(0.045, 0.036, 2.60, 8), Transform3D()],
+		[_rod(0.040, 0.040, 1.82, 8),
+			Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.0, 1.02, 0.0))],
+		[finial, Transform3D()],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["banner_pole"] = mesh
@@ -797,20 +1125,25 @@ static func banner_pole_mesh() -> ArrayMesh:
 static func crate_mesh() -> ArrayMesh:
 	if _meshes.has("crate"):
 		return _meshes["crate"]
+	# Корпус с фаской + гранёные стойки и обвязка: без острых углов.
 	var parts: Array = [
-		[box(Vector3(0.84, 0.74, 0.84)), Transform3D(Basis(), Vector3(0.0, 0.37, 0.0))],
+		[_bevel_box(Vector3(0.84, 0.74, 0.84), 0.055), Transform3D(Basis(), Vector3(0.0, 0.37, 0.0))],
 	]
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			parts.append([box(Vector3(0.10, 0.86, 0.10)),
-				Transform3D(Basis(), Vector3(sx * 0.40, 0.43, sz * 0.40))])
+			parts.append([_rod(0.050, 0.045, 0.86, 8),
+				Transform3D(Basis(), Vector3(float(sx) * 0.395, 0.43, float(sz) * 0.395))])
+	# Верхняя обвязка по четырём сторонам.
 	for sz in [-1.0, 1.0]:
-		parts.append([box(Vector3(0.96, 0.08, 0.10)), Transform3D(Basis(), Vector3(0.0, 0.72, sz * 0.40))])
-		parts.append([box(Vector3(0.96, 0.08, 0.10)), Transform3D(Basis(), Vector3(0.0, 0.12, sz * 0.40))])
-		parts.append([box(Vector3(0.07, 0.90, 0.06)),
-			Transform3D(Basis(Vector3.BACK, 0.72), Vector3(0.0, 0.42, sz * 0.45))])
+		parts.append([_rod(0.045, 0.045, 0.96, 8),
+			Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.75, float(sz) * 0.44))])
 	for sx in [-1.0, 1.0]:
-		parts.append([box(Vector3(0.10, 0.08, 0.96)), Transform3D(Basis(), Vector3(sx * 0.40, 0.72, 0.0))])
+		parts.append([_rod(0.045, 0.045, 0.96, 8),
+			Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(float(sx) * 0.44, 0.75, 0.0))])
+	# Диагональные распорки на лицевой и тыльной гранях.
+	for sz in [-1.0, 1.0]:
+		parts.append([_rod(0.035, 0.035, 0.95, 8),
+			Transform3D(Basis(Vector3.BACK, 0.72), Vector3(0.0, 0.38, float(sz) * 0.44))])
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["crate"] = mesh
 	return mesh
@@ -819,38 +1152,67 @@ static func crate_mesh() -> ArrayMesh:
 static func barrel_mesh() -> ArrayMesh:
 	if _meshes.has("barrel"):
 		return _meshes["barrel"]
-	var parts: Array = [
-		[cylinder(0.30, 0.36, 0.90, 8), Transform3D(Basis(), Vector3(0.0, 0.45, 0.0))],
-		[cylinder(0.375, 0.375, 0.07, 8), Transform3D(Basis(), Vector3(0.0, 0.16, 0.0))],
-		[cylinder(0.385, 0.385, 0.07, 8), Transform3D(Basis(), Vector3(0.0, 0.45, 0.0))],
-		[cylinder(0.355, 0.355, 0.07, 8), Transform3D(Basis(), Vector3(0.0, 0.74, 0.0))],
-		[cylinder(0.26, 0.26, 0.03, 8), Transform3D(Basis(), Vector3(0.0, 0.905, 0.0))],
-	]
+	# Бочка-лайс с бочкообразным профилем: 12 граней и выпуклые клёпки.
+	var body := _lathe([
+		Vector2(0.300, 0.00),
+		Vector2(0.345, 0.10),
+		Vector2(0.378, 0.28),
+		Vector2(0.386, 0.45),
+		Vector2(0.372, 0.62),
+		Vector2(0.335, 0.80),
+		Vector2(0.300, 0.90),
+	], 12)
+	var parts: Array = [[body, Transform3D()]]
+	# Обручи — открытые ленты поверх клёпок (торцы прячет сама бочка).
+	for hoop in [[0.16, 0.376], [0.45, 0.404], [0.74, 0.372]]:
+		var y := float(hoop[0])
+		var r := float(hoop[1])
+		parts.append([_lathe([
+			Vector2(r, y - 0.035),
+			Vector2(r, y + 0.035),
+		], 12, false, false), Transform3D()])
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["barrel"] = mesh
 	return mesh
 
 
-## Мешок/скатка из кожи: тёмный низ, перевязанное горло.
+## Мешок из кожи: округлое тело, стянутое горло и скрученный верх.
 static func sack_mesh() -> ArrayMesh:
 	if _meshes.has("sack"):
 		return _meshes["sack"]
+	var body := _lathe([
+		Vector2(0.060, 0.000),
+		Vector2(0.210, 0.020),
+		Vector2(0.340, 0.100),
+		Vector2(0.400, 0.220),
+		Vector2(0.398, 0.340),
+		Vector2(0.350, 0.440),
+		Vector2(0.250, 0.520),
+		Vector2(0.140, 0.575),
+		Vector2(0.105, 0.620),
+		Vector2(0.145, 0.670),
+		Vector2(0.130, 0.715),
+		Vector2(0.065, 0.755),
+	], 9)
+	var tie := _lathe([
+		Vector2(0.135, 0.612),
+		Vector2(0.152, 0.626),
+		Vector2(0.135, 0.640),
+	], 8, false, false)
 	var parts: Array = [
-		[sphere(0.40, 0.62, 7, 4), Transform3D(Basis(), Vector3(0.0, 0.26, 0.0))],
-		[cylinder(0.09, 0.15, 0.22, 6), Transform3D(Basis(), Vector3(0.0, 0.60, 0.0))],
-		[cylinder(0.12, 0.12, 0.05, 6), Transform3D(Basis(), Vector3(0.0, 0.70, 0.0))],
-		[sphere(0.10, 0.16, 5, 2), Transform3D(Basis(), Vector3(0.0, 0.78, 0.0))],
+		[body, Transform3D()],
+		[tie, Transform3D()],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["sack"] = mesh
 	return mesh
 
 
-## Каменная плита для стен/площади (тонкий бокс, ориентация — инстансом).
+## Каменная плита для стен/площади: фаски по краям вместо острого бокса.
 static func wall_plate_mesh() -> ArrayMesh:
 	if _meshes.has("wall_plate"):
 		return _meshes["wall_plate"]
-	var mesh := _merge([[box(Vector3(1.0, 0.8, 0.14)), Transform3D(Basis(), Vector3.ZERO)]]) as ArrayMesh
+	var mesh := _bevel_box(Vector3(1.0, 0.8, 0.14), 0.030)
 	_meshes["wall_plate"] = mesh
 	return mesh
 
@@ -860,8 +1222,8 @@ static func rune_slab_mesh() -> ArrayMesh:
 	if _meshes.has("rune_slab"):
 		return _meshes["rune_slab"]
 	var parts: Array = [
-		[box(Vector3(0.86, 1.25, 0.13)), Transform3D(Basis(), Vector3(0.0, 0.63, 0.0))],
-		[box(Vector3(1.02, 0.16, 0.28)), Transform3D(Basis(), Vector3(0.0, 0.08, 0.0))],
+		[_bevel_box(Vector3(0.86, 1.25, 0.13), 0.040), Transform3D(Basis(), Vector3(0.0, 0.63, 0.0))],
+		[_bevel_box(Vector3(1.02, 0.16, 0.28), 0.030), Transform3D(Basis(), Vector3(0.0, 0.08, 0.0))],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["rune_slab"] = mesh
@@ -876,26 +1238,44 @@ static func tripod_mesh() -> ArrayMesh:
 	for i in 3:
 		var ang := TAU * float(i) / 3.0
 		var leg_basis := Basis(Vector3.UP, ang) * Basis(Vector3.RIGHT, deg_to_rad(20.0))
-		parts.append([box(Vector3(0.055, 1.65, 0.055)),
+		parts.append([_rod(0.032, 0.050, 1.65, 6),
 			Transform3D(leg_basis, Vector3(cos(ang) * 0.30, 0.82, sin(ang) * 0.30))])
-	parts.append([cylinder(0.34, 0.34, 0.05, 8), Transform3D(Basis(), Vector3(0.0, 1.25, 0.0))])
-	parts.append([cylinder(0.21, 0.15, 0.26, 8), Transform3D(Basis(), Vector3(0.0, 0.98, 0.0))])
-	parts.append([box(Vector3(0.05, 0.28, 0.05)), Transform3D(Basis(), Vector3(0.0, 1.38, 0.0))])
+	# Обруч над огнём: гнутая лента, а не восьмигранный диск.
+	parts.append([_lathe([
+		Vector2(0.310, 1.220),
+		Vector2(0.350, 1.250),
+		Vector2(0.310, 1.280),
+	], 12, false, false), Transform3D()])
+	# Котелок.
+	parts.append([_lathe([
+		Vector2(0.130, 0.860),
+		Vector2(0.210, 0.925),
+		Vector2(0.235, 1.020),
+		Vector2(0.215, 1.130),
+		Vector2(0.140, 1.180),
+	], 10), Transform3D()])
+	parts.append([_rod(0.040, 0.040, 0.28, 6), Transform3D(Basis(), Vector3(0.0, 1.38, 0.0))])
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["tripod"] = mesh
 	return mesh
 
 
-## Дальние руины: арка с обломками вместо ровной коробки.
+## Дальние руины: арка с гнутым ребром и обломками вместо ровной коробки.
 static func ruin_arch_mesh() -> ArrayMesh:
 	if _meshes.has("ruin_arch"):
 		return _meshes["ruin_arch"]
 	var parts: Array = [
-		[box(Vector3(1.10, 4.20, 1.10)), Transform3D(Basis(), Vector3(-2.40, 2.10, 0.0))],
-		[box(Vector3(1.10, 3.40, 1.10)), Transform3D(Basis(), Vector3(2.40, 1.70, 0.0))],
-		[box(Vector3(6.00, 0.70, 1.20)), Transform3D(Basis(Vector3.BACK, 0.035), Vector3(0.0, 4.10, 0.0))],
-		[box(Vector3(1.30, 0.70, 1.20)), Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.85, 0.35, 0.72))],
-		[box(Vector3(0.90, 0.50, 1.00)), Transform3D(Basis(Vector3.UP, -0.5), Vector3(-1.30, 0.25, 0.55))],
+		[_bevel_box(Vector3(1.10, 4.20, 1.10), 0.06), Transform3D(Basis(), Vector3(-2.40, 2.10, 0.0))],
+		[_bevel_box(Vector3(1.10, 3.45, 1.10), 0.06), Transform3D(Basis(), Vector3(2.40, 1.725, 0.0))],
+		[_bevel_box(Vector3(1.30, 0.35, 1.30), 0.04), Transform3D(Basis(), Vector3(-2.40, 0.175, 0.0))],
+		[_bevel_box(Vector3(1.30, 0.35, 1.30), 0.04), Transform3D(Basis(), Vector3(2.40, 0.175, 0.0))],
+		[_bevel_box(Vector3(1.34, 0.38, 1.24), 0.04), Transform3D(Basis(Vector3.UP, 0.05), Vector3(-2.40, 4.39, 0.0))],
+		[_bevel_box(Vector3(1.34, 0.38, 1.24), 0.04), Transform3D(Basis(Vector3.UP, -0.07), Vector3(2.40, 3.63, 0.0))],
+		# Провисшее гнутое перекрытие: читается как руина, а не как балка.
+		[_curved_band(Vector3(-2.40, 4.58, 0.0), Vector3(-0.10, 5.45, 0.0),
+			Vector3(2.40, 3.82, 0.0), 12, 0.55, 1.20), Transform3D()],
+		[box(Vector3(1.30, 0.42, 1.20)), Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.85, 0.21, 0.72))],
+		[box(Vector3(0.90, 0.32, 1.00)), Transform3D(Basis(Vector3.UP, -0.5), Vector3(-1.30, 0.16, 0.55))],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["ruin_arch"] = mesh
@@ -905,21 +1285,47 @@ static func ruin_arch_mesh() -> ArrayMesh:
 static func obelisk_mesh() -> ArrayMesh:
 	if _meshes.has("obelisk"):
 		return _meshes["obelisk"]
+	# Восьмигранный ствол с фасками по вертикальным рёбрам и сколом у базы.
+	var rot := Basis(Vector3.UP, PI / 8.0)
+	var shaft := _lathe([
+		Vector2(0.440, 0.30),
+		Vector2(0.410, 0.55),
+		Vector2(0.360, 1.10),
+		Vector2(0.300, 1.90),
+		Vector2(0.235, 2.62),
+	], 8)
+	var tip := _lathe([
+		Vector2(0.235, 2.62),
+		Vector2(0.140, 2.86),
+		Vector2(0.035, 2.97),
+	], 8)
 	var parts: Array = [
-		[box(Vector3(1.15, 0.32, 1.15)), Transform3D(Basis(), Vector3(0.0, 0.16, 0.0))],
-		[box(Vector3(1.34, 0.16, 1.34)), Transform3D(Basis(Vector3.UP, 0.08), Vector3(0.0, 0.06, 0.0))],
-		[cylinder(0.22, 0.44, 2.25, 4), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, 1.44, 0.0))],
-		[cylinder(0.06, 0.22, 0.38, 4), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, 2.74, 0.0))],
+		[_bevel_box(Vector3(1.34, 0.16, 1.34), 0.030), Transform3D(Basis(Vector3.UP, 0.08), Vector3(0.0, 0.06, 0.0))],
+		[_bevel_box(Vector3(1.15, 0.32, 1.15), 0.040), Transform3D(Basis(), Vector3(0.0, 0.16, 0.0))],
+		[shaft, Transform3D(rot, Vector3.ZERO)],
+		[tip, Transform3D(rot, Vector3.ZERO)],
 		# Сколотая грань у основания.
-		[box(Vector3(0.34, 0.28, 0.26)), Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.BACK, 0.3), Vector3(0.56, 0.28, 0.22))],
+		[box(Vector3(0.30, 0.24, 0.24)), Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.BACK, 0.3), Vector3(0.54, 0.26, 0.22))],
 	]
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["obelisk"] = mesh
 	return mesh
 
 
-static func drum_mesh() -> CylinderMesh:
-	return cylinder(0.42, 0.46, 1.5, 8)
+## Барабан упавшей колонны: 12 граней и слегка неровный торец.
+static func drum_mesh() -> Mesh:
+	if _meshes.has("drum"):
+		return _meshes["drum"]
+	var mesh := _lathe([
+		Vector2(0.400, -0.75),
+		Vector2(0.455, -0.67),
+		Vector2(0.470, -0.30),
+		Vector2(0.455, 0.20),
+		Vector2(0.420, 0.67),
+		Vector2(0.390, 0.75),
+	], 12)
+	_meshes["drum"] = mesh
+	return mesh
 
 
 # --- MULTIMESH-ХЕЛПЕРЫ -------------------------------------------------------
