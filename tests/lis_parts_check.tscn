@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://clis0partscheck1"]
+
+[ext_resource type="Script" path="res://tests/lis_parts_check.gd" id="1_lis"]
+
+[node name="LisPartsCheck" type="Node3D"]
+script = ExtResource("1_lis")

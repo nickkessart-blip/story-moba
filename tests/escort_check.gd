@@ -47,7 +47,7 @@ func _dump(node: Node, depth: int) -> void:
 	var line := "%s%s (%s)" % ["  ".repeat(depth), node.name, node.get_class()]
 	if node is Node3D:
 		var n3 := node as Node3D
-		line += " pos=%s scl=%s vis=%s" % [n3.position, n3.scale, n3.visible]
+		line += " pos=%s scl=%s rot=%s vis=%s" % [n3.position, n3.scale, n3.rotation_degrees, n3.visible]
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		var surfaces := 0
