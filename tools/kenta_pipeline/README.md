@@ -1,28 +1,42 @@
 # Kenta authoring trail
 
-Final artifact: `assets_src/models/heroes/kenta_parts.bbmodel` (the source of truth).
-These scripts are the authoring trail, not runtime code. Run from the project root.
+Final artifact: `assets_src/models/heroes/kenta_parts.bbmodel` (source of truth).
 
-1. `gen_kenta_atlas.py assets_src/models/_tmp_kenta/kenta_atlas.png` — painted
-   512 atlas from CC0 `leather_008` / `wood_wood099`, gradients and brushwork.
-2. `gen_kenta_ops.py` — writes loft/ops JSON for the base body, clothing, head,
-   scarf cape, katana and kunai (`assets_src/models/_tmp_kenta/`).
-3. The ops were applied through the Blockbench MCP (`bbmodel_create`,
-   `bbmodel_add_texture`, `bbmodel_edit` in three batches). The atlas is embedded,
-   so the PNG and the temp folder are not needed by the runtime.
-4. `fix_kenta_parts.py` — repairs the five thin plates whose side faces the
-   generic auto-orient had flipped; rebuilds the kunai blades as closed prisms.
-5. `polish_kenta_parts.py` ... `polish8_face.py` — engine-render-driven polish:
-   katana rig rotation, mask/eye/brow scale, cape width/material, chest cleanup,
-   rounded arms, short sleeves, face fringe. Apply in numbered order.
+## Canonical generator (beauty-pass)
 
-Final checks:
+`gen_kenta_parts.py` writes the whole `.bbmodel` directly — groups, 97 mesh
+elements, embedded 512 atlas — so the model can be regenerated without
+Blockbench/MCP. It builds:
+
+- smooth 8–12-gon lofts for torso, head, sleeves, forearms, thighs and shins;
+- continuous clothing shells (jacket + hem, full sleeves, full hakama,
+  volumetric scarf collar, one-piece back cape);
+- a curved 1+2 mask, eyes with sclera/iris, brows, nose bridge, 12 hair
+  strands and a bun;
+- katana + kunai, with flat shading only on metal/straps.
+
+`gen_kenta_atlas.py` paints the 512 atlas: soft gradients, woven seams, worn
+edges, graphite/khaki/leather/steel plus navy and rust accents.
+
+Run from the project root:
 
 ```powershell
+python tools/kenta_pipeline/gen_kenta_parts.py
 python tools/bb_audit.py assets_src/models/heroes/kenta_parts.bbmodel
-$env:CAPTURE_DIR="$env:TEMP\kenta_shots"
+# -> ok, tris=4402, meshes=97
+
+$env:CAPTURE_DIR="$env:TEMP\kenta_release"
 godot --audio-driver Dummy --path . res://tests/hero_parts_check.tscn
+# -> tris=4398, surfaces=14, hand_in_weapon=true
+
+python tools/kenta_pipeline/compose_kenta_sheet.py "$env:TEMP\kenta_release" docs/models
+powershell -ExecutionPolicy Bypass -File tools/kenta_pipeline/capture.ps1 -Delay 2.5
 ```
 
-`bb_audit` must print `ok` at 3174 tris. `hero_parts_check` prints the 14 pivots
-and `hand_in_weapon=true` for the A/B/C poses, then saves the render frames.
+## Historical trail
+
+`gen_kenta_ops.py`, `fix_kenta_parts.py` and `polish_kenta_parts.py` …
+`polish8_face.py` are the original MCP-driven authoring trail. They document
+how the pilot was built, but they are no longer needed to reproduce the final
+asset; running them on the new file would overwrite it. The current model is
+the output of `gen_kenta_parts.py` only.
