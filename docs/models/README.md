@@ -48,6 +48,14 @@ godot --path . res://tests/model_showcase.tscn
 Псевдо-пути для сравнения с кодом: `code:barrel`, `code:crate`, `code:tent`,
 `code:hero`, `code:caretaker`.
 
+## Герои из частей (`load_parts`)
+
+`BBModel.load_parts(path)` сохраняет иерархию групп: каждая группа — `Node3D`
+с её origin/rotation, геометрия — `MeshInstance3D` внутри. Если группы названы
+как пивоты рига (`BodyPivot`, `ArmL`, `ArmR`, `ElbowL`, `LegL`, `KneeL`, `FootL`,
+`CloakPivot`, `WeaponR`), модель можно анимировать существующим кодом без скинов.
+Конвенции и координаты — `docs/models/HERO_REFS.md`. Пилот: `heroes/kenta_parts.bbmodel`.
+
 ## Где используется
 
 | Модель | В игре |

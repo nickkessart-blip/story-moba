@@ -605,6 +605,16 @@ const ANKLE_DROP := 0.80
 static func build_hero(visual_root: Node3D, base_color: Color, hero_id: String, skin_index := 0) -> Node3D:
 	if visual_root == null:
 		return null
+	# Пилот нового пайплайна: если для героя собран human-parts .bbmodel с
+	# пивотами рига, используем его вместо процедурных мешей.
+	if skin_index == 0:
+		var parts_path := "res://assets_src/models/heroes/%s_parts.bbmodel" % hero_id
+		if FileAccess.file_exists(parts_path):
+			var parts := BBModel.load_parts(parts_path)
+			if parts != null:
+				parts.name = "Silhouette"
+				visual_root.add_child(parts)
+				return parts
 	var meshes := _hero_meshes(hero_id, skin_index)
 	var skin_kind := String(meshes.get("skin_kind", "paint"))
 	var shoulder_x: float = meshes.get("shoulder_x", 0.30)
