@@ -34,6 +34,9 @@ func _ready() -> void:
 		if old != null:
 			old.visible = false
 		bb.scale = Vector3(0.42, 0.42, 0.42)
+		# Корневая группа модели уже разворачивает нос в +Z (по ходу движения),
+		# а Unit доворачивает visual_root по вектору скорости.
+		bb.rotation.y = 0.0
 		visual_root.add_child(bb)
 		EnvKit.bb_glow(self, Vector3.ZERO, Color(1.0, 0.72, 0.30), 0.95, 0.60, 4.2, 0.85)
 	_apply_visual_tint(visual_root)

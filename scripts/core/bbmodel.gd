@@ -5,6 +5,183 @@ extends RefCounted
 ## Не заменяет Blockbench-анимации — для них позже отдельный путь через glTF.
 
 static var _cache: Dictionary = {}
+static var _parts_cache: Dictionary = {}
+
+
+## Загрузка модели с сохранением групп (.bbmodel): каждая группа становится
+## Node3D с её пивотом (origin/rotation), а геометрия — MeshInstance3D внутри.
+## Имена групп должны совпадать с именами рига (BodyPivot, ArmL, ElbowL, ...).
+## Это путь для «частей тела»: анимации продолжают крутить Node3D-пивоты.
+static func load_parts(path: String, scale := 1.0) -> Node3D:
+	var parts: Array = _parts_cache.get(path, [])
+	if parts.is_empty():
+		var text := FileAccess.get_file_as_string(path)
+		if text.is_empty():
+			return null
+		var data = JSON.parse_string(text)
+		if not (data is Dictionary):
+			return null
+		parts = _build_parts(data)
+		if parts.is_empty():
+			return null
+		_parts_cache[path] = parts
+	var root := Node3D.new()
+	root.name = "BBModelParts"
+	_add_parts(root, parts)
+	root.scale = Vector3.ONE * scale
+	return root
+
+
+static func _add_parts(parent: Node3D, parts: Array) -> void:
+	for part in parts:
+		var node := Node3D.new()
+		node.name = str(part.get("name", "Part"))
+		node.transform = part.get("transform", Transform3D())
+		parent.add_child(node)
+		for mesh in part.get("meshes", []):
+			var mi := MeshInstance3D.new()
+			mi.name = "Mesh"
+			mi.mesh = mesh
+			mi.set_meta("keep_mat", true)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(mi)
+		var children: Array = part.get("children", [])
+		if not children.is_empty():
+			_add_parts(node, children)
+
+
+static func _group_meta(data: Dictionary) -> Dictionary:
+	var out := {}
+	for g in data.get("groups", []):
+		if g is Dictionary:
+			var uuid := str(g.get("uuid", ""))
+			if uuid != "":
+				out[uuid] = g
+	return out
+
+
+static func _build_parts(data: Dictionary) -> Array:
+	var elements: Array = data.get("elements", [])
+	if elements.is_empty():
+		return []
+	var resolution: Dictionary = data.get("resolution", {"width": 128, "height": 128})
+	var rw := maxf(float(resolution.get("width", 128)), 1.0)
+	var rh := maxf(float(resolution.get("height", 128)), 1.0)
+	var textures: Array = data.get("textures", [])
+	var tex_map := {}
+	for i in textures.size():
+		var tex: Dictionary = textures[i] if textures[i] is Dictionary else {}
+		var uuid := str(tex.get("uuid", ""))
+		if uuid != "":
+			tex_map[uuid] = i
+	var by_id := {}
+	for e in elements:
+		if e is Dictionary:
+			by_id[str(e.get("uuid", ""))] = e
+	var ctx := {"uv": Vector2(rw, rh), "map": tex_map, "textures": textures, "groups": _group_meta(data)}
+
+	var outliner: Array = data.get("outliner", [])
+	if outliner.is_empty():
+		var part := {"name": "Root", "transform": Transform3D(), "meshes": [], "children": []}
+		_collect_part_elements(elements, Transform3D(), part, ctx)
+		return [part] if not part["meshes"].is_empty() else []
+
+	var roots: Array = []
+	var used := {}
+	var root_elements: Array = []
+	for item in outliner:
+		if item is String:
+			var e = by_id.get(item, null)
+			if e is Dictionary:
+				used[str(item)] = true
+				root_elements.append(e)
+			continue
+		var part = _parts_group(item, Transform3D(), Vector3.ZERO, by_id, ctx, used)
+		if part != null:
+			roots.append(part)
+	if not root_elements.is_empty():
+		var part := {"name": "Root", "transform": Transform3D(), "meshes": [], "children": []}
+		_collect_part_elements(root_elements, Transform3D(), part, ctx)
+		if not part["meshes"].is_empty():
+			roots.append(part)
+	# Элементы, которых нет в outliner, не теряем.
+	var leftovers: Array = []
+	for e in elements:
+		if e is Dictionary and not used.has(str(e.get("uuid", ""))):
+			leftovers.append(e)
+	if not leftovers.is_empty():
+		var part := {"name": "Loose", "transform": Transform3D(), "meshes": [], "children": []}
+		_collect_part_elements(leftovers, Transform3D(), part, ctx)
+		if not part["meshes"].is_empty():
+			roots.append(part)
+	return roots
+
+
+static func _parts_group(item, parent_world: Transform3D, parent_origin: Vector3, by_id: Dictionary, ctx: Dictionary, used: Dictionary):
+	if item is String:
+		var e = by_id.get(item, null)
+		if e is Dictionary:
+			used[str(item)] = true
+		return null
+	if not (item is Dictionary):
+		return null
+	var groups: Dictionary = ctx.get("groups", {})
+	var meta: Dictionary = item
+	var uuid := str(item.get("uuid", ""))
+	if groups.has(uuid):
+		meta = groups[uuid]
+	var origin := _vec(meta.get("origin", [0, 0, 0]))
+	var rot := _angles(meta.get("rotation", [0, 0, 0]))
+	# Blockbench хранит origin в мировых координатах модели (16 u = 1 м), а
+	# геометрия ниже делится на 16. Узел в Godot ставим в точку сгиба в метрах,
+	# а для запекания меша держим отдельный world в units.
+	var basis := Basis.from_euler(rot, EULER_ORDER_ZYX)
+	var local := Transform3D(basis, (origin - parent_origin) / 16.0)
+	var part := {
+		"name": str(meta.get("name", "Part")),
+		"transform": local,
+		"meshes": [],
+		"children": [],
+	}
+	var world := parent_world * Transform3D(basis, origin - parent_origin)
+	var children: Array = item.get("children", [])
+	var elements: Array = []
+	for child in children:
+		if child is String:
+			var e = by_id.get(child, null)
+			if e is Dictionary:
+				used[str(child)] = true
+				elements.append(e)
+		else:
+			var sub = _parts_group(child, world, origin, by_id, ctx, used)
+			if sub != null:
+				part["children"].append(sub)
+	if not elements.is_empty():
+		_collect_part_elements(elements, world, part, ctx)
+	return part
+
+
+static func _collect_part_elements(elements: Array, world: Transform3D, part: Dictionary, ctx: Dictionary) -> void:
+	var batches: Dictionary = {}
+	var inv := world.affine_inverse()
+	for e in elements:
+		if e is Dictionary:
+			_add_node(e, inv, batches, ctx)
+	var meshes: Array = []
+	for tex_key in batches.keys():
+		var st: SurfaceTool = batches[tex_key]
+		var mesh := ArrayMesh.new()
+		st.commit(mesh)
+		var idx := int(tex_key)
+		var textures: Array = ctx.get("textures", [])
+		var mat: Material
+		if idx >= 0 and idx < textures.size():
+			mat = _texture_material(textures[idx] if textures[idx] is Dictionary else {})
+		else:
+			mat = Cel.material("paint", Color.WHITE, 0.3)
+		mesh.surface_set_material(0, mat)
+		meshes.append(mesh)
+	part["meshes"] = meshes
 
 
 static func load_model(path: String, scale := 1.0) -> Node3D:
@@ -40,6 +217,7 @@ static func _build_mesh(data: Dictionary) -> ArrayMesh:
 	var resolution: Dictionary = data.get("resolution", {"width": 128, "height": 128})
 	var rw := maxf(float(resolution.get("width", 128)), 1.0)
 	var rh := maxf(float(resolution.get("height", 128)), 1.0)
+	var group_meta := _group_meta(data)
 
 	var textures: Array = data.get("textures", [])
 	var tex_map := {}
@@ -62,6 +240,7 @@ static func _build_mesh(data: Dictionary) -> ArrayMesh:
 	var ctx := {
 		"uv": Vector2(rw, rh),
 		"map": tex_map,
+		"groups": group_meta,
 	}
 	if outliner.is_empty():
 		for e in elements:
@@ -102,8 +281,14 @@ static func _walk_outliner(item, parent_xform: Transform3D, by_id: Dictionary, b
 		return
 	if not (item is Dictionary):
 		return
-	var origin := _vec(item.get("origin", [0, 0, 0]))
-	var rot := _angles(item.get("rotation", [0, 0, 0]))
+	# origin/rotation групп лежат в data.groups, а в outliner только uuid/children.
+	var meta: Dictionary = item
+	var groups: Dictionary = ctx.get("groups", {})
+	var uuid := str(item.get("uuid", ""))
+	if groups.has(uuid):
+		meta = groups[uuid]
+	var origin := _vec(meta.get("origin", [0, 0, 0]))
+	var rot := _angles(meta.get("rotation", [0, 0, 0]))
 	var xform := parent_xform * _around(origin, rot)
 	for child in item.get("children", []):
 		_walk_outliner(child, xform, by_id, batches, ctx)

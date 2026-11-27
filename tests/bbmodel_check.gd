@@ -44,9 +44,26 @@ func _ready() -> void:
 				else:
 					aabb = aabb.merge(box)
 		print("BBCHECK %s meshes=%d surfaces=%d tris=%d aabb=%s" % [p, meshes, surfaces, tris, aabb])
+		var parts := BBModel.load_parts(p)
+		if parts != null:
+			var names: Array = []
+			_collect_names(parts, names, 0)
+			print("BBPARTS %s nodes=%d [%s]" % [p, names.size(), ", ".join(names.slice(0, 8))])
 		model.queue_free()
+		if parts != null:
+			parts.queue_free()
 	print("BBCHECK DONE models=%d failures=%d" % [paths.size(), failures])
 	get_tree().quit()
+
+
+func _collect_names(node: Node, out: Array, depth: int) -> void:
+	if depth > 3:
+		return
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			continue
+		out.append(child.name)
+		_collect_names(child, out, depth + 1)
 
 
 func _collect(dir_path: String, out: Array) -> void:
