@@ -31,6 +31,7 @@ const GLOW_CORE := Color(0.82, 0.98, 1.0)
 # Страж: угли в трещинах; Оракул: фиолетовые руны.
 const BOSS_EMBER := Color(1.0, 0.55, 0.18)
 const RUNE_VIOLET := Color(0.80, 0.50, 1.0)
+const RUNE_GLYPH := Color(0.56, 0.24, 0.94)
 
 
 # ---------------------------------------------------------------- кэш мешей
@@ -395,7 +396,8 @@ static func _b_rune_ring(batch: Array, radius: float, y: float, color: Color, ti
 		var a := TAU * float(i) / float(count)
 		var p := tilt_basis * Vector3(cos(a) * radius, 0.0, sin(a) * radius) + Vector3(0.0, y, 0.0)
 		var tall := 1.7 if i % 4 == 0 else 1.0
-		var b := Basis.from_euler(Vector3(tilt, -a, tilt * 0.55))
+		# Длинная ось камня — по касательной к кольцу, иначе руны торчат радиально.
+		var b := Basis.from_euler(Vector3(tilt, -a + PI * 0.5, tilt * 0.55))
 		_add_mesh(batch, _box(Vector3(glyph * 2.0, glyph * 1.15 * tall, glyph * 0.5)), Transform3D(b, p), color)
 
 
@@ -2793,7 +2795,7 @@ static func build_boss(visual_root: Node3D, base_color: Color, kind: String) -> 
 		_mesh_node(al, "ArmLMesh", meshes["arm_l"], Vector3.ZERO, limb_mat)
 	if meshes.has("arm_r") or meshes.has("arm_r_glow"):
 		var ar := _pivot(root, "ArmR", meshes.get("arm_pos_r", Vector3(0.82, 1.78, 0.05)))
-		ar.rotation.z = 0.10 if kind == "boss" else (0.07 if is_colossus else 0.0)
+		ar.rotation.z = 0.10 if kind == "boss" else (0.10 if is_colossus else 0.0)
 		if meshes.has("arm_r"):
 			_mesh_node(ar, "ArmRMesh", meshes["arm_r"], Vector3.ZERO, limb_mat)
 		if meshes.has("arm_r_glow"):
@@ -2841,8 +2843,8 @@ static func _boss_meshes(kind: String) -> Dictionary:
 		out["body_y"] = 1.25
 		out["head_y"] = 2.42
 		out["head_z"] = 0.04
-		out["arm_pos_l"] = Vector3(-1.13, 2.28, 0.02)
-		out["arm_pos_r"] = Vector3(1.13, 2.28, 0.02)
+		out["arm_pos_l"] = Vector3(-1.22, 2.28, 0.02)
+		out["arm_pos_r"] = Vector3(1.22, 2.28, 0.02)
 		out["leg_pos_l"] = Vector3(-0.58, 1.22, 0.02)
 		out["leg_pos_r"] = Vector3(0.58, 1.22, 0.02)
 		out["foot_pos_l"] = Vector3(-0.60, 0.30, 0.08)
@@ -2863,8 +2865,8 @@ static func _boss_meshes(kind: String) -> Dictionary:
 		out["body_y"] = 1.2
 		out["head_y"] = 2.42
 		out["head_z"] = 0.04
-		out["arm_pos_l"] = Vector3(-1.08, 2.12, 0.02)
-		out["arm_pos_r"] = Vector3(1.08, 2.12, 0.02)
+		out["arm_pos_l"] = Vector3(-1.12, 2.12, 0.02)
+		out["arm_pos_r"] = Vector3(1.12, 2.12, 0.02)
 		out["leg_pos_l"] = Vector3(-0.42, 1.10, 0.02)
 		out["leg_pos_r"] = Vector3(0.42, 1.10, 0.02)
 		out["foot_pos_l"] = Vector3(-0.44, 0.26, 0.08)
@@ -2990,10 +2992,10 @@ static func _build_boss_guardian(
 		_b_bevel(head, Vector3(0.11, 0.24, 0.26), Vector3(0.28 * side, 0.18, 0.06), _shade(0.58), 0.03)
 		_b_cyl(head, 0.045, 0.095, 0.24, Vector3(0.32 * side, 0.30, 0.02), Color(0.86, 0.80, 0.66), Vector3(0.0, 0.0, -0.9 * side), 7)
 		_b_cone(head, 0.07, 0.28, Vector3(0.47 * side, 0.37, -0.01), Color(0.92, 0.86, 0.72), Vector3(0.0, 0.0, -1.1 * side), 7)
-	_b_bevel(head, Vector3(0.18, 0.05, 0.20), Vector3(0.12, 0.38, -0.08), MOSS_BRIGHT, 0.02)
 	_b_sphere(head_glow, 0.048, Vector3(0.11, 0.215, 0.285), BOSS_EMBER, 7)
 	_b_sphere(head_glow, 0.048, Vector3(-0.11, 0.215, 0.285), BOSS_EMBER, 7)
-	_b_box(head_glow, Vector3(0.03, 0.11, 0.03), Vector3(0.0, 0.31, 0.31), Color(1.0, 0.36, 0.14))
+	_b_box(head_glow, Vector3(0.34, 0.022, 0.02), Vector3(0.0, 0.215, 0.30), Color(1.0, 0.42, 0.16))
+	_b_sphere(head_glow, 0.022, Vector3(0.0, 0.31, 0.30), Color(1.0, 0.36, 0.14), 5)
 
 	# --- правая рука: тяжёлый кулак с каменным кливером.
 	_b_sphere(arm_r, 0.20, Vector3.ZERO, JOINT, 8)
@@ -3138,11 +3140,11 @@ static func _build_oracle(
 		var sz: Vector3 = s[1]
 		var rot: Vector3 = s[2]
 		_b_bevel(stone, sz, p, _shade(0.84), 0.02, rot)
-		_b_box(glow, Vector3(0.035, sz.y * 0.45, 0.02), p + Vector3(0.0, 0.02, sz.z * 0.55), RUNE_VIOLET, rot)
+		_b_box(glow, Vector3(0.035, sz.y * 0.45, 0.02), p + Vector3(0.0, 0.02, sz.z * 0.55), RUNE_GLYPH, rot)
 
 	# --- парящие кольца рун и кристалл на груди.
-	_b_rune_ring(glow, 0.64, 1.28, RUNE_VIOLET, 0.10, 18, 0.085)
-	_b_rune_ring(glow, 0.55, 2.05, Color(0.66, 0.40, 1.0), -0.08, 16, 0.075)
+	_b_rune_ring(glow, 0.60, 1.28, RUNE_GLYPH, 0.10, 18, 0.085)
+	_b_rune_ring(glow, 0.52, 2.08, RUNE_GLYPH, -0.08, 16, 0.075)
 	_b_cone(glow, 0.09, 0.24, Vector3(0.0, 1.60, 0.25), Color(0.94, 0.80, 1.0), Vector3.ZERO, 5)
 	_b_cone(glow, 0.09, 0.16, Vector3(0.0, 1.60, 0.25), RUNE_VIOLET, Vector3(PI, 0.0, 0.0), 5)
 
