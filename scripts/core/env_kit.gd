@@ -945,6 +945,16 @@ static func _multi(parent: Node3D, node_name: String, mesh: Mesh, mat: Material,
 	return node
 
 
+## Дополнительный проп из Blockbench (.bbmodel) — если файл уже создан.
+static func _bb_prop(parent: Node3D, path: String, pos: Vector3, yaw := 0.0, scale := 1.0) -> void:
+	var model := BBModel.load_model(path, scale)
+	if model == null:
+		return
+	model.position = pos + Vector3(0.0, 0.06, 0.0)
+	model.rotation.y = yaw
+	parent.add_child(model)
+
+
 static func _mesh_node(parent: Node3D, node_name: String, mesh: Mesh, mat: Material, pos: Vector3, rot_y := 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
@@ -1683,6 +1693,9 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 	_multi(root, "FireRing", sphere(1.0, 1.6, 6, 3), _vertex_mat(Color(0.45, 0.45, 0.42), region, "stone", 0.32, 0.60), ring_stones, ring_colors)
 
 	add_campfire(root, Vector3.ZERO, "camp")
+	var shrine_pos := Vector3(8.6, 0.0, 3.6)
+	_bb_prop(root, "res://assets_src/models/props/shrine_lantern.bbmodel", shrine_pos, 0.55, 0.9)
+	bb_glow(root, shrine_pos, p["fire"], 1.95, 0.72, 5.0, 0.95)
 
 	var tents: Array = []
 	var tent_colors: Array = []
@@ -1924,6 +1937,53 @@ static func add_torch(parent: Node3D, pos: Vector3, color: Color, with_light := 
 		flicker.add_child(light)
 		flicker.light = light
 		flicker.base_energy = 1.45
+	return root
+
+
+## Тёплое свечение для Blockbench-пропов: аддитивный билборд + OmniLight,
+## которые мягко мерцают через PropFlicker. height — высота огня/ядра над pos.
+static func bb_glow(parent: Node3D, pos: Vector3, color: Color, height := 1.0, size := 0.65, light_range := 5.0, energy := 1.1) -> Node3D:
+	var root := Node3D.new()
+	root.name = "BBGlow"
+	parent.add_child(root)
+	root.position = pos
+
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = radial_texture(64, color)
+	mat.albedo_color = Color(1.0, 1.0, 1.0, 0.42)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
+	var sprite := MeshInstance3D.new()
+	sprite.name = "GlowSprite"
+	sprite.mesh = quad(Vector2(size, size))
+	sprite.material_override = mat
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sprite.position.y = height
+	root.add_child(sprite)
+
+	var light := OmniLight3D.new()
+	light.name = "GlowLight"
+	light.light_color = color
+	light.light_energy = energy
+	light.omni_range = light_range
+	light.omni_attenuation = 1.4
+	light.shadow_enabled = false
+	light.position.y = height
+	root.add_child(light)
+
+	var flicker := PropFlicker.new()
+	flicker.light = light
+	flicker.flames.append(sprite)
+	flicker.base_scales.append(sprite.scale)
+	flicker.base_energy = energy
+	flicker.amplitude = 0.22
+	root.add_child(flicker)
 	return root
 
 

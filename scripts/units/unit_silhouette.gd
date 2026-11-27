@@ -23,8 +23,14 @@ const STEEL := Color(0.78, 0.82, 0.88)
 const JOINT := Color(0.17, 0.19, 0.22)
 const MOSS := Color(0.28, 0.42, 0.24)
 const MOSS_LIGHT := Color(0.37, 0.52, 0.29)
+# Мох на камне: в вершинном цвете поверх stone-материала тёмный мох читается
+# дырой, поэтому для пятен сверху берём более светлый зелёный.
+const MOSS_BRIGHT := Color(0.50, 0.66, 0.34)
 const GLOW_CYAN := Color(0.56, 0.92, 1.0)
 const GLOW_CORE := Color(0.82, 0.98, 1.0)
+# Страж: угли в трещинах; Оракул: фиолетовые руны.
+const BOSS_EMBER := Color(1.0, 0.55, 0.18)
+const RUNE_VIOLET := Color(0.80, 0.50, 1.0)
 
 
 # ---------------------------------------------------------------- кэш мешей
@@ -138,6 +144,14 @@ static func _stone_plate_material(color: Color) -> Material:
 	var tint := color.lerp(Color(0.58, 0.57, 0.56), 0.65)
 	tint = Color(tint.r * 1.55, tint.g * 1.55, tint.b * 1.5)
 	return Cel.material("stone", tint, 0.9, 0.55, true, 3.0, 0.26)
+
+
+## Тёмный камень Стража: теплее и светлее серых плит, сильный rim — иначе
+## на тёмной арене босс читается чёрным силуэтом.
+static func _boss_stone_material(color: Color) -> Material:
+	var tint := color.lerp(Color(0.60, 0.58, 0.56), 0.55)
+	tint = Color(tint.r * 2.05, tint.g * 2.0, tint.b * 1.95)
+	return Cel.material("stone", tint, 0.86, 0.44, true, 3.0, 0.36)
 
 
 ## Башня: камень с сохранением цвета команды (без ухода в серый).
@@ -272,6 +286,117 @@ static func _b_seg(batch: Array, a: Vector3, b: Vector3, thickness: float, color
 
 static func _b_torus(batch: Array, radius: float, pos: Vector3, color: Color, scale := Vector3.ONE) -> void:
 	_add_mesh(batch, Fx.torus_mesh(radius), _tf(pos, Vector3.ZERO, scale), color)
+
+
+## ---------------------------------------------------------------- фасочные объёмы
+#
+# Голый BoxMesh на камне читается как «ящик». Фасочный параллелепипед (6 граней +
+# 12 рёбер + 8 углов = 44 tri) даёт скат на каждой кромке — этого достаточно,
+# чтобы плита читалась как обтёсанный камень, а не как коробка.
+
+static func _bevel_mesh(size: Vector3, bevel: float) -> ArrayMesh:
+	var key := "bev:%.3f:%.3f:%.3f:%.3f" % [size.x, size.y, size.z, bevel]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var hv := [size.x * 0.5, size.y * 0.5, size.z * 0.5]
+	var bv := clampf(bevel, 0.004, minf(hv[0], minf(hv[1], hv[2])) * 0.85)
+	var av := [hv[0] - bv, hv[1] - bv, hv[2] - bv]
+	var faces: Array = []
+	# 6 аксиальных граней.
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var v := (axis + 2) % 3
+		for sgn in [-1.0, 1.0]:
+			var quad := PackedVector3Array()
+			for uv in [Vector2(-1.0, -1.0), Vector2(-1.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, -1.0)]:
+				var c := [0.0, 0.0, 0.0]
+				c[axis] = hv[axis] * sgn
+				c[u] = av[u] * uv.x
+				c[v] = av[v] * uv.y
+				quad.append(Vector3(c[0], c[1], c[2]))
+			var nc := [0.0, 0.0, 0.0]
+			nc[axis] = sgn
+			faces.append([quad, Vector3(nc[0], nc[1], nc[2])])
+	# 12 рёберных фасок.
+	for i in 3:
+		for j in range(i + 1, 3):
+			var k := 3 - i - j
+			for si in [-1.0, 1.0]:
+				for sj in [-1.0, 1.0]:
+					var quad := PackedVector3Array()
+					for sk in [-1.0, 1.0]:
+						var c1 := [0.0, 0.0, 0.0]
+						c1[i] = hv[i] * si
+						c1[j] = av[j] * sj
+						c1[k] = av[k] * sk
+						quad.append(Vector3(c1[0], c1[1], c1[2]))
+					for sk2 in [1.0, -1.0]:
+						var c2 := [0.0, 0.0, 0.0]
+						c2[i] = av[i] * si
+						c2[j] = hv[j] * sj
+						c2[k] = av[k] * sk2
+						quad.append(Vector3(c2[0], c2[1], c2[2]))
+					var nc := [0.0, 0.0, 0.0]
+					nc[i] = si
+					nc[j] = sj
+					faces.append([quad, Vector3(nc[0], nc[1], nc[2])])
+	# 8 угловых треугольников.
+	for si in [-1.0, 1.0]:
+		for sj in [-1.0, 1.0]:
+			for sk in [-1.0, 1.0]:
+				var tri := PackedVector3Array([
+					Vector3(hv[0] * si, av[1] * sj, av[2] * sk),
+					Vector3(av[0] * si, hv[1] * sj, av[2] * sk),
+					Vector3(av[0] * si, av[1] * sj, hv[2] * sk),
+				])
+				faces.append([tri, Vector3(si, sj, sk).normalized()])
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for f in faces:
+		var poly: PackedVector3Array = f[0]
+		var nrm: Vector3 = f[1]
+		# Godot считает лицевыми треугольники с часовой намоткой (нормаль кросс-продукта
+		# смотрит внутрь), поэтому разворачиваем те, у кого кросс смотрит наружу.
+		if (poly[1] - poly[0]).cross(poly[2] - poly[0]).dot(nrm) > 0.0:
+			poly.reverse()
+		var base := verts.size()
+		for p in poly:
+			verts.append(p)
+			normals.append(nrm)
+		for t in range(1, poly.size() - 1):
+			indices.append(base)
+			indices.append(base + t)
+			indices.append(base + t + 1)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_mesh_cache[key] = m
+	return m
+
+
+static func _b_bevel(batch: Array, size: Vector3, pos: Vector3, color: Color, bevel := 0.05, rot := Vector3.ZERO) -> void:
+	_add_mesh(batch, _bevel_mesh(size, bevel), _tf(pos, rot), color)
+
+
+## Эллипсоид-валун: сфера с неоднородным масштабом — камень без «гранёного шара».
+static func _b_rock(batch: Array, radius: float, pos: Vector3, color: Color, scale_v := Vector3.ONE, rot := Vector3.ZERO, segments := 8) -> void:
+	_add_mesh(batch, _sphere(radius, segments), _tf(pos, rot, scale_v), color)
+
+
+## Кольцо парящих рун из камней: 14–18 боксов (≈180–220 tri) вместо тора на 384 tri.
+static func _b_rune_ring(batch: Array, radius: float, y: float, color: Color, tilt := 0.0, count := 14, glyph := 0.08) -> void:
+	var tilt_basis := Basis.from_euler(Vector3(tilt, 0.0, tilt * 0.55))
+	for i in count:
+		var a := TAU * float(i) / float(count)
+		var p := tilt_basis * Vector3(cos(a) * radius, 0.0, sin(a) * radius) + Vector3(0.0, y, 0.0)
+		var tall := 1.7 if i % 4 == 0 else 1.0
+		var b := Basis.from_euler(Vector3(tilt, -a, tilt * 0.55))
+		_add_mesh(batch, _box(Vector3(glyph * 2.0, glyph * 1.15 * tall, glyph * 0.5)), Transform3D(b, p), color)
 
 
 static func _commit(batch: Array) -> ArrayMesh:
@@ -432,6 +557,29 @@ static func build_hero(visual_root: Node3D, base_color: Color, hero_id: String, 
 		_mesh_node(wr, "WeaponRMesh", meshes["weapon_r"], Vector3.ZERO, _abs_material(), false)
 		if meshes.has("weapon_r_glow"):
 			_mesh_node(wr, "WeaponRGlow", meshes["weapon_r_glow"], Vector3.ZERO, _unshaded_material(), false)
+		# Атлас: скины 1/2 используют Blockbench-оружие из assets_src.
+		if hero_id == "atlas" and skin_index > 0:
+			var wp := "res://assets_src/models/weapons/atlas_greatsword.bbmodel" if skin_index == 1 else "res://assets_src/models/weapons/atlas_maul.bbmodel"
+			var bb := BBModel.load_model(wp)
+			if bb != null:
+				var old_mesh := wr.get_node_or_null("WeaponRMesh")
+				if old_mesh != null:
+					old_mesh.visible = false
+				var old_glow := wr.get_node_or_null("WeaponRGlow")
+				if old_glow != null:
+					old_glow.visible = false
+				bb.scale = Vector3.ONE * (0.653 if skin_index == 1 else 0.605)
+				if skin_index == 1:
+					# Меч: хват чуть выше навершия, клинок уходит диагональю
+					# вверх-вправо-на камеру, мимо наплечника (60 u * 0.653 ≈ 2.45 м).
+					bb.position = Vector3(-0.06, -0.17, 0.13)
+					bb.rotation = Vector3(deg_to_rad(18.0), 0.0, deg_to_rad(-28.0))
+				else:
+					# Молот: держим у навершия, голова высоко и сбоку от шлема,
+					# а не комком у головы (44.2 u * 0.605 ≈ 1.67 м).
+					bb.position = Vector3(0.02, -0.06, 0.18)
+					bb.rotation = Vector3(deg_to_rad(24.0), 0.0, deg_to_rad(-26.0))
+				wr.add_child(bb)
 	if meshes.has("weapon_l"):
 		var wl := _pivot(elbow_l, "WeaponL", hand)
 		wl.rotation = weapon_l_rot
@@ -2608,11 +2756,19 @@ static func build_boss(visual_root: Node3D, base_color: Color, kind: String) -> 
 	root.name = "Silhouette"
 	visual_root.add_child(root)
 
-	# Колосс каменный: один stone-материал на тело и конечности.
-	# Остальные боссы остаются в paint-стиле; у «boss» — пара каменных пластин.
-	var is_stone := kind == "colossus"
-	var body_mat: Material = _stone_material(base_color) if is_stone else tint_material(base_color)
-	var plate_mat: Material = _stone_plate_material(base_color) if (kind == "boss" or kind == "oracle") else body_mat
+	# Колосс — цельный камень; Страж — тёмный камень с багровыми вставками;
+	# Оракул — рисованная мантия, каменные стелы и руны.
+	var is_colossus := kind == "colossus"
+	var body_mat: Material = _stone_material(base_color) if is_colossus else tint_material(base_color)
+	var plate_mat: Material
+	if kind == "boss":
+		plate_mat = _boss_stone_material(base_color)
+	elif kind == "oracle":
+		plate_mat = _stone_plate_material(base_color)
+	else:
+		plate_mat = body_mat
+	var limb_mat: Material = plate_mat if kind == "boss" else body_mat
+	var head_mat: Material = body_mat if kind == "oracle" else plate_mat
 	var body_y: float = meshes.get("body_y", 1.2)
 
 	var body_pivot := _pivot(root, "BodyPivot", Vector3(0.0, body_y, 0.0))
@@ -2622,36 +2778,42 @@ static func build_boss(visual_root: Node3D, base_color: Color, kind: String) -> 
 		_mesh_node(body_pivot, "BodyStone", meshes["stone"], Vector3(0.0, -body_y, 0.0), plate_mat)
 	if meshes.has("glow"):
 		_mesh_node(body_pivot, "Glow", meshes["glow"], Vector3(0.0, -body_y, 0.0), _unshaded_material(), false)
+	# Голова — отдельный MeshInstance3D с именем Head: _cache_rig вешает на неё
+	# кивок/дыхание, а глаза-эмиссия едут дочерним HeadGlow.
+	if meshes.has("head"):
+		var head_mi := _mesh_node(body_pivot, "Head", meshes["head"],
+			Vector3(0.0, float(meshes.get("head_y", body_y + 1.0)) - body_y, float(meshes.get("head_z", 0.0))),
+			head_mat)
+		if meshes.has("head_glow"):
+			_mesh_node(head_mi, "HeadGlow", meshes["head_glow"], Vector3.ZERO, _unshaded_material(), false)
 
 	if meshes.has("arm_l"):
 		var al := _pivot(root, "ArmL", meshes.get("arm_pos_l", Vector3(-0.82, 1.78, 0.05)))
-		if is_stone:
-			al.rotation.z = -0.07
-		_mesh_node(al, "ArmLMesh", meshes["arm_l"], Vector3.ZERO, body_mat)
+		al.rotation.z = -0.10 if kind == "boss" else (-0.07 if is_colossus else 0.0)
+		_mesh_node(al, "ArmLMesh", meshes["arm_l"], Vector3.ZERO, limb_mat)
 	if meshes.has("arm_r") or meshes.has("arm_r_glow"):
 		var ar := _pivot(root, "ArmR", meshes.get("arm_pos_r", Vector3(0.82, 1.78, 0.05)))
-		if is_stone:
-			ar.rotation.z = 0.07
+		ar.rotation.z = 0.10 if kind == "boss" else (0.07 if is_colossus else 0.0)
 		if meshes.has("arm_r"):
-			_mesh_node(ar, "ArmRMesh", meshes["arm_r"], Vector3.ZERO, body_mat)
+			_mesh_node(ar, "ArmRMesh", meshes["arm_r"], Vector3.ZERO, limb_mat)
 		if meshes.has("arm_r_glow"):
 			_mesh_node(ar, "ArmRGlow", meshes["arm_r_glow"], Vector3.ZERO, _unshaded_material(), false)
 	if meshes.has("leg_l"):
 		var ll := _pivot(root, "LegL", meshes.get("leg_pos_l", Vector3(-0.5, 1.0, 0.02)))
-		if is_stone:
+		if is_colossus:
 			ll.rotation.z = -0.04
-		_mesh_node(ll, "LegLMesh", meshes["leg_l"], Vector3.ZERO, body_mat)
+		_mesh_node(ll, "LegLMesh", meshes["leg_l"], Vector3.ZERO, limb_mat)
 	if meshes.has("leg_r"):
 		var lr := _pivot(root, "LegR", meshes.get("leg_pos_r", Vector3(0.5, 1.0, 0.02)))
-		if is_stone:
+		if is_colossus:
 			lr.rotation.z = 0.04
-		_mesh_node(lr, "LegRMesh", meshes["leg_r"], Vector3.ZERO, body_mat)
+		_mesh_node(lr, "LegRMesh", meshes["leg_r"], Vector3.ZERO, limb_mat)
 	if meshes.has("foot_l"):
 		var fl := _pivot(root, "FootL", meshes.get("foot_pos_l", Vector3(-0.42, 0.24, 0.08)))
-		_mesh_node(fl, "FootLMesh", meshes["foot_l"], Vector3.ZERO, body_mat)
+		_mesh_node(fl, "FootLMesh", meshes["foot_l"], Vector3.ZERO, limb_mat)
 	if meshes.has("foot_r"):
 		var fr := _pivot(root, "FootR", meshes.get("foot_pos_r", Vector3(0.42, 0.24, 0.08)))
-		_mesh_node(fr, "FootRMesh", meshes["foot_r"], Vector3.ZERO, body_mat)
+		_mesh_node(fr, "FootRMesh", meshes["foot_r"], Vector3.ZERO, limb_mat)
 	apply_outline(root, 0.020)
 	return root
 
@@ -2669,43 +2831,54 @@ static func _boss_meshes(kind: String) -> Dictionary:
 	var foot_r := _batch()
 	var glow := _batch()
 	var stone := _batch()
+	var head := _batch()
+	var head_glow := _batch()
 
 	var out := {}
 	if kind == "colossus":
-		_build_colossus(body, arm_l, arm_r, arm_r_glow,
+		_build_colossus(body, stone, head, head_glow, arm_l, arm_r, arm_r_glow,
 			leg_l, leg_r, foot_l, foot_r, glow)
 		out["body_y"] = 1.25
-		out["arm_pos_l"] = Vector3(-0.9, 2.18, 0.02)
-		out["arm_pos_r"] = Vector3(0.9, 2.18, 0.02)
-		out["leg_pos_l"] = Vector3(-0.5, 1.0, 0.02)
-		out["leg_pos_r"] = Vector3(0.5, 1.0, 0.02)
-		out["foot_pos_l"] = Vector3(-0.52, 0.26, 0.08)
-		out["foot_pos_r"] = Vector3(0.52, 0.26, 0.08)
+		out["head_y"] = 2.42
+		out["head_z"] = 0.04
+		out["arm_pos_l"] = Vector3(-1.13, 2.28, 0.02)
+		out["arm_pos_r"] = Vector3(1.13, 2.28, 0.02)
+		out["leg_pos_l"] = Vector3(-0.58, 1.22, 0.02)
+		out["leg_pos_r"] = Vector3(0.58, 1.22, 0.02)
+		out["foot_pos_l"] = Vector3(-0.60, 0.30, 0.08)
+		out["foot_pos_r"] = Vector3(0.60, 0.30, 0.08)
+	elif kind == "oracle":
+		_build_oracle(body, stone, head, head_glow, arm_l, arm_r, arm_r_glow,
+			foot_l, foot_r, glow)
+		out["body_y"] = 1.10
+		out["head_y"] = 1.80
+		out["head_z"] = 0.02
+		out["arm_pos_l"] = Vector3(-0.46, 1.70, 0.02)
+		out["arm_pos_r"] = Vector3(0.46, 1.70, 0.02)
+		out["foot_pos_l"] = Vector3(-0.20, 0.12, 0.42)
+		out["foot_pos_r"] = Vector3(0.20, 0.12, 0.42)
 	else:
-		_boss_common(body, arm_l, arm_r, foot_l, foot_r, glow)
+		_build_boss_guardian(body, stone, head, head_glow, arm_l, arm_r, arm_r_glow,
+			leg_l, leg_r, foot_l, foot_r, glow)
 		out["body_y"] = 1.2
-		match kind:
-			"oracle":
-				_b_cyl(body, 0.52, 0.8, 1.02, Vector3(0.0, 0.62, 0.0), _shade(0.85), Vector3(0.0, 0.2, 0.0), 9)
-				_b_sphere(glow, 0.09, Vector3(0.0, 2.24, 0.425), Color(0.92, 0.55, 1.0), 8)
-				_b_torus(glow, 0.43, Vector3(0.0, 2.57, 0.0), Color(0.78, 0.45, 1.0), Vector3(1.0, 0.5, 1.0))
-				# Посох Оракула в правой руке.
-				_b_cyl(arm_r, 0.045, 0.055, 1.0, Vector3(0.0, 0.15, 0.0), Color(0.36, 0.26, 0.4), Vector3.ZERO, 7)
-				_b_sphere(arm_r_glow, 0.16, Vector3(0.0, 0.7, 0.0), Color(0.82, 0.45, 1.0), 9)
-				# Пара каменных плит — общий стиль, силуэт не меняем.
-				_b_box(stone, Vector3(0.50, 0.30, 0.14), Vector3(0.55, 1.90, 0.40), _shade(0.90), Vector3(0.0, 0.0, -0.15))
-				_b_box(stone, Vector3(0.38, 0.22, 0.14), Vector3(-0.60, 1.42, 0.34), _shade(0.80), Vector3(0.0, 0.0, 0.12))
-			"boss":
-				# 1–2 каменные пластины поверх paint-силуэта: акцент общего стиля.
-				_b_box(stone, Vector3(0.86, 0.62, 0.16), Vector3(0.0, 1.55, 0.5), _shade(0.9), Vector3(0.0, 0.0, 0.04))
-				_b_box(stone, Vector3(0.52, 0.18, 0.56), Vector3(-0.7, 2.02, 0.0), _shade(0.8), Vector3(0.0, 0.0, 0.18))
-			_:
-				for side in [-1.0, 1.0]:
-					_b_cone(body, 0.11, 0.36, Vector3(0.72 * side, 2.13, 0.0), _shade(0.9), Vector3(0.0, 0.0, 0.32 * side), 6)
+		out["head_y"] = 2.42
+		out["head_z"] = 0.04
+		out["arm_pos_l"] = Vector3(-1.08, 2.12, 0.02)
+		out["arm_pos_r"] = Vector3(1.08, 2.12, 0.02)
+		out["leg_pos_l"] = Vector3(-0.42, 1.10, 0.02)
+		out["leg_pos_r"] = Vector3(0.42, 1.10, 0.02)
+		out["foot_pos_l"] = Vector3(-0.44, 0.26, 0.08)
+		out["foot_pos_r"] = Vector3(0.44, 0.26, 0.08)
 
 	var bm := _commit(body)
 	if bm != null:
 		out["body"] = bm
+	var hm := _commit(head)
+	if hm != null:
+		out["head"] = hm
+	var hgm := _commit(head_glow)
+	if hgm != null:
+		out["head_glow"] = hgm
 	var alm := _commit(arm_l)
 	if alm != null:
 		out["arm_l"] = alm
@@ -2737,143 +2910,368 @@ static func _boss_meshes(kind: String) -> Dictionary:
 	return out
 
 
-## Общая база босса/оракула — прежний paint-силуэт без изменений.
-static func _boss_common(body: Array, arm_l: Array, arm_r: Array, foot_l: Array, foot_r: Array, glow: Array) -> void:
-	# Тело: торс, голова, рога, броня.
-	_b_box(body, Vector3(1.3, 1.7, 0.95), Vector3(0.0, 1.1, 0.0), _shade(0.95))
-	_b_box(body, Vector3(1.4, 0.85, 1.0), Vector3(0.0, 1.25, 0.0), _shade(0.68))
-	_b_box(body, Vector3(1.44, 0.15, 1.02), Vector3(0.0, 0.62, 0.0), _shade(0.38))
-	_b_sphere(body, 0.42, Vector3(0.0, 2.15, 0.0), _shade(1.0), 10)
-	_b_box(body, Vector3(0.2, 0.48, 0.2), Vector3(-0.3, 2.46, 0.0), Color(0.92, 0.87, 0.72), Vector3(0.0, 0.0, 0.36))
-	_b_box(body, Vector3(0.2, 0.48, 0.2), Vector3(0.3, 2.46, 0.0), Color(0.92, 0.87, 0.72), Vector3(0.0, 0.0, -0.36))
-	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.46, 0.3, 0.58), Vector3(0.72 * side, 1.92, 0.0), _shade(0.5))
-
-	# Руки и кулаки (пивот в плече), тёмные суставы локтя и запястья.
-	for side in [-1.0, 1.0]:
-		var arm: Array = arm_l if side < 0.0 else arm_r
-		_b_box(arm, Vector3(0.28, 0.82, 0.32), Vector3(0.0, -0.38, 0.0), _shade(0.72))
-		_b_sphere(arm, 0.15, Vector3(0.0, -0.42, 0.02), JOINT, 7)
-		_b_cyl(arm, 0.14, 0.155, 0.055, Vector3(0.0, -0.70, 0.02), JOINT, Vector3.ZERO, 8)
-		_b_box(arm, Vector3(0.38, 0.32, 0.4), Vector3(0.0, -0.84, 0.04), _shade(0.6))
-
-	# Ступни (пивот у земли).
-	_b_box(foot_l, Vector3(0.4, 0.18, 0.54), Vector3(0.0, -0.11, 0.08), _shade(0.46))
-	_b_box(foot_r, Vector3(0.4, 0.18, 0.54), Vector3(0.0, -0.11, 0.08), _shade(0.46))
-
-	# Глаза.
-	for side in [-1.0, 1.0]:
-		_b_sphere(glow, 0.055, Vector3(0.14 * side, 2.16, 0.425), Color(1.0, 0.42, 0.22), 6)
-
-
-## Колосс: слоистый каменный торс, маленькая голова под надбровной плитой,
-## тяжёлые кулаки и отдельные ноги/ступни на пивотах LegL/R и FootL/R.
-static func _build_colossus(
-	body: Array, arm_l: Array, arm_r: Array, arm_r_glow: Array,
+## Страж (kind "boss"): широкий каменный торс из слоистых плит с фасками,
+## тяжёлые наплечники, голова-шлем с рогами и угольными глазами, пояс с
+## багровым передником, тяжёлая правая рука с каменным кливером.
+static func _build_boss_guardian(
+	body: Array, stone: Array, head: Array, head_glow: Array,
+	arm_l: Array, arm_r: Array, arm_r_glow: Array,
 	leg_l: Array, leg_r: Array, foot_l: Array, foot_r: Array, glow: Array
 ) -> void:
-	# --- ступни-«сапоги»: широкая база + высокая манжета, скрывающая низ голени.
+	# --- ступни-сапоги: широкая база, манжета, носок, мох.
 	for side in [-1.0, 1.0]:
 		var f: Array = foot_l if side < 0.0 else foot_r
-		_b_box(f, Vector3(0.6, 0.28, 0.82), Vector3(0.0, -0.09, 0.12), _shade(0.52))
-		_b_box(f, Vector3(0.52, 0.2, 0.28), Vector3(0.0, -0.11, 0.55), _shade(0.66))
-		_b_box(f, Vector3(0.48, 0.2, 0.22), Vector3(0.0, -0.1, -0.23), _shade(0.38))
-		_b_cyl(f, 0.27, 0.32, 0.34, Vector3(0.0, 0.17, 0.02), _shade(0.6), Vector3.ZERO, 8)
-		_b_box(f, Vector3(0.36, 0.24, 0.14), Vector3(0.0, 0.19, 0.29), _shade(0.8))
-		for i in 3:
-			_b_box(f, Vector3(0.13, 0.12, 0.18), Vector3(-0.17 + 0.17 * float(i), -0.12, 0.64), _shade(0.82))
-		_b_box(f, Vector3(0.22, 0.045, 0.24), Vector3(0.15, 0.07, 0.28), MOSS)
+		_b_bevel(f, Vector3(0.54, 0.26, 0.78), Vector3(0.0, -0.13, 0.14), _shade(0.42), 0.07)
+		_b_bevel(f, Vector3(0.48, 0.20, 0.30), Vector3(0.0, -0.11, 0.54), _shade(0.66), 0.05)
+		_b_cyl(f, 0.23, 0.28, 0.30, Vector3(0.0, 0.10, 0.02), _shade(0.58), Vector3.ZERO, 10)
+		_b_bevel(f, Vector3(0.28, 0.06, 0.24), Vector3(0.10 * side, 0.03, 0.16), MOSS_BRIGHT, 0.02)
 
-	# --- ноги (пивот в бедре): тёмные сферы-суставы между плитами.
+	# --- ноги: бедро, колено, голень; тёмные суставы между плитами.
 	for side in [-1.0, 1.0]:
 		var lg: Array = leg_l if side < 0.0 else leg_r
-		_b_sphere(lg, 0.22, Vector3(0.0, 0.08, 0.02), JOINT, 8)
-		_b_box(lg, Vector3(0.5, 0.42, 0.52), Vector3(0.0, -0.1, 0.02), _shade(0.78))
-		_b_box(lg, Vector3(0.42, 0.3, 0.14), Vector3(0.0, -0.09, 0.3), _shade(0.98))
-		_b_sphere(lg, 0.19, Vector3(0.0, -0.34, 0.03), JOINT, 8)
-		_b_cyl(lg, 0.17, 0.22, 0.24, Vector3(0.0, -0.48, 0.02), _shade(0.68), Vector3.ZERO, 8)
-		_b_box(lg, Vector3(0.3, 0.16, 0.12), Vector3(0.0, -0.46, 0.23), _shade(0.9))
-		_b_sphere(lg, 0.13, Vector3(0.0, -0.62, 0.03), JOINT, 7)
-		_b_box(lg, Vector3(0.18, 0.16, 0.04), Vector3(0.14, -0.02, 0.37), MOSS_LIGHT)
+		_b_sphere(lg, 0.19, Vector3(0.0, 0.04, 0.02), JOINT, 8)
+		_b_bevel(lg, Vector3(0.44, 0.46, 0.46), Vector3(0.0, -0.17, 0.02), _shade(0.76), 0.07)
+		_b_bevel(lg, Vector3(0.36, 0.28, 0.12), Vector3(0.0, -0.16, 0.27), _shade(0.96), 0.04)
+		_b_sphere(lg, 0.16, Vector3(0.0, -0.44, 0.03), JOINT, 8)
+		_b_bevel(lg, Vector3(0.30, 0.15, 0.20), Vector3(0.0, -0.42, 0.23), _shade(0.90), 0.04)
+		_b_cyl(lg, 0.14, 0.20, 0.32, Vector3(0.0, -0.63, 0.02), _shade(0.68), Vector3.ZERO, 10)
+		_b_bevel(lg, Vector3(0.28, 0.26, 0.12), Vector3(0.0, -0.65, 0.23), _shade(0.88), 0.04)
+		_b_sphere(lg, 0.115, Vector3(0.0, -0.83, 0.02), JOINT, 8)
 
-	# --- таз, пояс, тёмный сустав между плитами.
-	_b_box(body, Vector3(1.14, 0.5, 0.92), Vector3(0.0, 1.24, 0.0), _shade(0.66))
-	_b_box(body, Vector3(0.84, 0.3, 0.16), Vector3(0.0, 1.18, 0.47), _shade(0.82))
-	_b_box(body, Vector3(0.4, 0.36, 0.2), Vector3(0.0, 1.08, 0.4), _shade(0.5), Vector3(0.12, 0.0, 0.0))
-	_b_box(body, Vector3(0.94, 0.12, 0.78), Vector3(0.0, 1.48, 0.0), JOINT)
-	_b_box(body, Vector3(0.26, 0.18, 0.05), Vector3(-0.3, 1.3, 0.55), MOSS)
-
-	# --- живот: второй слой плит и боковые камни.
-	_b_box(body, Vector3(1.12, 0.54, 0.84), Vector3(0.0, 1.7, 0.0), _shade(0.8))
+	# --- таз, пояс, набедренник и багровая ткань между плитами.
+	_b_bevel(stone, Vector3(1.04, 0.44, 0.74), Vector3(0.0, 1.30, 0.0), _shade(0.56), 0.08)
+	_b_bevel(stone, Vector3(0.86, 0.26, 0.64), Vector3(0.0, 1.10, 0.02), _shade(0.40), 0.06)
+	_b_bevel(stone, Vector3(1.12, 0.18, 0.80), Vector3(0.0, 1.47, 0.0), _shade(0.32), 0.05)
+	_b_bevel(body, Vector3(0.98, 0.10, 0.76), Vector3(0.0, 1.37, 0.0), _shade(0.95), 0.03)
+	_b_bevel(body, Vector3(0.40, 0.48, 0.10), Vector3(0.0, 1.18, 0.37), _shade(1.0), 0.03)
+	_b_bevel(body, Vector3(0.28, 0.24, 0.08), Vector3(0.0, 0.94, 0.42), _shade(0.78), 0.03, Vector3(0.16, 0.0, 0.0))
+	# Багровые подвесы на бёдрах — читаемый цветовой акцент снизу.
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.42, 0.22, 0.1), Vector3(0.23 * side, 1.7, 0.45), _shade(0.94))
-		_b_box(body, Vector3(0.2, 0.36, 0.56), Vector3(0.61 * side, 1.72, 0.0), _shade(0.5))
+		_b_bevel(body, Vector3(0.18, 0.42, 0.46), Vector3(0.60 * side, 1.18, 0.02), _shade(0.86), 0.04, Vector3(0.0, 0.0, -0.10 * side))
 
-	# --- грудь: широкий блок, нагрудные плиты, стержень и спинная плита.
-	_b_box(body, Vector3(1.4, 0.78, 0.98), Vector3(0.0, 2.02, 0.0), _shade(1.0))
+	# --- живот: два слоя плит + крупная центральная пластина.
+	for i in 2:
+		var w := 0.80 + 0.11 * float(i)
+		_b_bevel(stone, Vector3(w, 0.15, 0.62 + 0.02 * float(i)), Vector3(0.0, 1.62 + 0.20 * float(i), 0.02), _shade(0.62 + 0.07 * float(i)), 0.05)
+	_b_bevel(stone, Vector3(0.46, 0.40, 0.14), Vector3(0.0, 1.72, 0.35), _shade(0.92), 0.05)
+
+	# --- грудь: широкий блок, две нагрудные плиты, ключица, спина и хребет.
+	_b_bevel(stone, Vector3(1.44, 0.54, 0.82), Vector3(0.0, 2.07, 0.0), _shade(0.80), 0.10)
+	# Багровая подкладка под нагрудными плитами.
+	_b_bevel(body, Vector3(1.12, 0.20, 0.12), Vector3(0.0, 1.92, 0.42), _shade(0.95), 0.03)
+	_b_bevel(stone, Vector3(0.16, 0.54, 0.12), Vector3(0.0, 2.05, 0.46), _shade(0.38), 0.03)
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.54, 0.44, 0.18), Vector3(0.36 * side, 2.07, 0.48), _shade(1.0), Vector3(0.0, 0.12 * side, 0.0))
-		_b_box(body, Vector3(0.2, 0.3, 0.1), Vector3(0.55 * side, 1.98, 0.48), _shade(0.72))
-	_b_box(body, Vector3(0.16, 0.6, 0.12), Vector3(0.0, 2.02, 0.5), _shade(0.48))
-	_b_box(body, Vector3(1.08, 0.7, 0.14), Vector3(0.0, 2.04, -0.5), _shade(0.6))
+		_b_bevel(stone, Vector3(0.58, 0.44, 0.18), Vector3(0.34 * side, 2.09, 0.40), _shade(1.0), 0.05, Vector3(0.0, 0.14 * side, 0.05 * side))
+		_b_bevel(body, Vector3(0.12, 0.34, 0.10), Vector3(0.66 * side, 2.06, 0.47), _shade(1.0), 0.03)
+	_b_bevel(stone, Vector3(1.16, 0.16, 0.24), Vector3(0.0, 2.31, 0.26), _shade(0.90), 0.05)
+	_b_bevel(stone, Vector3(1.14, 0.64, 0.22), Vector3(0.0, 2.06, -0.40), _shade(0.58), 0.06)
+	for i in 2:
+		_b_cone(stone, 0.10, 0.30, Vector3(0.0, 1.66 + 0.30 * float(i), -0.55), _shade(0.54 - 0.04 * float(i)), Vector3(-1.1, 0.0, 0.0), 7)
 
-	# --- спинной хребет: три шипа наружу.
-	for i in 3:
-		var y := 1.62 + 0.28 * float(i)
-		_b_cone(body, 0.1, 0.3, Vector3(0.0, y, -0.55), _shade(0.52), Vector3(-1.2, 0.0, 0.0), 6)
-
-	# --- плечи: валуны, верхние пластины, внешние шипы и мох.
+	# --- плечи: валуны-наплечники, шипы, мох, потёртости.
 	for side in [-1.0, 1.0]:
-		_b_sphere(body, 0.24, Vector3(0.9 * side, 2.18, 0.02), JOINT, 8)
-		_b_box(body, Vector3(0.58, 0.5, 0.66), Vector3(0.84 * side, 2.32, -0.02), _shade(0.72), Vector3(0.0, 0.0, 0.2 * side))
-		_b_box(body, Vector3(0.6, 0.13, 0.7), Vector3(0.87 * side, 2.55, -0.02), _shade(0.95), Vector3(0.0, 0.0, 0.16 * side))
-		_b_cone(body, 0.12, 0.42, Vector3(1.02 * side, 2.48, -0.02), _shade(0.82), Vector3(0.0, 0.0, -1.05 * side), 7)
-		_b_box(body, Vector3(0.3, 0.05, 0.34), Vector3(0.88 * side, 2.62, 0.0), MOSS, Vector3(0.0, 0.0, -0.1 * side))
+		_b_bevel(stone, Vector3(0.66, 0.40, 0.78), Vector3(0.99 * side, 2.24, 0.0), _shade(0.72), 0.10, Vector3(0.0, 0.0, 0.16 * side))
+		_b_bevel(stone, Vector3(0.60, 0.14, 0.72), Vector3(1.03 * side, 2.44, 0.0), _shade(0.95), 0.05, Vector3(0.0, 0.0, 0.14 * side))
+		_b_cone(stone, 0.12, 0.44, Vector3(1.22 * side, 2.38, -0.02), _shade(0.80), Vector3(0.0, 0.0, -1.0 * side), 7)
+		_b_bevel(stone, Vector3(0.26, 0.05, 0.30), Vector3(1.0 * side, 2.50, 0.02), MOSS_BRIGHT, 0.02)
+		_b_bevel(stone, Vector3(0.18, 0.05, 0.14), Vector3(0.34 * side, 2.32, 0.50), _shade(1.0), 0.02)
 
-	# --- шея и маленькая голова: надбровная плита, челюсть, виски.
-	_b_cyl(body, 0.17, 0.2, 0.22, Vector3(0.0, 2.45, 0.02), JOINT, Vector3.ZERO, 7)
-	_b_box(body, Vector3(0.46, 0.38, 0.44), Vector3(0.0, 2.63, 0.06), _shade(0.9))
-	_b_box(body, Vector3(0.42, 0.16, 0.4), Vector3(0.0, 2.46, 0.1), _shade(0.5))
-	_b_box(body, Vector3(0.28, 0.12, 0.2), Vector3(0.0, 2.42, 0.3), _shade(0.62))
-	_b_box(body, Vector3(0.56, 0.13, 0.46), Vector3(0.0, 2.76, 0.08), _shade(0.68), Vector3(-0.08, 0.0, 0.0))
+	# --- шея и багровый ворот.
+	_b_cyl(stone, 0.16, 0.20, 0.22, Vector3(0.0, 2.37, 0.03), JOINT, Vector3.ZERO, 8)
+	_b_bevel(body, Vector3(0.50, 0.14, 0.36), Vector3(0.0, 2.30, 0.07), _shade(0.90), 0.03)
+
+	# --- голова-шлем (локальные координаты от пивота Head у основания шеи).
+	_b_bevel(head, Vector3(0.38, 0.17, 0.36), Vector3(0.0, 0.06, 0.06), _shade(0.44), 0.04)
+	_b_bevel(head, Vector3(0.52, 0.34, 0.46), Vector3(0.0, 0.22, 0.04), _shade(0.86), 0.08)
+	_b_bevel(head, Vector3(0.56, 0.14, 0.44), Vector3(0.0, 0.35, 0.09), _shade(0.64), 0.04, Vector3(-0.10, 0.0, 0.0))
+	_b_bevel(head, Vector3(0.13, 0.18, 0.36), Vector3(0.0, 0.36, 0.02), _shade(0.80), 0.03)
+	_b_box(head, Vector3(0.42, 0.09, 0.05), Vector3(0.0, 0.21, 0.265), JOINT)
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.1, 0.26, 0.3), Vector3(0.26 * side, 2.66, 0.06), _shade(0.6))
+		_b_bevel(head, Vector3(0.11, 0.24, 0.26), Vector3(0.28 * side, 0.18, 0.06), _shade(0.58), 0.03)
+		_b_cyl(head, 0.045, 0.095, 0.24, Vector3(0.32 * side, 0.30, 0.02), Color(0.86, 0.80, 0.66), Vector3(0.0, 0.0, -0.9 * side), 7)
+		_b_cone(head, 0.07, 0.28, Vector3(0.47 * side, 0.37, -0.01), Color(0.92, 0.86, 0.72), Vector3(0.0, 0.0, -1.1 * side), 7)
+	_b_bevel(head, Vector3(0.18, 0.05, 0.20), Vector3(0.12, 0.38, -0.08), MOSS_BRIGHT, 0.02)
+	_b_sphere(head_glow, 0.048, Vector3(0.11, 0.215, 0.285), BOSS_EMBER, 7)
+	_b_sphere(head_glow, 0.048, Vector3(-0.11, 0.215, 0.285), BOSS_EMBER, 7)
+	_b_box(head_glow, Vector3(0.03, 0.11, 0.03), Vector3(0.0, 0.31, 0.31), Color(1.0, 0.36, 0.14))
 
-	# --- руки: верхняя плита, тёмный локоть, тяжёлое предплечье и кулак.
+	# --- правая рука: тяжёлый кулак с каменным кливером.
+	_b_sphere(arm_r, 0.20, Vector3.ZERO, JOINT, 8)
+	_b_cyl(arm_r, 0.19, 0.22, 0.36, Vector3(0.0, -0.22, 0.01), _shade(0.78), Vector3.ZERO, 12)
+	_b_bevel(arm_r, Vector3(0.38, 0.28, 0.44), Vector3(0.05, -0.20, 0.0), _shade(0.90), 0.05)
+	_b_sphere(arm_r, 0.16, Vector3(0.0, -0.44, 0.02), JOINT, 8)
+	_b_cyl(arm_r, 0.24, 0.24, 0.08, Vector3(0.0, -0.52, 0.02), JOINT, Vector3.ZERO, 12)
+	_b_bevel(arm_r, Vector3(0.44, 0.44, 0.46), Vector3(0.0, -0.68, 0.02), _shade(0.84), 0.07)
+	_b_bevel(arm_r, Vector3(0.36, 0.30, 0.14), Vector3(0.0, -0.66, 0.28), _shade(0.98), 0.04)
+	_b_cyl(arm_r, 0.20, 0.20, 0.10, Vector3(0.0, -0.92, 0.02), JOINT, Vector3.ZERO, 12)
+	_b_bevel(arm_r, Vector3(0.48, 0.36, 0.46), Vector3(0.0, -1.08, 0.05), _shade(0.66), 0.07)
+	for i in 2:
+		_b_bevel(arm_r, Vector3(0.11, 0.13, 0.13), Vector3(-0.10 + 0.20 * float(i), -1.22, 0.22), _shade(0.96), 0.02)
+	# Кливер: широкое каменное лезвие в плоскости X-Y, читается и спереди, и сверху.
+	_b_bevel(arm_r, Vector3(0.60, 0.66, 0.16), Vector3(0.12, -1.30, 0.34), _shade(0.94), 0.05, Vector3(0.18, 0.0, -0.16))
+	_b_bevel(arm_r, Vector3(0.50, 0.22, 0.13), Vector3(0.18, -1.63, 0.40), _shade(1.0), 0.04, Vector3(0.18, 0.0, -0.16))
+	_b_bevel(arm_r, Vector3(0.10, 0.14, 0.20), Vector3(0.20, -0.70, 0.06), MOSS_BRIGHT, 0.02)
+
+	# --- левая рука: легче, с когтями.
+	_b_sphere(arm_l, 0.19, Vector3.ZERO, JOINT, 8)
+	_b_cyl(arm_l, 0.17, 0.20, 0.34, Vector3(0.0, -0.21, 0.01), _shade(0.76), Vector3.ZERO, 12)
+	_b_bevel(arm_l, Vector3(0.34, 0.26, 0.40), Vector3(-0.04, -0.19, 0.0), _shade(0.88), 0.05)
+	_b_sphere(arm_l, 0.15, Vector3(0.0, -0.42, 0.02), JOINT, 8)
+	_b_cyl(arm_l, 0.22, 0.22, 0.07, Vector3(0.0, -0.50, 0.02), JOINT, Vector3.ZERO, 12)
+	_b_bevel(arm_l, Vector3(0.38, 0.40, 0.40), Vector3(0.0, -0.64, 0.02), _shade(0.82), 0.06)
+	_b_cyl(arm_l, 0.17, 0.17, 0.09, Vector3(0.0, -0.86, 0.02), JOINT, Vector3.ZERO, 12)
+	_b_bevel(arm_l, Vector3(0.38, 0.32, 0.40), Vector3(0.0, -1.00, 0.04), _shade(0.66), 0.06)
+	for i in 2:
+		_b_cone(arm_l, 0.045, 0.22, Vector3(-0.06 + 0.12 * float(i), -1.20, 0.16), _shade(0.92), Vector3(PI, 0.0, 0.0), 6)
+
+	# --- угли: трещины в груди и поясе, руны наплечников.
+	_b_seg(glow, Vector3(0.02, 1.58, 0.44), Vector3(-0.08, 1.80, 0.44), 0.035, BOSS_EMBER)
+	_b_seg(glow, Vector3(-0.08, 1.80, 0.44), Vector3(0.10, 1.98, 0.47), 0.030, BOSS_EMBER)
+	_b_seg(glow, Vector3(0.10, 1.98, 0.47), Vector3(0.30, 2.12, 0.50), 0.024, BOSS_EMBER)
+	_b_seg(glow, Vector3(-0.02, 1.72, 0.44), Vector3(-0.30, 1.62, 0.42), 0.022, BOSS_EMBER)
+	_b_seg(glow, Vector3(0.04, 1.30, 0.38), Vector3(0.0, 1.12, 0.40), 0.028, BOSS_EMBER)
+	_b_sphere(glow, 0.075, Vector3(0.0, 1.47, 0.48), BOSS_EMBER, 6)
+	for side in [-1.0, 1.0]:
+		_b_seg(glow, Vector3(0.84 * side, 2.51, -0.02), Vector3(1.10 * side, 2.51, 0.14), 0.028, BOSS_EMBER)
+		_b_seg(glow, Vector3(1.10 * side, 2.51, 0.14), Vector3(1.16 * side, 2.47, 0.30), 0.022, BOSS_EMBER)
+
+	# Трещины на правой руке едут вместе с ArmR.
+	_b_seg(arm_r_glow, Vector3(0.0, -0.60, 0.30), Vector3(0.06, -0.80, 0.30), 0.026, BOSS_EMBER)
+	_b_seg(arm_r_glow, Vector3(0.06, -0.80, 0.30), Vector3(-0.04, -0.92, 0.28), 0.022, BOSS_EMBER)
+	_b_seg(arm_r_glow, Vector3(0.02, -1.22, 0.43), Vector3(0.16, -1.48, 0.43), 0.030, BOSS_EMBER)
+	_b_seg(arm_r_glow, Vector3(0.16, -1.48, 0.43), Vector3(0.30, -1.60, 0.40), 0.022, Color(1.0, 0.66, 0.24))
+	_b_sphere(arm_r_glow, 0.05, Vector3(-0.15, -1.10, 0.28), BOSS_EMBER, 7)
+
+
+## Оракул: длинная мантия-конус со складками, капюшон, посох с кристаллом,
+## парящие кольца рун и каменные стелы. Опирается на пивоты ArmL/R и Head.
+static func _build_oracle(
+	body: Array, stone: Array, head: Array, head_glow: Array,
+	arm_l: Array, arm_r: Array, arm_r_glow: Array,
+	foot_l: Array, foot_r: Array, glow: Array
+) -> void:
+	# --- мантия: узкий высокий конус из четырёх ярусов, кромки и складки.
+	_b_cyl(body, 0.44, 0.66, 0.52, Vector3(0.0, 0.28, 0.0), _shade(0.46), Vector3.ZERO, 12)
+	_b_cyl(body, 0.38, 0.56, 0.46, Vector3(0.0, 0.74, 0.0), _shade(0.58), Vector3.ZERO, 12)
+	_b_cyl(body, 0.34, 0.47, 0.36, Vector3(0.0, 1.14, 0.0), _shade(0.72), Vector3.ZERO, 12)
+	_b_cyl(body, 0.32, 0.40, 0.22, Vector3(0.0, 1.42, 0.0), _shade(0.82), Vector3.ZERO, 12)
+	_b_cyl(body, 0.66, 0.66, 0.07, Vector3(0.0, 0.05, 0.0), _shade(0.30), Vector3.ZERO, 12)
+	_b_cyl(body, 0.55, 0.55, 0.06, Vector3(0.0, 0.52, 0.0), _shade(0.40), Vector3.ZERO, 12)
+	_b_cyl(body, 0.45, 0.45, 0.05, Vector3(0.0, 0.98, 0.0), _shade(0.50), Vector3.ZERO, 12)
+	for i in 8:
+		var a := TAU * float(i) / 8.0 + 0.15
+		var p := Vector3(cos(a) * 0.56, 0.42, sin(a) * 0.56)
+		_b_bevel(body, Vector3(0.09, 0.66, 0.06), p, _shade(0.72 if i % 2 == 0 else 0.56), 0.025, Vector3(0.0, -a, 0.0))
+
+	# --- передник с вышивкой и пояс.
+	_b_bevel(body, Vector3(0.32, 1.02, 0.06), Vector3(0.0, 0.80, 0.57), _shade(0.96), 0.03, Vector3(-0.12, 0.0, 0.0))
+	_b_bevel(body, Vector3(0.40, 0.12, 0.08), Vector3(0.0, 1.28, 0.47), _shade(1.0), 0.03)
+	_b_bevel(body, Vector3(0.07, 0.42, 0.015), Vector3(-0.055, 0.92, 0.595), _shade(0.78), 0.01, Vector3(-0.12, 0.0, 0.0))
+	_b_bevel(body, Vector3(0.07, 0.30, 0.015), Vector3(0.065, 0.80, 0.593), _shade(0.78), 0.01, Vector3(-0.12, 0.0, 0.0))
+
+	# --- торс, нагрудник, пояс с медальоном.
+	_b_bevel(body, Vector3(0.56, 0.42, 0.38), Vector3(0.0, 1.54, 0.0), _shade(0.80), 0.06)
+	_b_bevel(body, Vector3(0.44, 0.28, 0.12), Vector3(0.0, 1.56, 0.21), _shade(0.98), 0.04)
+	_b_bevel(body, Vector3(0.60, 0.10, 0.40), Vector3(0.0, 1.36, 0.0), _shade(0.62), 0.02)
+	_b_cyl(body, 0.08, 0.08, 0.05, Vector3(0.0, 1.36, 0.22), _shade(0.95), Vector3(PI * 0.5, 0.0, 0.0), 9)
+
+	# --- мантия-накидка на плечах.
+	_b_bevel(body, Vector3(0.62, 0.20, 0.48), Vector3(0.0, 1.70, 0.0), _shade(0.94), 0.05, Vector3(0.05, 0.0, 0.0))
+	for side in [-1.0, 1.0]:
+		_b_bevel(body, Vector3(0.62, 0.16, 0.46), Vector3(0.30 * side, 1.71, 0.0), _shade(0.88), 0.04, Vector3(0.0, 0.0, 0.16 * side))
+		_b_bevel(body, Vector3(0.26, 0.18, 0.38), Vector3(0.52 * side, 1.68, 0.0), _shade(0.74), 0.04, Vector3(0.0, 0.0, 0.28 * side))
+		_b_bevel(body, Vector3(0.10, 0.10, 0.16), Vector3(0.44 * side, 1.60, 0.20), _shade(1.0), 0.02)
+
+	# --- подол: маленькие сандалии чуть выглядывают из-под мантии.
+	for side in [-1.0, 1.0]:
+		var f: Array = foot_l if side < 0.0 else foot_r
+		_b_bevel(f, Vector3(0.20, 0.12, 0.30), Vector3(0.0, -0.06, 0.10), _shade(0.50), 0.03)
+		_b_bevel(f, Vector3(0.14, 0.06, 0.10), Vector3(0.0, -0.08, 0.28), _shade(0.80), 0.02)
+
+	# --- капюшон и лицо (локальные координаты от пивота Head).
+	_b_rock(head, 0.30, Vector3(0.0, 0.15, -0.01), _shade(0.70), Vector3(1.02, 1.12, 1.0), Vector3.ZERO, 10)
+	_b_cone(head, 0.19, 0.52, Vector3(0.0, 0.42, -0.09), _shade(0.88), Vector3(0.28, 0.0, 0.0), 8)
+	_b_box(head, Vector3(0.22, 0.20, 0.06), Vector3(0.0, 0.12, 0.27), Color(0.05, 0.02, 0.08))
+	for side in [-1.0, 1.0]:
+		_b_bevel(head, Vector3(0.14, 0.34, 0.14), Vector3(0.27 * side, 0.06, 0.05), _shade(0.58), 0.03, Vector3(0.0, 0.30 * side, 0.0))
+		_b_bevel(head, Vector3(0.10, 0.12, 0.08), Vector3(0.24 * side, 0.26, 0.20), _shade(0.84), 0.02, Vector3(0.0, 0.0, -0.3 * side))
+	_b_bevel(head, Vector3(0.34, 0.06, 0.14), Vector3(0.0, 0.31, 0.21), _shade(1.0), 0.02)
+	_b_bevel(head, Vector3(0.14, 0.24, 0.05), Vector3(0.0, -0.06, 0.20), _shade(0.50), 0.02)
+	_b_bevel(head, Vector3(0.30, 0.42, 0.10), Vector3(0.0, -0.10, -0.25), _shade(0.54), 0.03, Vector3(-0.20, 0.0, 0.0))
+	_b_sphere(head_glow, 0.042, Vector3(0.068, 0.145, 0.295), RUNE_VIOLET, 7)
+	_b_sphere(head_glow, 0.042, Vector3(-0.068, 0.145, 0.295), RUNE_VIOLET, 7)
+	_b_sphere(head_glow, 0.030, Vector3(0.0, 0.27, 0.255), Color(0.95, 0.80, 1.0), 7)
+
+	# --- рукава (плечо → широкая манжета) и кисти.
 	for side in [-1.0, 1.0]:
 		var arm: Array = arm_l if side < 0.0 else arm_r
-		_b_cyl(arm, 0.18, 0.22, 0.56, Vector3(0.0, -0.3, 0.0), _shade(0.76), Vector3.ZERO, 8)
-		_b_box(arm, Vector3(0.3, 0.12, 0.34), Vector3(0.0, -0.12, 0.0), JOINT)
-		_b_sphere(arm, 0.2, Vector3(0.0, -0.6, 0.02), JOINT, 8)
-		_b_cyl(arm, 0.22, 0.31, 0.64, Vector3(0.0, -0.94, 0.02), _shade(0.85), Vector3.ZERO, 8)
-		_b_box(arm, Vector3(0.44, 0.42, 0.18), Vector3(0.0, -0.94, 0.26), _shade(1.0))
-		_b_cyl(arm, 0.275, 0.275, 0.08, Vector3(0.0, -0.68, 0.02), JOINT, Vector3.ZERO, 8)
-		_b_cyl(arm, 0.2, 0.2, 0.12, Vector3(0.0, -1.28, 0.03), JOINT, Vector3.ZERO, 8)
-		_b_box(arm, Vector3(0.54, 0.48, 0.56), Vector3(0.0, -1.55, 0.04), _shade(0.86))
-		for i in 4:
-			_b_box(arm, Vector3(0.11, 0.14, 0.12), Vector3(-0.18 + 0.12 * float(i), -1.48, 0.33), _shade(1.0), Vector3(0.18, 0.0, 0.0))
-		_b_box(arm, Vector3(0.16, 0.22, 0.3), Vector3(-0.3 * side, -1.6, 0.14), _shade(0.72))
-		for i in 2:
-			_b_cone(arm, 0.07, 0.2, Vector3(-0.14 + 0.28 * float(i), -1.5, 0.35), _shade(0.9), Vector3(PI * 0.5, 0.0, 0.0), 6)
-		_b_box(arm, Vector3(0.06, 0.2, 0.16), Vector3(0.2 * side, -0.24, 0.02), MOSS)
+		_b_bevel(arm, Vector3(0.30, 0.22, 0.34), Vector3(0.0, -0.10, 0.0), _shade(0.90), 0.04)
+		_b_cyl(arm, 0.10, 0.13, 0.34, Vector3(0.0, -0.24, 0.0), _shade(0.72), Vector3.ZERO, 10)
+		_b_cyl(arm, 0.20, 0.11, 0.36, Vector3(0.0, -0.46, 0.02), _shade(0.58), Vector3.ZERO, 10)
+		_b_bevel(arm, Vector3(0.24, 0.08, 0.26), Vector3(0.0, -0.60, 0.02), _shade(0.96), 0.03)
+		_b_sphere(arm, 0.075, Vector3(0.0, -0.67, 0.04), Color(0.92, 0.80, 0.66), 8)
 
-	# --- эмиссивные трещины/руны: холодный циан, отдельный unshaded-меш.
-	_b_seg(glow, Vector3(0.08, 1.6, 0.59), Vector3(-0.06, 1.9, 0.59), 0.035, GLOW_CYAN)
-	_b_seg(glow, Vector3(-0.06, 1.9, 0.59), Vector3(0.1, 2.24, 0.59), 0.03, GLOW_CYAN)
-	_b_seg(glow, Vector3(0.0, 2.0, 0.595), Vector3(0.36, 2.1, 0.57), 0.025, GLOW_CYAN)
-	_b_seg(glow, Vector3(-0.02, 1.76, 0.585), Vector3(-0.28, 1.66, 0.57), 0.022, GLOW_CYAN)
-	_b_seg(glow, Vector3(0.16, 1.24, 0.57), Vector3(-0.16, 1.22, 0.57), 0.028, GLOW_CYAN)
-	_b_seg(glow, Vector3(0.0, 1.34, 0.57), Vector3(0.0, 1.12, 0.57), 0.026, GLOW_CYAN)
+	# --- посох в правой руке: древко, обмотка, держатель и кристалл.
+	_b_cyl(arm_r, 0.048, 0.060, 1.90, Vector3(0.10, -0.15, 0.12), Color(0.24, 0.16, 0.30), Vector3.ZERO, 8)
+	for i in 4:
+		_b_cyl(arm_r, 0.085, 0.085, 0.06, Vector3(0.10, -0.80 + 0.28 * float(i), 0.12), Color(0.80, 0.66, 0.34), Vector3.ZERO, 8)
+	for i in 3:
+		var a := TAU * float(i) / 3.0
+		_b_bevel(arm_r, Vector3(0.06, 0.26, 0.06), Vector3(0.10 + cos(a) * 0.13, 0.76, 0.12 + sin(a) * 0.13), _shade(0.86), 0.02, Vector3(0.0, 0.0, cos(a) * 0.38))
+	_b_cone(arm_r, 0.17, 0.38, Vector3(0.10, 0.92, 0.12), Color(0.44, 0.32, 0.52), Vector3.ZERO, 6)
+	_b_cone(arm_r, 0.17, 0.28, Vector3(0.10, 0.92, 0.12), Color(0.38, 0.26, 0.46), Vector3(PI, 0.0, 0.0), 6)
+	_b_bevel(arm_r, Vector3(0.05, 0.17, 0.05), Vector3(0.01, 1.06, 0.10), _shade(0.92), 0.01, Vector3(0.0, 0.0, 0.4))
+	_b_bevel(arm_r, Vector3(0.05, 0.14, 0.05), Vector3(0.20, 1.02, 0.15), _shade(0.84), 0.01, Vector3(0.0, 0.0, -0.5))
+	_b_sphere(arm_r_glow, 0.13, Vector3(0.10, 0.90, 0.12), Color(0.92, 0.72, 1.0), 8)
+	_b_sphere(arm_r_glow, 0.045, Vector3(0.01, 1.07, 0.10), RUNE_VIOLET, 6)
+	_b_sphere(arm_r_glow, 0.040, Vector3(0.20, 1.03, 0.15), RUNE_VIOLET, 6)
+
+	# --- обломки каменных стел: парят у плеч и пояса, на гранях — руны.
+	var shards := [
+		[Vector3(0.78, 1.98, -0.06), Vector3(0.16, 0.44, 0.10), Vector3(0.10, 0.35, 0.24)],
+		[Vector3(-0.76, 1.78, -0.10), Vector3(0.13, 0.34, 0.09), Vector3(-0.12, -0.45, -0.20)],
+		[Vector3(0.66, 1.44, -0.20), Vector3(0.11, 0.26, 0.08), Vector3(0.22, 0.55, 0.32)],
+		[Vector3(-0.62, 1.20, -0.24), Vector3(0.10, 0.22, 0.07), Vector3(0.18, -0.35, 0.30)],
+	]
+	for s in shards:
+		var p: Vector3 = s[0]
+		var sz: Vector3 = s[1]
+		var rot: Vector3 = s[2]
+		_b_bevel(stone, sz, p, _shade(0.84), 0.02, rot)
+		_b_box(glow, Vector3(0.035, sz.y * 0.45, 0.02), p + Vector3(0.0, 0.02, sz.z * 0.55), RUNE_VIOLET, rot)
+
+	# --- парящие кольца рун и кристалл на груди.
+	_b_rune_ring(glow, 0.64, 1.28, RUNE_VIOLET, 0.10, 18, 0.085)
+	_b_rune_ring(glow, 0.55, 2.05, Color(0.66, 0.40, 1.0), -0.08, 16, 0.075)
+	_b_cone(glow, 0.09, 0.24, Vector3(0.0, 1.60, 0.25), Color(0.94, 0.80, 1.0), Vector3.ZERO, 5)
+	_b_cone(glow, 0.09, 0.16, Vector3(0.0, 1.60, 0.25), RUNE_VIOLET, Vector3(PI, 0.0, 0.0), 5)
+
+
+## Колосс: гора из слоистых плит. Широкие наплечники и огромные предплечья
+## читаются сверху как горный массив с руками, светящееся ядро — центр масс.
+static func _build_colossus(
+	body: Array, stone: Array, head: Array, head_glow: Array,
+	arm_l: Array, arm_r: Array, arm_r_glow: Array,
+	leg_l: Array, leg_r: Array, foot_l: Array, foot_r: Array, glow: Array
+) -> void:
+	# --- ступни-«сапоги»: основание, носок, пятка, манжета, пальцы, мох.
 	for side in [-1.0, 1.0]:
-		_b_seg(glow, Vector3(0.86 * side, 2.2, 0.32), Vector3(0.9 * side, 2.42, 0.32), 0.028, GLOW_CYAN)
-		_b_sphere(glow, 0.05, Vector3(0.1 * side, 2.66, 0.3), GLOW_CORE, 7)
-	_b_seg(glow, Vector3(-0.08, 2.5, 0.315), Vector3(0.08, 2.5, 0.315), 0.025, GLOW_CYAN)
+		var f: Array = foot_l if side < 0.0 else foot_r
+		_b_bevel(f, Vector3(0.70, 0.32, 0.94), Vector3(0.0, -0.15, 0.16), _shade(0.50), 0.09)
+		_b_bevel(f, Vector3(0.60, 0.26, 0.34), Vector3(0.0, -0.13, 0.64), _shade(0.72), 0.07)
+		_b_bevel(f, Vector3(0.52, 0.30, 0.30), Vector3(0.0, -0.14, -0.24), _shade(0.36), 0.07)
+		_b_cyl(f, 0.30, 0.36, 0.36, Vector3(0.0, 0.13, 0.02), _shade(0.62), Vector3.ZERO, 12)
+		_b_bevel(f, Vector3(0.48, 0.26, 0.18), Vector3(0.0, 0.16, 0.30), _shade(0.88), 0.05)
+		for i in 2:
+			_b_bevel(f, Vector3(0.16, 0.14, 0.22), Vector3(-0.15 + 0.30 * float(i), -0.13, 0.78), _shade(0.92), 0.03)
+		_b_bevel(f, Vector3(0.30, 0.06, 0.26), Vector3(0.15 * side, 0.02, 0.14), MOSS_BRIGHT, 0.02)
+
+	# --- ноги: валуны-бёдра, тёмные суставы, голени с накладками.
+	for side in [-1.0, 1.0]:
+		var lg: Array = leg_l if side < 0.0 else leg_r
+		_b_sphere(lg, 0.24, Vector3(0.0, 0.06, 0.02), JOINT, 8)
+		_b_bevel(lg, Vector3(0.56, 0.52, 0.58), Vector3(0.0, -0.18, 0.02), _shade(0.76), 0.09)
+		_b_bevel(lg, Vector3(0.42, 0.34, 0.12), Vector3(0.0, -0.16, 0.30), _shade(0.98), 0.05)
+		_b_bevel(lg, Vector3(0.18, 0.38, 0.46), Vector3(0.30 * side, -0.16, 0.0), _shade(0.66), 0.05)
+		_b_sphere(lg, 0.21, Vector3(0.0, -0.48, 0.03), JOINT, 8)
+		_b_bevel(lg, Vector3(0.36, 0.18, 0.26), Vector3(0.0, -0.45, 0.28), _shade(0.90), 0.04)
+		_b_cyl(lg, 0.20, 0.27, 0.40, Vector3(0.0, -0.70, 0.02), _shade(0.72), Vector3.ZERO, 12)
+		_b_bevel(lg, Vector3(0.34, 0.30, 0.12), Vector3(0.0, -0.72, 0.26), _shade(0.94), 0.04)
+		_b_bevel(lg, Vector3(0.28, 0.24, 0.10), Vector3(0.0, -0.72, -0.24), _shade(0.50), 0.04)
+		_b_bevel(lg, Vector3(0.22, 0.10, 0.16), Vector3(0.16 * side, -0.24, 0.34), MOSS_LIGHT, 0.02)
+		_b_sphere(lg, 0.15, Vector3(0.0, -0.92, 0.02), JOINT, 8)
+
+	# --- таз, пояс, тёмный шов.
+	_b_bevel(stone, Vector3(1.36, 0.50, 0.98), Vector3(0.0, 1.36, 0.0), _shade(0.60), 0.10)
+	_b_bevel(stone, Vector3(1.12, 0.28, 0.84), Vector3(0.0, 1.14, 0.02), _shade(0.46), 0.07)
+	_b_bevel(stone, Vector3(1.28, 0.20, 0.94), Vector3(0.0, 1.56, 0.0), _shade(0.36), 0.06)
+	_b_bevel(stone, Vector3(0.50, 0.22, 0.12), Vector3(0.0, 1.54, 0.51), _shade(0.90), 0.04)
+	_b_box(stone, Vector3(1.06, 0.14, 0.80), Vector3(0.0, 1.66, 0.0), JOINT)
+	# --- грудь: широкий блок, два ряда брюшных плит, ключица.
+	_b_bevel(stone, Vector3(1.50, 0.72, 1.02), Vector3(0.0, 2.02, 0.0), _shade(0.80), 0.12)
+	for row in 2:
+		for col in [-1.0, 1.0]:
+			_b_bevel(stone, Vector3(0.52, 0.26, 0.14), Vector3(0.27 * col, 1.80 + 0.20 * float(row), 0.46 - 0.05 * float(row)), _shade(0.86 + 0.05 * float(row)), 0.04)
+	_b_bevel(stone, Vector3(0.14, 0.44, 0.12), Vector3(0.0, 1.94, 0.47), _shade(0.40), 0.03)
+	for side in [-1.0, 1.0]:
+		_b_bevel(stone, Vector3(0.60, 0.50, 0.20), Vector3(0.40 * side, 2.06, 0.47), _shade(1.0), 0.05, Vector3(0.0, 0.12 * side, 0.16 * side))
+	_b_bevel(stone, Vector3(1.30, 0.20, 0.86), Vector3(0.0, 2.36, 0.0), _shade(0.90), 0.06)
+
+	# --- спина-горб: главная масса сверху + хребет из плит.
+	_b_bevel(stone, Vector3(1.50, 0.85, 0.60), Vector3(0.0, 1.98, -0.34), _shade(0.62), 0.14)
+	for i in 3:
+		_b_bevel(stone, Vector3(0.34, 0.24, 0.16), Vector3(0.0, 1.74 + 0.26 * float(i), -0.63), _shade(0.54 - 0.05 * float(i)), 0.03, Vector3(-0.45, 0.0, 0.0))
+	_b_bevel(stone, Vector3(0.30, 0.10, 0.30), Vector3(0.0, 2.38, -0.52), MOSS_BRIGHT, 0.02)
+
+	# --- плечи: валуны, плиты, шипы, мох и парящие обломки рун.
+	for side in [-1.0, 1.0]:
+		_b_sphere(stone, 0.26, Vector3(0.92 * side, 2.20, 0.02), JOINT, 8)
+		_b_bevel(stone, Vector3(0.80, 0.48, 0.88), Vector3(1.06 * side, 2.34, 0.0), _shade(0.74), 0.12, Vector3(0.0, 0.0, 0.18 * side))
+		_b_bevel(stone, Vector3(0.72, 0.16, 0.82), Vector3(1.10 * side, 2.57, 0.0), _shade(0.96), 0.06, Vector3(0.0, 0.0, 0.16 * side))
+		_b_cone(stone, 0.15, 0.50, Vector3(1.36 * side, 2.50, -0.02), _shade(0.80), Vector3(0.0, 0.0, -1.0 * side), 7)
+		_b_bevel(stone, Vector3(0.42, 0.06, 0.46), Vector3(1.06 * side, 2.63, 0.02), MOSS_BRIGHT, 0.02)
+		_b_bevel(stone, Vector3(0.22, 0.05, 0.24), Vector3(0.92 * side, 2.63, -0.22), MOSS_LIGHT, 0.015)
+		_b_bevel(stone, Vector3(0.16, 0.18, 0.08), Vector3(1.30 * side, 2.20, -0.40), _shade(0.88), 0.02, Vector3(0.3, 0.5 * side, 0.4))
+		_b_bevel(stone, Vector3(0.12, 0.14, 0.07), Vector3(1.22 * side, 2.05, -0.46), _shade(0.76), 0.02, Vector3(-0.2, 0.7 * side, 0.1))
+
+	# --- шея и голова с надбровной плитой и короной обломков.
+	_b_cyl(stone, 0.22, 0.26, 0.26, Vector3(0.0, 2.46, 0.04), JOINT, Vector3.ZERO, 8)
+	_b_bevel(head, Vector3(0.34, 0.16, 0.34), Vector3(0.0, 0.04, 0.05), _shade(0.50), 0.04)
+	_b_bevel(head, Vector3(0.46, 0.32, 0.46), Vector3(0.0, 0.16, 0.04), _shade(0.84), 0.08)
+	_b_bevel(head, Vector3(0.54, 0.14, 0.44), Vector3(0.0, 0.28, 0.08), _shade(0.68), 0.04, Vector3(-0.08, 0.0, 0.0))
+	_b_bevel(head, Vector3(0.34, 0.12, 0.12), Vector3(0.0, 0.08, 0.27), _shade(0.60), 0.03)
+	for side in [-1.0, 1.0]:
+		_b_bevel(head, Vector3(0.10, 0.24, 0.28), Vector3(0.25 * side, 0.14, 0.04), _shade(0.58), 0.03)
+		_b_bevel(head, Vector3(0.14, 0.10, 0.12), Vector3(0.16 * side, 0.32, -0.04), _shade(0.90), 0.02, Vector3(0.0, 0.0, 0.4 * side))
+	_b_bevel(head, Vector3(0.22, 0.10, 0.20), Vector3(0.0, 0.32, 0.02), _shade(0.72), 0.03)
+	_b_bevel(head, Vector3(0.18, 0.05, 0.22), Vector3(0.08, 0.33, -0.16), MOSS_BRIGHT, 0.02)
+	for side in [-1.0, 1.0]:
+		_b_sphere(head_glow, 0.052, Vector3(0.10 * side, 0.17, 0.26), GLOW_CORE, 8)
+	_b_box(head_glow, Vector3(0.04, 0.06, 0.03), Vector3(0.0, 0.25, 0.30), GLOW_CYAN)
+
+	# --- руки: массивные предплечья и кулаки, тёмные суставы и рунные трещины.
+	for side in [-1.0, 1.0]:
+		var arm: Array = arm_l if side < 0.0 else arm_r
+		_b_sphere(arm, 0.25, Vector3.ZERO, JOINT, 8)
+		_b_cyl(arm, 0.20, 0.25, 0.44, Vector3(0.0, -0.26, 0.01), _shade(0.74), Vector3.ZERO, 12)
+		_b_bevel(arm, Vector3(0.42, 0.34, 0.54), Vector3(0.12 * side, -0.24, 0.0), _shade(0.88), 0.06)
+		_b_sphere(arm, 0.21, Vector3(0.0, -0.52, 0.02), JOINT, 8)
+		_b_cyl(arm, 0.28, 0.28, 0.10, Vector3(0.0, -0.54, 0.02), JOINT, Vector3.ZERO, 12)
+		_b_bevel(arm, Vector3(0.50, 0.56, 0.58), Vector3(0.0, -0.80, 0.03), _shade(0.80), 0.09)
+		_b_bevel(arm, Vector3(0.42, 0.40, 0.16), Vector3(0.0, -0.78, 0.32), _shade(1.0), 0.05)
+		_b_cyl(arm, 0.24, 0.24, 0.12, Vector3(0.0, -1.08, 0.03), JOINT, Vector3.ZERO, 12)
+		_b_bevel(arm, Vector3(0.64, 0.52, 0.62), Vector3(0.0, -1.32, 0.05), _shade(0.68), 0.09)
+		for i in 4:
+			_b_bevel(arm, Vector3(0.14, 0.16, 0.14), Vector3(-0.24 + 0.16 * float(i), -1.26, 0.36), _shade(0.96), 0.03)
+		_b_bevel(arm, Vector3(0.22, 0.26, 0.34), Vector3(-0.34 * side, -1.32, 0.12), _shade(0.74), 0.04)
+		_b_bevel(arm, Vector3(0.18, 0.20, 0.16), Vector3(0.20 * side, -0.86, 0.10), MOSS_BRIGHT, 0.02)
+
+	# --- ядро в груди: каменное гнездо, камни-лепестки, эмиссивная сфера.
+	_b_cyl(stone, 0.30, 0.30, 0.14, Vector3(0.0, 2.02, 0.53), _shade(0.68), Vector3(PI * 0.5, 0.0, 0.0), 12)
+	for i in 4:
+		var a := TAU * float(i) / 4.0 + PI * 0.25
+		_b_bevel(stone, Vector3(0.18, 0.18, 0.20), Vector3(cos(a) * 0.30, 2.02 + sin(a) * 0.30, 0.53), _shade(0.90), 0.03, Vector3(0.0, 0.0, a))
+	_b_sphere(glow, 0.17, Vector3(0.0, 2.02, 0.54), GLOW_CYAN, 10)
+	_b_sphere(glow, 0.10, Vector3(0.0, 2.02, 0.60), Color(0.96, 1.0, 1.0), 8)
+
+	# --- трещины по корпусу: холодный циан, отдельный unshaded-меш.
+	_b_seg(glow, Vector3(0.18, 1.62, 0.50), Vector3(0.08, 1.82, 0.51), 0.035, GLOW_CYAN)
+	_b_seg(glow, Vector3(0.24, 2.28, 0.50), Vector3(0.10, 2.14, 0.56), 0.03, GLOW_CYAN)
+	_b_seg(glow, Vector3(-0.22, 2.26, 0.48), Vector3(-0.30, 2.08, 0.52), 0.028, GLOW_CYAN)
+	_b_seg(glow, Vector3(-0.28, 1.46, 0.44), Vector3(-0.12, 1.30, 0.46), 0.03, GLOW_CYAN)
+	_b_seg(glow, Vector3(0.30, 1.30, 0.44), Vector3(0.16, 1.18, 0.42), 0.025, GLOW_CYAN)
+	_b_seg(glow, Vector3(0.0, 2.74, 0.02), Vector3(0.0, 2.62, 0.06), 0.026, GLOW_CYAN)
+	for side in [-1.0, 1.0]:
+		_b_seg(glow, Vector3(0.92 * side, 2.66, -0.12), Vector3(1.14 * side, 2.66, 0.12), 0.03, GLOW_CYAN)
+		_b_seg(glow, Vector3(1.14 * side, 2.66, 0.12), Vector3(1.22 * side, 2.60, 0.30), 0.022, GLOW_CYAN)
+		_b_seg(glow, Vector3(1.30 * side, 2.22, -0.38), Vector3(1.24 * side, 2.10, -0.44), 0.022, GLOW_CYAN)
 
 	# Руны на правом предплечье и кулаке — двигаются вместе с ArmR.
-	_b_seg(arm_r_glow, Vector3(0.02, -0.78, 0.36), Vector3(-0.05, -1.08, 0.36), 0.028, GLOW_CYAN)
-	_b_seg(arm_r_glow, Vector3(-0.02, -0.94, 0.36), Vector3(0.12, -0.88, 0.36), 0.02, GLOW_CYAN)
-	_b_seg(arm_r_glow, Vector3(0.0, -1.46, 0.41), Vector3(0.0, -1.62, 0.41), 0.03, GLOW_CORE)
-	_b_seg(arm_r_glow, Vector3(-0.1, -1.54, 0.41), Vector3(0.1, -1.54, 0.41), 0.03, GLOW_CORE)
+	_b_seg(arm_r_glow, Vector3(0.02, -0.68, 0.30), Vector3(0.06, -0.90, 0.30), 0.03, GLOW_CYAN)
+	_b_seg(arm_r_glow, Vector3(0.06, -0.90, 0.30), Vector3(-0.04, -1.08, 0.30), 0.026, GLOW_CYAN)
+	_b_seg(arm_r_glow, Vector3(-0.16, -1.28, 0.36), Vector3(0.10, -1.24, 0.36), 0.026, GLOW_CYAN)
+	_b_sphere(arm_r_glow, 0.05, Vector3(0.0, -0.60, 0.32), GLOW_CYAN, 7)
+	_b_sphere(arm_r_glow, 0.045, Vector3(0.02, -1.30, 0.38), GLOW_CORE, 7)
 
 
 # ---------------------------------------------------------------- башня

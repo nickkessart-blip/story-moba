@@ -4,6 +4,7 @@ extends RefCounted
 ## unshaded, поэтому работает в GL Compatibility без теней и PBR.
 
 const SHADER := preload("res://assets/shaders/cel.gdshader")
+const BB_SHADER := preload("res://assets/shaders/cel_bb.gdshader")
 const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
 const FOLIAGE_SHADER := preload("res://assets/shaders/foliage.gdshader")
 const MAGIC_SHADER := preload("res://assets/shaders/magic.gdshader")
@@ -130,6 +131,30 @@ static func _texture_for(kind: String) -> Texture2D:
 			_skin_tex_cache[kind] = tex
 			return tex
 	return PAINT_TEX
+
+
+## Материал с внешней текстурой (Blockbench/glTF-атлас), той же toon-формулой.
+## emissive > 0 — текстура светится сама (угли, кристалл, руны).
+## double_sided — для незамкнутых мешей Blockbench, чтобы не было дырок.
+static func textured(tex: Texture2D, tint := Color.WHITE, strength := 1.0, vertex_color := false, emissive := 0.0, double_sided := true) -> ShaderMaterial:
+	var key := "tex:%d|%s|%.2f|%s|%.2f|%s" % [tex.get_instance_id(), tint.to_html(), strength, str(vertex_color), emissive, str(double_sided)]
+	if _cache.has(key):
+		return _cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = BB_SHADER if double_sided else SHADER
+	m.set_shader_parameter("use_texture", true)
+	m.set_shader_parameter("albedo_tex", tex)
+	m.set_shader_parameter("texture_strength", strength)
+	m.set_shader_parameter("triplanar", false)
+	m.set_shader_parameter("triplanar_object", false)
+	m.set_shader_parameter("uv_tiles", Vector2.ONE)
+	m.set_shader_parameter("use_vertex_color", vertex_color)
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("bands", 3.0)
+	m.set_shader_parameter("rim_strength", 0.0 if emissive > 0.5 else 0.12)
+	m.set_shader_parameter("emissive", emissive)
+	_cache[key] = m
+	return m
 
 
 ## Стилизованная вода для прудов/рек. Один материал на водоём.

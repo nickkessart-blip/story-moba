@@ -4,3 +4,9 @@ dist/
 logs/
 *.tmp
 *.log
+__pycache__/
+assets_src/models/.tmp_*/
+assets_src/models/_tmp_tex/
+assets_src/models/_compare/
+assets_src/models/props/.tmp_*/
+assets_src/models/weapons/.tmp_*/

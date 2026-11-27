@@ -23,6 +23,8 @@ uniform vec3 warm_light_pos = vec3(0.0, 1.5, 0.0);
 uniform vec3 warm_light_color : source_color = vec3(1.0, 0.62, 0.28);
 uniform float warm_light_range = 0.0;
 uniform float warm_light_energy = 0.0;
+// 1.0 — emissive-текстура (угли, кристаллы, руны) не затемняется светом.
+uniform float emissive = 0.0;
 
 varying vec3 v_world;
 varying vec3 v_local;
@@ -76,6 +78,11 @@ void fragment() {
 		float falloff = clamp(1.0 - dist / warm_light_range, 0.0, 1.0);
 		float nl = max(dot(n, normalize(to_light)), 0.0);
 		color += base * warm_light_color * warm_light_energy * falloff * falloff * (0.45 + 0.55 * nl);
+	}
+
+	if (emissive > 0.001) {
+		vec3 glow = base * (1.0 + 0.55 * emissive);
+		color = mix(color, glow, clamp(emissive, 0.0, 1.0));
 	}
 
 	if (fog_density > 0.0001) {

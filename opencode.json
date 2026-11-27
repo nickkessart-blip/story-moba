@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "timeout": {
+      "startup": 180000,
+      "catalog": 120000
+    },
+    "servers": {
+      "blockbench": {
+        "type": "remote",
+        "url": "http://localhost:3000/bb-mcp",
+        "oauth": false
+      },
+      "bbmodel": {
+        "type": "local",
+        "command": [
+          "C:/Program Files/nodejs/npx.cmd",
+          "-y",
+          "github:jasonjgardner/blockbench-mcp-plugin",
+          "--root",
+          "C:/Users/user/projects/story-moba/assets_src/models"
+        ]
+      }
+    }
+  }
+}

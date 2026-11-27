@@ -148,6 +148,31 @@ func _spawn_npc() -> void:
 	add_child(root)
 	root.global_position = _npc_pos
 
+	var bb := BBModel.load_model("res://assets_src/models/props/caretaker.bbmodel")
+	if bb != null:
+		var idle := Node3D.new()
+		idle.name = "NpcIdle"
+		idle.set_script(load("res://scripts/world/npc_idle.gd"))
+		idle.add_child(bb)
+		root.add_child(idle)
+		# Фонарь в руке NPC: маленькое тёплое пятно, чтобы фигура читалась сверху.
+		EnvKit.bb_glow(root, Vector3(-0.30, 0.0, 0.02), Color(1.0, 0.78, 0.42), 1.58, 0.30, 2.6, 0.35)
+	else:
+		_build_npc_fallback(root)
+
+	var label := Label3D.new()
+	label.text = "Смотритель"
+	label.font_size = 40
+	label.outline_size = 10
+	label.modulate = Color(1.0, 0.85, 0.55)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.006
+	root.add_child(label)
+	label.position = Vector3(0.0, 2.25, 0.0)
+
+
+## Запасной вариант, если .bbmodel ещё не собран/не читается: три примитива.
+func _build_npc_fallback(root: Node3D) -> void:
 	var body := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.52, 0.9, 0.38)
@@ -172,16 +197,6 @@ func _spawn_npc() -> void:
 	head.position.y = 1.15
 	head.material_override = MatLib.solid(Color(0.72, 0.55, 0.4))
 	root.add_child(head)
-
-	var label := Label3D.new()
-	label.text = "Смотритель"
-	label.font_size = 40
-	label.outline_size = 10
-	label.modulate = Color(1.0, 0.85, 0.55)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.pixel_size = 0.006
-	root.add_child(label)
-	label.position = Vector3(0.0, 1.8, 0.0)
 
 
 func _spawn_gate() -> void:
