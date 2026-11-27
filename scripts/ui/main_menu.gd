@@ -225,6 +225,7 @@ func _build_background() -> void:
 
 		_art = TextureRect.new()
 		_art.texture = keyart
+		_art.material = UiStyle.paint_material()
 		_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		_art.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -18,6 +18,7 @@ func _ready() -> void:
 	if ResourceLoader.exists(KEYART):
 		var art := TextureRect.new()
 		art.texture = load(KEYART)
+		art.material = UiStyle.paint_material()
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE

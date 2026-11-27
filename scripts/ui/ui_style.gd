@@ -559,3 +559,14 @@ static func apply_label(l: Label, role := "body") -> void:
 static func apply_rule(rect: ColorRect, alpha := 0.30) -> void:
 	if rect != null:
 		rect.color = Color(BORDER.r, BORDER.g, BORDER.b, alpha)
+
+
+static var _paint_mat: ShaderMaterial
+
+
+## Мягкий cel-фильтр для фоновых key art (не для текста/иконок).
+static func paint_material() -> ShaderMaterial:
+	if _paint_mat == null:
+		_paint_mat = ShaderMaterial.new()
+		_paint_mat.shader = preload("res://assets/shaders/ui_paint.gdshader")
+	return _paint_mat

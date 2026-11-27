@@ -83,6 +83,7 @@ func _ready() -> void:
 		_dual_attack = hero_def.id == &"kenta" or hero_def.id == &"ten" or hero_def.id == &"assassin"
 	Silhouette.build_hero(visual_root, body_color, hero_id, Game.skin_index)
 	Silhouette.apply_skin(visual_root, body_color, _skin_accent, Game.skin_index)
+	Silhouette.apply_outline(visual_root, 0.013)
 	_apply_visual_tint(visual_root)
 	_refresh_visual_cache()
 	_cache_rig()
@@ -776,6 +777,7 @@ func _rebuild_hero_visual() -> void:
 		old.queue_free()
 	Silhouette.build_hero(visual_root, body_color, String(hero_def.id), Game.skin_index)
 	Silhouette.apply_skin(visual_root, body_color, _skin_accent, Game.skin_index)
+	Silhouette.apply_outline(visual_root, 0.013)
 	_apply_visual_tint(visual_root)
 	_refresh_visual_cache()
 	_cache_rig()

@@ -10,6 +10,8 @@ const HURT_TIME := 0.22
 const FLASH_TIME := 0.08
 const DEATH_TIME := 0.58
 const SPAWN_TIME := 0.38
+const DISSOLVE_SHADER := preload("res://assets/shaders/dissolve.gdshader")
+const DISSOLVE_NOISE := preload("res://assets/textures/cel_stone.png")
 
 @export var team: int = 0
 @export var max_hp: float = 100.0
@@ -30,6 +32,7 @@ var mana: float = 0.0
 var alive := true
 var attack_cd := 0.0
 var stun_t := 0.0
+var _stun_fx: MeshInstance3D
 var damage_taken_mult := 1.0
 var _mark_t := 0.0
 var _mark_source: Unit = null
@@ -97,7 +100,7 @@ var _spawn_dur := 0.0
 
 var _dying := false
 var _death_t := 0.0
-var _death_mat: StandardMaterial3D
+var _death_mat: ShaderMaterial
 var _death_saved: Dictionary = {}
 var _death_ash := Color(0.4, 0.36, 0.33)
 var _death_burst_done := false
@@ -163,6 +166,8 @@ func _process(delta: float) -> void:
 		return
 	if stun_t > 0.0:
 		stun_t = maxf(stun_t - delta, 0.0)
+		if stun_t <= 0.0 and _stun_fx != null:
+			_stun_fx.visible = false
 	if _mark_t > 0.0:
 		_mark_t = maxf(_mark_t - delta, 0.0)
 	_anim_t += delta
@@ -654,13 +659,16 @@ func _begin_death_visual() -> void:
 		_ground_decal.visible = false
 	if _aura:
 		_aura.visible = false
+	if _stun_fx:
+		_stun_fx.visible = false
 
-	_death_mat = StandardMaterial3D.new()
+	_death_mat = ShaderMaterial.new()
 	_death_ash = Color(0.4, 0.36, 0.33).lerp(body_color, 0.22)
-	_death_mat.albedo_color = _death_ash
-	_death_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_death_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_death_mat.roughness = 1.0
+	_death_mat.shader = DISSOLVE_SHADER
+	_death_mat.set_shader_parameter("noise_tex", DISSOLVE_NOISE)
+	_death_mat.set_shader_parameter("ash_color", _death_ash)
+	_death_mat.set_shader_parameter("edge_color", Color(1.0, 0.48, 0.20))
+	_death_mat.set_shader_parameter("dissolve", 0.0)
 
 	_death_saved.clear()
 	for m in _meshes:
@@ -682,7 +690,7 @@ func _tick_death(delta: float) -> void:
 	_pose_root.position = Vector3(0.0, -0.28 * fall, 0.0)
 	_pose_root.rotation = Vector3(0.25 * fall, 0.0, 1.0 * fall)
 	if _death_mat != null:
-		_death_mat.albedo_color.a = maxf(0.0, 1.0 - p * p)
+		_death_mat.set_shader_parameter("dissolve", p * 0.92)
 	if not _death_burst_done and p > 0.45:
 		_death_burst_done = true
 		var parent := get_parent()
@@ -740,6 +748,12 @@ func stun(duration: float) -> void:
 	stun_t = maxf(stun_t, duration)
 	velocity = Vector3.ZERO
 	_gait = 0.0
+	if _stun_fx == null:
+		_stun_fx = Fx.ring_node(0.55, Color(0.68, 0.88, 1.0, 0.65))
+		_stun_fx.name = "StunRing"
+		_stun_fx.position.y = 0.05
+		add_child(_stun_fx)
+	_stun_fx.visible = true
 
 
 func is_stunned() -> bool:

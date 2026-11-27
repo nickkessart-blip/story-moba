@@ -1,6 +1,6 @@
 class_name Pickup
 extends Area3D
-## Лечебная сфера с элиты/босса. Подбирается союзным героем.
+## Лечебная сфера: зелёный кристалл с cel-материалом и магическим ореолом.
 
 var heal := 150.0
 var _t := 0.0
@@ -21,16 +21,25 @@ func _ready() -> void:
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.28
 	mesh.height = 0.56
+	mesh.radial_segments = 10
+	mesh.rings = 6
 	mi.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 1.0, 0.6)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.emission_enabled = true
-	mat.emission = Color(0.3, 0.9, 0.45)
-	mat.emission_energy_multiplier = 1.2
-	mi.material_override = mat
+	mi.material_override = Cel.material("jade", Color(0.45, 1.0, 0.62), 0.9, 0.9, true, 3.0, 0.35)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position.y = 0.6
 	add_child(mi)
+
+	var halo := MeshInstance3D.new()
+	var hm := SphereMesh.new()
+	hm.radius = 0.38
+	hm.height = 0.76
+	hm.radial_segments = 10
+	hm.rings = 6
+	halo.mesh = hm
+	halo.material_override = Cel.magic(Color(0.35, 0.9, 0.55), Color(0.8, 1.0, 0.75), 0.0)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo.position.y = 0.6
+	add_child(halo)
 
 	body_entered.connect(_on_body_entered)
 	_t = randf() * TAU

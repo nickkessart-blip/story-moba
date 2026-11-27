@@ -40,6 +40,25 @@ depth-текстуры, screen-space эффектов, SSAO/SSR и тяжёло�
 Идеи: [Stylized Multimesh Grass](https://godotshaders.com/shader/stylized-multimesh-grass-shader/),
 [Full-Geometry Grass in Godot](https://hexaquo.at/pages/grass-rendering-series-part-2-full-geometry-grass-in-godot/).
 
+## Контур
+
+`assets/shaders/outline.gdshader` — inverted hull (`cull_front`, рост по нормали).
+Применяется к героям (13–15 мешей) и боссам/Колоссу; даёт тёмный «тушевой» край.
+Стоимость: +1 draw call на обведённый меш; крипы/башни не обводятся, чтобы не
+раздувать стресс-тест.
+
+## Растворение смерти
+
+`assets/shaders/dissolve.gdshader` — шумовая маска + тлеющая кромка, `discard`.
+Заменил плоский alpha-материал смерти: юнит рассыпается пеплом, без сортировки
+прозрачности.
+
+## UI-арт
+
+`assets/shaders/ui_paint.gdshader` — мягкая постеризация по яркости, холодные тени/
+тёплые блики и бумажное зерно для key art меню и выбора миссий. Текст и иконки не
+затрагиваются.
+
 ## Магия и энергия
 
 `assets/shaders/magic.gdshader`, `Cel.magic(...)`.
@@ -53,10 +72,13 @@ depth-текстуры, screen-space эффектов, SSAO/SSR и тяжёло�
 
 | Шейдер | Объекты |
 |---|---|
-| `cel.gdshader` | герои, крипы, боссы, башни, окружение, снаряды |
+| `cel.gdshader` | герои, крипы, боссы, башни, окружение, снаряды, сундуки/сферы |
 | `water.gdshader` | пруды в лагере/руинах/арене |
 | `foliage.gdshader` | трава, кусты, кроны деревьев |
-| `magic.gdshader` | портал/алтарь/рунный круг, кольца энергии |
+| `magic.gdshader` | портал/алтарь/рунный круг, кольца энергии, руны сундуков |
+| `outline.gdshader` | герои, боссы, Колосс |
+| `dissolve.gdshader` | смерть всех юнитов |
+| `ui_paint.gdshader` | key art меню/выбора миссий |
 
 ## Бюджеты
 

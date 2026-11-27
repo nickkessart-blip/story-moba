@@ -449,6 +449,22 @@ static func _skin_node(parent: Node3D, node_name: String, mesh: Mesh, pos: Vecto
 
 
 ## Смена скина: геометрию не пересобираем, меняем материал всех «кожаных» мешей.
+## Тёмный контур inverted-hull для героев/боссов: силуэт читается на тёмной арене.
+static func apply_outline(visual_root: Node3D, width := 0.014) -> void:
+	if visual_root == null:
+		return
+	var stack: Array[Node] = [visual_root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			var mat := mi.material_override
+			if mat is ShaderMaterial:
+				mi.material_override = Cel.outlined(mat as ShaderMaterial, Color(0.018, 0.026, 0.042), width)
+		for c in n.get_children():
+			stack.append(c)
+
+
 static var _glow_tint_cache: Dictionary = {}
 
 
@@ -2527,13 +2543,18 @@ static func build_dummy(visual_root: Node3D, base_color: Color) -> Node3D:
 		return null
 	if not _creep_cache.has("dummy"):
 		var body := _batch()
-		_b_box(body, Vector3(0.1, 1.1, 0.1), Vector3(0.0, 0.5, -0.16), _shade(0.42))
-		_b_box(body, Vector3(0.9, 0.1, 0.1), Vector3(0.0, 1.03, -0.16), _shade(0.55))
-		_b_box(body, Vector3(0.52, 0.54, 0.36), Vector3(0.0, 0.63, 0.0), _shade(1.0))
-		_b_box(body, Vector3(0.56, 0.09, 0.4), Vector3(0.0, 0.5, 0.0), _shade(0.7))
+		# Деревянная стойка, сноп соломы, мишень и перекладина.
+		_b_box(body, Vector3(0.16, 1.25, 0.16), Vector3(0.0, 0.55, -0.18), _shade(0.38))
+		_b_box(body, Vector3(1.0, 0.10, 0.10), Vector3(0.0, 1.08, -0.18), _shade(0.52))
+		_b_box(body, Vector3(0.44, 0.08, 0.22), Vector3(0.0, 0.04, 0.02), _shade(0.30))
+		_b_box(body, Vector3(0.50, 0.56, 0.34), Vector3(0.0, 0.62, 0.0), _shade(0.92))
+		_b_box(body, Vector3(0.54, 0.10, 0.38), Vector3(0.0, 0.47, 0.0), _shade(0.56))
 		for side in [-1.0, 1.0]:
-			_b_box(body, Vector3(0.1, 0.42, 0.1), Vector3(0.33 * side, 0.72, -0.05), _shade(1.0))
-		_b_torus(body, 0.17, Vector3(0.0, 0.68, 0.19), Color(0.72, 0.2, 0.18))
+			_b_box(body, Vector3(0.10, 0.48, 0.10), Vector3(0.31 * side, 0.70, -0.05), _shade(0.72))
+			_b_cone(body, 0.06, 0.24, Vector3(0.31 * side, 1.02, -0.05), Color(0.82, 0.70, 0.38), Vector3(0.0, 0.0, 0.2 * side), 6)
+			_b_box(body, Vector3(0.08, 0.28, 0.08), Vector3(0.20 * side, 0.34, 0.02), _shade(0.40))
+		_b_torus(body, 0.19, Vector3(0.0, 0.68, 0.19), Color(0.78, 0.24, 0.18))
+		_b_torus(body, 0.11, Vector3(0.0, 0.68, 0.20), Color(0.92, 0.82, 0.58))
 		_creep_cache["dummy"] = _commit(body)
 	var root := Node3D.new()
 	root.name = "Silhouette"
@@ -2548,15 +2569,24 @@ static func build_escort(visual_root: Node3D, base_color: Color) -> Node3D:
 		return null
 	if not _creep_cache.has("escort"):
 		var body := _batch()
-		_b_box(body, Vector3(0.5, 0.6, 0.5), Vector3(0.0, 0.36, 0.0), _shade(1.0))
-		_b_box(body, Vector3(0.54, 0.14, 0.52), Vector3(0.0, 0.28, 0.0), _shade(0.55))
+		# Походная рака-алтарь: деревянная платформа, колёса, столбы и навес.
+		_b_box(body, Vector3(0.72, 0.14, 0.86), Vector3(0.0, 0.34, 0.0), _shade(0.44))
+		_b_box(body, Vector3(0.62, 0.26, 0.72), Vector3(0.0, 0.24, 0.0), _shade(0.32))
 		for side in [-1.0, 1.0]:
-			_b_box(body, Vector3(0.1, 0.36, 0.38), Vector3(0.32 * side, 0.5, 0.0), _shade(0.68))
+			for front in [-1.0, 1.0]:
+				_b_cyl(body, 0.15, 0.15, 0.08, Vector3(0.38 * side, 0.16, 0.30 * front), _shade(0.26), Vector3(0.0, 0.0, PI * 0.5), 8)
+				_b_cyl(body, 0.05, 0.05, 0.10, Vector3(0.43 * side, 0.16, 0.30 * front), _shade(0.62), Vector3(0.0, 0.0, PI * 0.5), 6)
+		for side in [-1.0, 1.0]:
+			for front in [-1.0, 1.0]:
+				_b_box(body, Vector3(0.06, 0.58, 0.06), Vector3(0.28 * side, 0.68, 0.32 * front), _shade(0.50))
+		_b_box(body, Vector3(0.72, 0.08, 0.78), Vector3(0.0, 0.96, 0.0), _shade(0.56))
+		_b_cone(body, 0.52, 0.30, Vector3(0.0, 1.14, 0.0), _shade(0.34), Vector3(0.0, 0.0, 0.0), 4)
+		_b_box(body, Vector3(0.52, 0.14, 0.52), Vector3(0.0, 0.48, 0.0), _shade(0.66))
 		_creep_cache["escort"] = _commit(body)
 	if not _creep_cache.has("escort_glow"):
 		var glow := _batch()
-		_b_sphere(glow, 0.16, Vector3(0.0, 1.12, 0.0), Color(1.0, 0.86, 0.42), 10)
-		_b_torus(glow, 0.24, Vector3(0.0, 1.12, 0.0), Color(1.0, 0.74, 0.28), Vector3(1.0, 0.7, 1.0))
+		_b_sphere(glow, 0.16, Vector3(0.0, 1.30, 0.0), Color(1.0, 0.86, 0.42), 10)
+		_b_torus(glow, 0.24, Vector3(0.0, 1.30, 0.0), Color(1.0, 0.74, 0.28), Vector3(1.0, 0.7, 1.0))
 		_creep_cache["escort_glow"] = _commit(glow)
 	var root := Node3D.new()
 	root.name = "Silhouette"
@@ -2622,6 +2652,7 @@ static func build_boss(visual_root: Node3D, base_color: Color, kind: String) -> 
 	if meshes.has("foot_r"):
 		var fr := _pivot(root, "FootR", meshes.get("foot_pos_r", Vector3(0.42, 0.24, 0.08)))
 		_mesh_node(fr, "FootRMesh", meshes["foot_r"], Vector3.ZERO, body_mat)
+	apply_outline(root, 0.020)
 	return root
 
 

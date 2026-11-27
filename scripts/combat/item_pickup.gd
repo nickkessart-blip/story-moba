@@ -1,6 +1,7 @@
 class_name ItemPickup
 extends Area3D
-## Дроп снаряжения с элиты/босса. Подбирается союзным героем и экипируется.
+## Дроп предмета: небольшой кованый сундук с рунным свечением.
+## Cel-материалы, без PBR; предмет читается на тёмной арене.
 
 var item: ItemDef
 
@@ -26,19 +27,49 @@ func _ready() -> void:
 			ItemDef.Slot.TRINKET:
 				color = Color(0.75, 0.5, 1.0)
 
-	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.5, 0.5, 0.5)
-	mi.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = 1.1
-	mi.material_override = mat
-	add_child(mi)
-	mi.position.y = 0.6
+	var chest := Node3D.new()
+	chest.name = "Chest"
+	add_child(chest)
+	chest.position.y = 0.35
+
+	var wood := Cel.material("wood", Color(0.78, 0.48, 0.30), 0.85, 0.9, true, 3.0, 0.10)
+	var metal := Cel.material("metal", Color(0.62, 0.66, 0.68), 0.90, 0.7, true, 3.0, 0.12)
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.52, 0.30, 0.36)
+	body.mesh = bm
+	body.material_override = wood
+	body.position.y = 0.16
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chest.add_child(body)
+
+	var lid := MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.54, 0.12, 0.38)
+	lid.mesh = lm
+	lid.material_override = wood
+	lid.position.y = 0.36
+	lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chest.add_child(lid)
+
+	for z in [-0.13, 0.13]:
+		var band := MeshInstance3D.new()
+		var bdm := BoxMesh.new()
+		bdm.size = Vector3(0.56, 0.34, 0.046)
+		band.mesh = bdm
+		band.material_override = metal
+		band.position = Vector3(0.0, 0.17, z)
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chest.add_child(band)
+
+	var rune := MeshInstance3D.new()
+	var rm := BoxMesh.new()
+	rm.size = Vector3(0.14, 0.14, 0.02)
+	rune.mesh = rm
+	rune.material_override = Cel.magic(color, Color(1.0, 0.95, 0.8), 0.0)
+	rune.position = Vector3(0.0, 0.23, 0.19)
+	rune.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chest.add_child(rune)
 
 	if item != null:
 		var label := Label3D.new()
@@ -55,7 +86,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	rotate_y(delta * 1.6)
+	rotate_y(delta * 0.9)
 
 
 func _on_body_entered(body: Node3D) -> void:

@@ -238,6 +238,7 @@ func _rebuild() -> void:
 	if _silhouette != null:
 		# Как в hero.gd: доводим материал тела и свечение до палитры скина.
 		UnitSilhouette.apply_skin(_silhouette, body, accent, _skin_index)
+		UnitSilhouette.apply_outline(_silhouette, 0.013)
 
 	if _glow_mat != null:
 		_glow_mat.albedo_color = Color(accent.r, accent.g, accent.b, 0.45)

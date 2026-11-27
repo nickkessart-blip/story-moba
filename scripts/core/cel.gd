@@ -10,6 +10,14 @@ const MAGIC_SHADER := preload("res://assets/shaders/magic.gdshader")
 const OUTLINE_SHADER := preload("res://assets/shaders/outline.gdshader")
 const STONE_TEX := preload("res://assets/textures/cel_stone.png")
 const PAINT_TEX := preload("res://assets/textures/cel_paint.png")
+const ENV_TEX_PATHS := {
+	"wood": "res://assets/textures/cel_wood.png",
+	"bark": "res://assets/textures/cel_bark.png",
+	"cloth": "res://assets/textures/cel_cloth.png",
+	"metal": "res://assets/textures/cel_metal.png",
+	"leather": "res://assets/textures/cel_leather.png",
+	"rune": "res://assets/textures/cel_rune.png",
+}
 const SKIN_TEX_PATHS := {
 	"gold": "res://assets/textures/skins/skin_gold.png",
 	"obsidian": "res://assets/textures/skins/skin_obsidian.png",
@@ -114,6 +122,8 @@ static func _texture_for(kind: String) -> Texture2D:
 	if _skin_tex_cache.has(kind):
 		return _skin_tex_cache[kind]
 	var path: String = SKIN_TEX_PATHS.get(kind, "")
+	if path == "":
+		path = ENV_TEX_PATHS.get(kind, "")
 	if path != "" and ResourceLoader.exists(path):
 		var tex := load(path) as Texture2D
 		if tex != null:
