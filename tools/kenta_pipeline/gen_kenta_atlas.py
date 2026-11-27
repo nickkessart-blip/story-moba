@@ -176,8 +176,8 @@ for cx, amt in ((29, 0.10), (67, 0.10)):
 paste(canvas, 0, 240, fc)
 
 # mask: graphite-blue woven cloth with soft vertical folds and one top seam
-mk = painted_block(96, (74, 80, 86), grain=9, streak=0.14, seed=2,
-                   top=(84, 90, 96), bottom=(54, 60, 66), folds=6)
+mk = painted_block(96, (80, 86, 92), grain=9, streak=0.14, seed=2,
+                   top=(92, 98, 104), bottom=(60, 66, 72), folds=6)
 for i in range(3):
     y = 22 + i * 26
     mk = stitch(mk, 4, y, 92, y + 1, (46, 52, 58), step=11, dash=4)
@@ -185,8 +185,8 @@ mk = stitch(mk, 5, 8, 91, 8, (79, 87, 96), step=9, dash=5)
 paste(canvas, 96, 0, mk)
 
 # jacket: deep graphite-teal, lighter at the shoulders, navy seam accents
-jk = painted_block(128, (52, 59, 65), grain=7.5, streak=0.16, seed=3,
-                   top=(68, 77, 84), bottom=(36, 41, 47), folds=7)
+jk = painted_block(128, (58, 65, 72), grain=7.5, streak=0.16, seed=3,
+                   top=(76, 85, 92), bottom=(40, 45, 51), folds=7)
 for k in range(8):
     x = -18 + k * 23
     jk = stitch(jk, x, 4, x + 74, 126, (57, 65, 73), step=14, dash=6)
@@ -228,8 +228,8 @@ jd.line([(57, 16), (60, 54)], fill=(92, 105, 124), width=1)
 jd.line([(71, 16), (68, 54)], fill=(92, 105, 124), width=1)
 canvas[0:128, 192:320] = np.asarray(jacket_img, dtype=np.float32) / 255.0
 
-jk2 = painted_block(96, (52, 59, 65), grain=7.5, streak=0.15, seed=31,
-                    top=(66, 74, 81), bottom=(38, 43, 49), folds=5)
+jk2 = painted_block(96, (58, 65, 72), grain=7.5, streak=0.15, seed=31,
+                    top=(74, 82, 89), bottom=(42, 47, 53), folds=5)
 for k in range(6):
     x = -16 + k * 20
     jk2 = stitch(jk2, x, 4, x + 52, 94, (60, 68, 76), step=11, dash=5)
@@ -243,8 +243,8 @@ sh = stitch(sh, 8, 10, 88, 10, (72, 47, 36), step=8, dash=4)
 paste(canvas, 320, 0, sh)
 
 # hakama: faded olive-khaki with strong vertical folds and a worn hem
-hk = painted_block(96, (93, 90, 68), grain=8, streak=0.18, seed=5,
-                   top=(108, 104, 80), bottom=(69, 67, 50), folds=6)
+hk = painted_block(96, (102, 98, 75), grain=8, streak=0.18, seed=5,
+                   top=(118, 113, 88), bottom=(76, 73, 56), folds=6)
 for i in range(6):
     x = 6 + i * 15
     hk[:, x:x + 2] *= 0.82
@@ -347,8 +347,8 @@ dk = painted_block(96, (28, 31, 36), grain=5, streak=0.10, seed=10,
 paste(canvas, 96, 192, dk)
 
 # navy accent cloth (lapels, sash, scarf edge)
-nv = painted_block(96, (44, 55, 76), grain=6, streak=0.12, seed=15,
-                   top=(58, 71, 96), bottom=(30, 38, 55), folds=3)
+nv = painted_block(96, (52, 64, 86), grain=6, streak=0.12, seed=15,
+                   top=(68, 82, 108), bottom=(36, 45, 62), folds=3)
 nv = stitch(nv, 4, 8, 92, 8, (33, 43, 60), step=8, dash=4)
 paste(canvas, 0, 344, nv)
 
