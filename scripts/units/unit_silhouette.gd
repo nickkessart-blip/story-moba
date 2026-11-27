@@ -289,6 +289,54 @@ static func _b_torus(batch: Array, radius: float, pos: Vector3, color: Color, sc
 	_add_mesh(batch, Fx.torus_mesh(radius), _tf(pos, Vector3.ZERO, scale), color)
 
 
+## Дешёвое кольцо для героев: 10×4 сегментов = 80 tri вместо 384 у TorusMesh.
+## Форма та же (обод), но гранёная — под low-poly стиль и бюджет оружия.
+static func _ring_mesh(radius: float, tube: float, segments := 10, sides := 4) -> ArrayMesh:
+	var key := "ring:%.3f:%.3f:%d:%d" % [radius, tube, segments, sides]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var seg := maxi(segments, 3)
+	var sid := maxi(sides, 3)
+	for i in seg:
+		var a0 := TAU * float(i) / float(seg)
+		var a1 := TAU * float(i + 1) / float(seg)
+		for j in sid:
+			var b0 := TAU * float(j) / float(sid)
+			var b1 := TAU * float(j + 1) / float(sid)
+			var quad := PackedVector3Array([
+				_ring_point(a0, b0, radius, tube), _ring_point(a1, b0, radius, tube),
+				_ring_point(a1, b1, radius, tube), _ring_point(a0, b1, radius, tube),
+			])
+			var am := (a0 + a1) * 0.5
+			var bm := (b0 + b1) * 0.5
+			var outward := Vector3(cos(am) * cos(bm), sin(bm), sin(am) * cos(bm))
+			_push_face(verts, normals, indices, quad, outward)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_mesh_cache[key] = m
+	return m
+
+
+static func _ring_point(a: float, b: float, radius: float, tube: float) -> Vector3:
+	var ca := cos(a)
+	var sa := sin(a)
+	var cb := cos(b)
+	var sb := sin(b)
+	return Vector3(ca * (radius + cb * tube), sb * tube, sa * (radius + cb * tube))
+
+
+static func _b_ring(batch: Array, radius: float, pos: Vector3, color: Color, scale := Vector3.ONE, tube := 0.02, segments := 10) -> void:
+	_add_mesh(batch, _ring_mesh(radius, tube, segments, 4), _tf(pos, Vector3.ZERO, scale), color)
+
+
 ## ---------------------------------------------------------------- фасочные объёмы
 #
 # Голый BoxMesh на камне читается как «ящик». Фасочный параллелепипед (6 граней +
@@ -382,6 +430,80 @@ static func _bevel_mesh(size: Vector3, bevel: float) -> ArrayMesh:
 
 static func _b_bevel(batch: Array, size: Vector3, pos: Vector3, color: Color, bevel := 0.05, rot := Vector3.ZERO) -> void:
 	_add_mesh(batch, _bevel_mesh(size, bevel), _tf(pos, rot), color)
+
+
+## Сужёная фасочная призма: 8-гранное сечение со срезанными углами.
+## top/bottom — полные размеры (X, Z), height — по Y. 32 tri: 8 боковых
+## квадов + две крышки. Заменяет голый BoxMesh у конечностей: плечо сужается
+## к локтю, бедро к колену, и каждая кромка ловит свет отдельной гранью.
+static func _prism_mesh(top: Vector2, bottom: Vector2, height: float, chamfer := 0.32) -> ArrayMesh:
+	var key := "prism:%.3f:%.3f:%.3f:%.3f:%.3f:%.3f" % [
+		top.x, top.y, bottom.x, bottom.y, height, chamfer]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var rings: Array = []
+	for level in 2:
+		var sz := bottom if level == 0 else top
+		var y := -height * 0.5 if level == 0 else height * 0.5
+		var hw := maxf(sz.x, 0.002) * 0.5
+		var hd := maxf(sz.y, 0.002) * 0.5
+		var c := clampf(chamfer, 0.0, 0.48) * minf(hw, hd)
+		rings.append(PackedVector3Array([
+			Vector3(hw, y, hd - c),
+			Vector3(hw - c, y, hd),
+			Vector3(-(hw - c), y, hd),
+			Vector3(-hw, y, hd - c),
+			Vector3(-hw, y, -(hd - c)),
+			Vector3(-(hw - c), y, -hd),
+			Vector3(hw - c, y, -hd),
+			Vector3(hw, y, -(hd - c)),
+		]))
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var bot: PackedVector3Array = rings[0]
+	var cap_top: PackedVector3Array = rings[1]
+	for i in 8:
+		var j := (i + 1) % 8
+		var quad := PackedVector3Array([bot[i], bot[j], cap_top[j], cap_top[i]])
+		var mid := (bot[i] + bot[j] + cap_top[i] + cap_top[j]) * 0.25
+		_push_face(verts, normals, indices, quad, Vector3(mid.x, 0.0, mid.z))
+	var c_bot := Vector3(0.0, -height * 0.5, 0.0)
+	var c_top := Vector3(0.0, height * 0.5, 0.0)
+	for i in 8:
+		var j := (i + 1) % 8
+		_push_face(verts, normals, indices, PackedVector3Array([c_bot, bot[i], bot[j]]), Vector3.DOWN)
+		_push_face(verts, normals, indices, PackedVector3Array([c_top, cap_top[i], cap_top[j]]), Vector3.UP)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_mesh_cache[key] = m
+	return m
+
+
+## Плоская грань с CW-обходом (Godot): нормаль кросс-продукта смотрит внутрь.
+static func _push_face(verts: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array, poly: PackedVector3Array, outward: Vector3) -> void:
+	var n := (poly[1] - poly[0]).cross(poly[2] - poly[0])
+	if n.dot(outward) > 0.0:
+		poly.reverse()
+		n = -n
+	var nrm := -n.normalized()
+	var base := verts.size()
+	for p in poly:
+		verts.append(p)
+		normals.append(nrm)
+	for t in range(1, poly.size() - 1):
+		indices.append(base)
+		indices.append(base + t)
+		indices.append(base + t + 1)
+
+
+static func _b_prism(batch: Array, top: Vector2, bottom: Vector2, height: float, pos: Vector3, color: Color, chamfer := 0.32, rot := Vector3.ZERO) -> void:
+	_add_mesh(batch, _prism_mesh(top, bottom, height, chamfer), _tf(pos, rot), color)
 
 
 ## Эллипсоид-валун: сфера с неоднородным масштабом — камень без «гранёного шара».
@@ -1204,7 +1326,8 @@ static func _hero_meshes(hero_id: String, skin_index := 0) -> Dictionary:
 
 
 ## Общий гуманоид: голова ≈1/7 роста, плечи шире бёдер, локти/колени посередине,
-## тёмные суставы-сферы, стопы на земле (Y=0).
+## тёмные суставы-сферы, стопы на земле (Y=0). Корпус собран из фасочных плит:
+## плоская коробка на груди/тазе читается как ящик, фаска даёт скат на кромке.
 static func _hero_base(
 	body: Array, arm_up_l: Array, arm_up_r: Array, arm_low_l: Array, arm_low_r: Array,
 	leg_up: Array, leg_low: Array, foot: Array, s: Dictionary
@@ -1217,33 +1340,41 @@ static func _hero_base(
 	var plate := float(s["plate"])
 	var dark := float(s["dark"])
 
-	# Таз, пояс, живот.
-	_b_box(body, Vector3(0.40 * bulk, 0.20, 0.28 * bulk), Vector3(0.0, 0.97, 0.0), _shade(0.48))
-	_b_box(body, Vector3(0.42 * bulk, 0.09, 0.30 * bulk), Vector3(0.0, 1.06, 0.0), _shade(dark))
-	_b_box(body, Vector3(0.34 * bulk, 0.20, 0.25 * bulk), Vector3(0.0, 1.17, 0.0), _shade(0.60))
+	# --- таз, пояс с пряжкой, живот.
+	_b_bevel(body, Vector3(0.40, 0.22, 0.28) * bulk, Vector3(0.0, 0.97, 0.0), _shade(0.48), 0.045)
+	_b_bevel(body, Vector3(0.43, 0.10, 0.31) * bulk, Vector3(0.0, 1.065, 0.0), _shade(dark), 0.020)
+	_b_bevel(body, Vector3(0.09, 0.075, 0.045) * bulk, Vector3(0.0, 1.065, 0.155 * bulk), _shade(minf(1.0, dark + 0.42)), 0.012)
+	_b_bevel(body, Vector3(0.35, 0.20, 0.26) * bulk, Vector3(0.0, 1.17, 0.0), _shade(0.60), 0.040)
+	# Набедренники: боковые и передние пластины поверх бедра.
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.14 * bulk, 0.20, 0.22 * bulk), Vector3(0.16 * bulk * side, 0.88, 0.01), _shade(0.38), Vector3(0.0, 0.0, -0.16 * side))
+		_b_bevel(body, Vector3(0.15, 0.22, 0.23) * bulk, Vector3(0.16 * bulk * side, 0.86, 0.015), _shade(0.38), 0.030, Vector3(0.0, 0.0, -0.12 * side))
+		_b_bevel(body, Vector3(0.12, 0.20, 0.05) * bulk, Vector3(0.10 * bulk * side, 0.845, 0.135 * bulk), _shade(0.44), 0.016, Vector3(0.0, 0.0, 0.08 * side))
 
-	# Грудная клетка, нагрудная плита, «рёбра» пресса и спинная пластина.
-	_b_box(body, Vector3(0.48 * bulk, 0.26, 0.29 * bulk), Vector3(0.0, 1.32, 0.0), _shade(plate))
-	_b_box(body, Vector3(0.52 * bulk, 0.13, 0.30 * bulk), Vector3(0.0, 1.44, 0.0), _shade(minf(1.0, plate + 0.12)))
-	_b_box(body, Vector3(0.33 * bulk, 0.27, 0.05), Vector3(0.0, 1.33, 0.155 * bulk), _shade(minf(1.0, plate + 0.08)))
-	for i in 3:
-		_b_box(body, Vector3(0.17 * bulk, 0.03, 0.03), Vector3(0.0, 1.19 + 0.065 * float(i), 0.145 * bulk), _shade(plate * 0.9))
-	_b_box(body, Vector3(0.38 * bulk, 0.34, 0.05), Vector3(0.0, 1.33, -0.16 * bulk), _shade(plate * 0.6))
+	# --- грудная клетка, нагрудная плита, рёбра пресса, спинная пластина, ворот.
+	_b_bevel(body, Vector3(0.48, 0.28, 0.30) * bulk, Vector3(0.0, 1.33, 0.0), _shade(plate), 0.050)
+	_b_bevel(body, Vector3(0.52, 0.13, 0.31) * bulk, Vector3(0.0, 1.455, 0.0), _shade(minf(1.0, plate + 0.12)), 0.035)
+	_b_bevel(body, Vector3(0.34, 0.27, 0.06) * bulk, Vector3(0.0, 1.33, 0.155 * bulk), _shade(minf(1.0, plate + 0.08)), 0.024)
+	_b_bevel(body, Vector3(0.30, 0.05, 0.05) * bulk, Vector3(0.0, 1.185, 0.148 * bulk), _shade(plate * 0.9), 0.014)
+	for i in 2:
+		_b_bevel(body, Vector3(0.18, 0.022, 0.035) * bulk, Vector3(0.0, 1.225 + 0.055 * float(i), 0.152 * bulk), _shade(plate * 0.82), 0.008)
+	_b_bevel(body, Vector3(0.38, 0.34, 0.06) * bulk, Vector3(0.0, 1.33, -0.16 * bulk), _shade(plate * 0.6), 0.028)
+	_b_bevel(body, Vector3(0.30, 0.075, 0.25) * bulk, Vector3(0.0, 1.535, -0.005), _shade(maxf(plate, 0.55)), 0.024)
 
-	# Суставы плеч и бёдер: тёмные сферы, выступающие между плитами.
+	# --- плечевые и тазобедренные суставы: тёмные сферы между плитами.
 	for side in [-1.0, 1.0]:
-		_b_sphere(body, 0.088 * bulk, Vector3(sw * side, SHOULDER_Y, 0.0), JOINT, 8)
-		_b_box(body, Vector3(0.13 * bulk, 0.08, 0.18 * bulk), Vector3((sw - 0.07) * side, SHOULDER_Y + 0.04, 0.0), _shade(0.62))
-		_b_sphere(body, 0.078 * bulk, Vector3(hw * side, HIP_Y, 0.0), JOINT, 8)
+		_b_sphere(body, 0.088 * bulk, Vector3(sw * side, SHOULDER_Y, 0.0), JOINT, 7)
+		_b_bevel(body, Vector3(0.15, 0.09, 0.19) * bulk, Vector3((sw - 0.055) * side, SHOULDER_Y + 0.045, 0.0), _shade(0.62), 0.024)
+		_b_sphere(body, 0.078 * bulk, Vector3(hw * side, HIP_Y, 0.0), JOINT, 6)
 
-	# Шея и голова (≈1/7 роста). Лицо не рисуем: только маска и глаза.
-	_b_cyl(body, 0.06 * bulk, 0.08 * bulk, 0.12, Vector3(0.0, 1.56, 0.0), JOINT, Vector3.ZERO, 7)
-	_b_sphere(body, hr, Vector3(0.0, hy, 0.0), _shade(0.92), 10)
-	_b_box(body, Vector3(hr * 1.25, hr * 0.50, hr * 0.85), Vector3(0.0, hy - hr * 0.55, hr * 0.18), _shade(0.72))
-	_b_box(body, Vector3(hr * 1.40, hr * 0.20, hr * 0.35), Vector3(0.0, hy + hr * 0.42, hr * 0.78), _shade(0.55))
-	_b_box(body, Vector3(hr * 1.05, hr * 0.42, 0.025), Vector3(0.0, hy - hr * 0.02, hr * 0.96), _shade(0.10))
+	# --- шея и голова: череп, челюсть, скулы, надбровная дуга, тёмное лицо.
+	_b_cyl(body, 0.062 * bulk, 0.085 * bulk, 0.14, Vector3(0.0, 1.57, 0.0), JOINT, Vector3.ZERO, 8)
+	_add_mesh(body, _sphere(hr, 10), _tf(Vector3(0.0, hy, 0.0), Vector3.ZERO, Vector3(0.96, 1.04, 0.98)), _shade(0.92))
+	_b_bevel(body, Vector3(hr * 1.28, hr * 0.56, hr * 0.92), Vector3(0.0, hy - hr * 0.44, hr * 0.14), _shade(0.78), 0.026)
+	_b_bevel(body, Vector3(hr * 0.52, hr * 0.17, hr * 0.30), Vector3(0.0, hy - hr * 0.70, hr * 0.52), _shade(0.70), 0.012)
+	for side in [-1.0, 1.0]:
+		_b_bevel(body, Vector3(hr * 0.26, hr * 0.16, hr * 0.34), Vector3(hr * 0.53 * side, hy - hr * 0.12, hr * 0.55), _shade(0.84), 0.010)
+	_b_bevel(body, Vector3(hr * 1.18, hr * 0.15, hr * 0.22), Vector3(0.0, hy + hr * 0.33, hr * 0.80), _shade(0.58), 0.012)
+	_b_bevel(body, Vector3(hr * 1.02, hr * 0.40, 0.03), Vector3(0.0, hy - hr * 0.03, hr * 0.96), _shade(0.10), 0.008)
 
 	_arm_upper(arm_up_l, s)
 	_arm_upper(arm_up_r, s)
@@ -1255,52 +1386,61 @@ static func _hero_base(
 
 
 ## Верх руки: пивот в плече, сустав локтя на середине. Одинаково для L/R.
+## Наплечник — два слоя с фаской, бицепс — сужёная призма.
 static func _arm_upper(batch: Array, s: Dictionary) -> void:
 	var bulk := float(s["bulk"])
-	# Наплечник и плечевой сустав.
-	_b_box(batch, Vector3(0.18 * bulk, 0.10, 0.24 * bulk), Vector3(0.0, -0.02, 0.0), _shade(0.62))
-	_b_box(batch, Vector3(0.19 * bulk, 0.04, 0.25 * bulk), Vector3(0.0, 0.035, 0.0), _shade(0.85))
-	_b_sphere(batch, 0.055 * bulk, Vector3.ZERO, JOINT, 7)
-	_b_cyl(batch, 0.062 * bulk, 0.052 * bulk, 0.26, Vector3(0.0, -0.15, 0.0), _shade(0.70), Vector3.ZERO, 7)
-	_b_box(batch, Vector3(0.11 * bulk, 0.16, 0.12 * bulk), Vector3(0.0, -0.18, 0.01), _shade(0.78))
+	_b_bevel(batch, Vector3(0.20, 0.12, 0.25) * bulk, Vector3(0.0, -0.015, 0.0), _shade(0.66), 0.035)
+	_b_bevel(batch, Vector3(0.22, 0.045, 0.27) * bulk, Vector3(0.0, 0.048, 0.0), _shade(0.88), 0.016)
+	_b_bevel(batch, Vector3(0.17, 0.07, 0.23) * bulk, Vector3(0.0, -0.102, 0.008), _shade(0.56), 0.020, Vector3(0.0, 0.0, 0.055))
+	_b_sphere(batch, 0.060 * bulk, Vector3(0.0, -0.03, 0.0), JOINT, 6)
+	_b_prism(batch, Vector2(0.145, 0.155) * bulk, Vector2(0.115, 0.125) * bulk, 0.27, Vector3(0.0, -0.145, 0.0), _shade(0.72), 0.32)
+	_b_bevel(batch, Vector3(0.09, 0.14, 0.11) * bulk, Vector3(0.0, -0.17, 0.045), _shade(0.82), 0.018)
 	# Сустав локтя остаётся на плечевой части, чтобы не рвать силуэт при сгибе.
-	_b_sphere(batch, 0.058 * bulk, Vector3(0.0, -ELBOW_DROP, 0.01), JOINT, 7)
+	_b_sphere(batch, 0.060 * bulk, Vector3(0.0, -ELBOW_DROP, 0.005), JOINT, 6)
 
 
-## Низ руки (меш ребёнка Elbow): координаты от локтя.
+## Низ руки (меш ребёнка Elbow): координаты от локтя. Предплечье сужается,
+## на запястье — объёмная рукавица с блоком пальцев и большим пальцем.
 static func _arm_lower(batch: Array, s: Dictionary) -> void:
 	var bulk := float(s["bulk"])
-	_b_cyl(batch, 0.058 * bulk, 0.044 * bulk, 0.24, Vector3(0.0, -0.13, 0.005), _shade(0.74), Vector3.ZERO, 7)
-	_b_box(batch, Vector3(0.12 * bulk, 0.16, 0.13 * bulk), Vector3(0.0, -0.15, 0.012), _shade(0.88))
-	_b_sphere(batch, 0.042 * bulk, Vector3(0.0, -0.26, 0.02), JOINT, 6)
-	_b_box(batch, Vector3(0.08 * bulk, 0.10, 0.10 * bulk), Vector3(0.0, HAND_IN_ELBOW, 0.025), _shade(0.50))
+	_b_prism(batch, Vector2(0.12, 0.13) * bulk, Vector2(0.095, 0.105) * bulk, 0.24, Vector3(0.0, -0.13, 0.005), _shade(0.76), 0.30)
+	_b_bevel(batch, Vector3(0.13, 0.16, 0.14) * bulk, Vector3(0.0, -0.15, 0.012), _shade(0.90), 0.024)
+	_b_bevel(batch, Vector3(0.135, 0.035, 0.145) * bulk, Vector3(0.0, -0.235, 0.012), _shade(0.98), 0.012)
+	_b_sphere(batch, 0.044 * bulk, Vector3(0.0, -0.265, 0.02), JOINT, 6)
+	_b_bevel(batch, Vector3(0.085, 0.105, 0.10) * bulk, Vector3(0.0, -0.315, 0.025), _shade(0.55), 0.020)
+	_b_bevel(batch, Vector3(0.080, 0.055, 0.065) * bulk, Vector3(0.0, -0.358, 0.058), _shade(0.66), 0.014)
+	_b_bevel(batch, Vector3(0.032, 0.065, 0.038) * bulk, Vector3(0.030 * bulk, -0.315, 0.072), _shade(0.50), 0.010, Vector3(0.35, 0.0, -0.25))
 
 
 ## Верх ноги: пивот в бедре, сустав колена на середине.
 static func _leg_upper(batch: Array, s: Dictionary) -> void:
 	var bulk := float(s["bulk"])
-	_b_sphere(batch, 0.075 * bulk, Vector3.ZERO, JOINT, 7)
-	_b_cyl(batch, 0.082 * bulk, 0.062 * bulk, 0.36, Vector3(0.0, -0.20, 0.0), _shade(0.70), Vector3.ZERO, 7)
-	_b_box(batch, Vector3(0.14 * bulk, 0.20, 0.05), Vector3(0.0, -0.20, 0.065 * bulk), _shade(0.86))
+	_b_sphere(batch, 0.078 * bulk, Vector3.ZERO, JOINT, 6)
+	_b_prism(batch, Vector2(0.185, 0.195) * bulk, Vector2(0.15, 0.16) * bulk, 0.37, Vector3(0.0, -0.205, 0.0), _shade(0.72), 0.30)
+	_b_bevel(batch, Vector3(0.14, 0.22, 0.06) * bulk, Vector3(0.0, -0.21, 0.075 * bulk), _shade(0.88), 0.020)
 	# Коленный сустав не вращается вместе с голенью.
-	_b_sphere(batch, 0.066 * bulk, Vector3(0.0, -KNEE_DROP, 0.01), JOINT, 7)
-	_b_box(batch, Vector3(0.12 * bulk, 0.10, 0.06), Vector3(0.0, -KNEE_DROP, 0.075 * bulk), _shade(0.96))
+	_b_sphere(batch, 0.066 * bulk, Vector3(0.0, -KNEE_DROP, 0.01), JOINT, 6)
+	_b_bevel(batch, Vector3(0.13, 0.11, 0.07) * bulk, Vector3(0.0, -KNEE_DROP, 0.078 * bulk), _shade(0.98), 0.022)
 
 
 ## Низ ноги (меш ребёнка Knee): координаты от колена.
 static func _leg_lower(batch: Array, s: Dictionary) -> void:
 	var bulk := float(s["bulk"])
-	_b_cyl(batch, 0.064 * bulk, 0.048 * bulk, 0.36, Vector3(0.0, -0.19, -0.005), _shade(0.64), Vector3.ZERO, 7)
-	_b_box(batch, Vector3(0.11 * bulk, 0.20, 0.05), Vector3(0.0, -0.18, 0.06 * bulk), _shade(0.80))
-	_b_sphere(batch, 0.046 * bulk, Vector3(0.0, -(ANKLE_DROP - KNEE_DROP), 0.0), JOINT, 6)
+	_b_prism(batch, Vector2(0.15, 0.16) * bulk, Vector2(0.11, 0.12) * bulk, 0.36, Vector3(0.0, -0.19, -0.005), _shade(0.66), 0.30)
+	_b_bevel(batch, Vector3(0.115, 0.22, 0.06) * bulk, Vector3(0.0, -0.18, 0.072 * bulk), _shade(0.82), 0.018)
+	_b_bevel(batch, Vector3(0.13, 0.055, 0.135) * bulk, Vector3(0.0, -0.30, 0.0), _shade(0.58), 0.016)
+	_b_sphere(batch, 0.048 * bulk, Vector3(0.0, -(ANKLE_DROP - KNEE_DROP), 0.0), JOINT, 6)
 
 
-## Стопа: пивот в лодыжке, подошва на земле (низ ≈ Y 0).
+## Стопа: пивот в лодыжке, подошва на земле (низ ≈ Y 0). Подошва, верх
+## ботинка, носок и каблук — отдельные объёмы, чтобы стопа читалась сбоку.
 static func _foot_base(batch: Array, s: Dictionary) -> void:
 	var bulk := float(s["bulk"])
-	_b_box(batch, Vector3(0.13 * bulk, 0.08, 0.22 * bulk), Vector3(0.0, -0.055, 0.06), _shade(0.46))
-	_b_box(batch, Vector3(0.11 * bulk, 0.06, 0.09 * bulk), Vector3(0.0, -0.065, 0.19), _shade(0.60))
-	_b_box(batch, Vector3(0.13 * bulk, 0.03, 0.10 * bulk), Vector3(0.0, -0.085, -0.05), _shade(0.32))
+	_b_bevel(batch, Vector3(0.145, 0.032, 0.27) * bulk, Vector3(0.0, -0.078, 0.065), _shade(0.32), 0.012)
+	_b_bevel(batch, Vector3(0.135, 0.075, 0.20) * bulk, Vector3(0.0, -0.048, 0.05), _shade(0.50), 0.022)
+	_b_bevel(batch, Vector3(0.115, 0.065, 0.11) * bulk, Vector3(0.0, -0.058, 0.185), _shade(0.62), 0.020)
+	_b_box(batch, Vector3(0.115, 0.05, 0.07) * bulk, Vector3(0.0, -0.052, -0.055), _shade(0.40))
+	_b_bevel(batch, Vector3(0.12, 0.06, 0.12) * bulk, Vector3(0.0, 0.002, 0.0), _shade(0.45), 0.015)
 
 
 static func _eyes(glow: Array, s: Dictionary, color: Color, one_eye := false) -> void:
@@ -1311,6 +1451,41 @@ static func _eyes(glow: Array, s: Dictionary, color: Color, one_eye := false) ->
 		if one_eye and side > 0.0:
 			continue
 		_b_sphere(glow, 0.020 * bulk, Vector3(0.048 * bulk * side, hy + 0.008, hr * 1.10), color, 6)
+
+
+## Объёмный плащ: спинная панель с фаской и подкладкой, неровный подол из
+## отдельных полос, перевязь на плечах и застёжки. Всё в cloak-батче, поэтому
+## качается вместе с CloakPivot. panels — число полос подола (2–5).
+static func _cloak_volume(
+	batch: Array, width: float, drop: float, color: Color, trim: Color,
+	panels := 3, thickness := 0.06, spread := 0.0, asym := 0.0,
+	inner := Color(0.0, 0.0, 0.0, 0.0)
+) -> void:
+	var w := width
+	var d := drop
+	# CloakPivot стоит на z −0.14 внутри спины; панели уводим ещё назад,
+	# иначе спинная пластина перекрывает плащ и виден только подол.
+	var z0 := -0.095
+	# Спинка кроится чуть уже снизу; фаска даёт толщину на кромке.
+	_b_bevel(batch, Vector3(w, d * 0.86, thickness), Vector3(0.0, -d * 0.43 + 0.02, z0), color, 0.032, Vector3(0.0, 0.0, asym))
+	if inner.a > 0.0:
+		_b_bevel(batch, Vector3(w * 0.82, d * 0.76, thickness * 0.55), Vector3(0.0, -d * 0.44 + 0.03, z0 - thickness * 0.62), inner, 0.024, Vector3(0.0, 0.0, asym))
+	# Подол: полосы разной длины и наклона — рваная кромка вместо ровной коробки.
+	var bottom := -d * 0.86 + 0.02
+	var n := maxi(panels, 2)
+	for i in n:
+		var t := float(i) / float(n - 1) - 0.5
+		var pw := w / float(n) * 1.05
+		var plen := d * (0.10 + 0.055 * float((i * 3) % 3))
+		var tilt := t * spread + 0.025 * float(i % 2)
+		_b_bevel(batch, Vector3(pw, plen, thickness * 0.85),
+			Vector3(t * (w - pw) + asym * d * 0.4, bottom - plen * 0.45, z0 - 0.012 - 0.004 * float(i % 2)),
+			color.darkened(0.025 * float(i % 3)), 0.018, Vector3(0.0, 0.0, tilt))
+	# Крепление: перевязь через плечи и две застёжки.
+	_b_bevel(batch, Vector3(w * 1.04, 0.09, thickness * 1.55), Vector3(0.0, 0.035, z0 + 0.042), trim, 0.018, Vector3(0.0, 0.0, asym))
+	for side in [-1.0, 1.0]:
+		_b_box(batch, Vector3(0.075, 0.075, thickness * 1.7), Vector3(w * 0.40 * side, 0.048, z0 + 0.052), trim, Vector3(0.0, 0.0, 0.20 * side))
+		_b_sphere(batch, 0.026, Vector3(w * 0.40 * side, 0.055, z0 + 0.075), trim.lightened(0.18), 5)
 
 
 static func _build_atlas(
@@ -1327,37 +1502,37 @@ static func _build_atlas(
 	var glowc := _pc(pal, "glowc")
 	# Грудь: решётка, плиты, золотые кромки, выхлопы за плечами.
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.20, 0.15, 0.05), Vector3(0.16 * side, 1.37, 0.17), accent)
-		_b_box(body, Vector3(0.19, 0.04, 0.055), Vector3(0.16 * side, 1.45, 0.172), trim)
+		_b_bevel(body, Vector3(0.20, 0.15, 0.05), Vector3(0.16 * side, 1.37, 0.17), accent, 0.014)
+		_b_bevel(body, Vector3(0.19, 0.04, 0.055), Vector3(0.16 * side, 1.45, 0.172), trim, 0.010)
 		_b_box(body, Vector3(0.04, 0.10, 0.05), Vector3(0.24 * side, 1.24, 0.17), cloth2)
 		_b_cyl(body, 0.032, 0.040, 0.20, Vector3(0.25 * side, 1.60, -0.17), cloth2, Vector3(0.0, 0.0, 0.22 * side), 6)
 	for i in 4:
 		_b_box(body, Vector3(0.032, 0.13, 0.045), Vector3(-0.09 + 0.06 * float(i), 1.41, 0.178), trim)
-	_b_box(body, Vector3(0.22, 0.13, 0.03), Vector3(0.0, 1.34, 0.182), cloth2)
-	# Шлем с гребнями и «ушами».
-	_b_box(body, Vector3(0.21, 0.13, 0.22), Vector3(0.0, 1.80, -0.01), cloth)
+	_b_bevel(body, Vector3(0.22, 0.13, 0.03), Vector3(0.0, 1.34, 0.182), cloth2, 0.010)
+	# Шлем с гребнями, нащёчниками и «ушами».
+	_b_bevel(body, Vector3(0.22, 0.16, 0.23), Vector3(0.0, 1.80, -0.01), cloth, 0.038)
+	_b_bevel(body, Vector3(0.24, 0.045, 0.24), Vector3(0.0, 1.725, -0.01), trim, 0.014)
 	for i in 3:
 		_b_box(body, Vector3(0.028, 0.16 - 0.03 * float(i), 0.16), Vector3(-0.055 + 0.055 * float(i), 1.88, -0.04), trim, Vector3(0.0, 0.0, 0.12 - 0.12 * float(i)))
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.05, 0.10, 0.06), Vector3(0.115 * side, 1.76, 0.06), cloth2)
+		_b_bevel(body, Vector3(0.055, 0.12, 0.14), Vector3(0.115 * side, 1.71, 0.04), cloth2, 0.014)
 	# Визор-полоска и две яркие точки.
 	_b_box(glow, Vector3(0.15, 0.03, 0.02), Vector3(0.0, 1.735, 0.139), glowc)
 	for side in [-1.0, 1.0]:
 		_b_sphere(glow, 0.016, Vector3(0.055 * side, 1.735, 0.145), glowc.lightened(0.25), 6)
 	# Тяжёлые наплечники (верх руки).
 	for br in [arm_up_l, arm_up_r]:
-		_b_box(br, Vector3(0.22, 0.12, 0.27), Vector3(0.0, -0.01, 0.0), cloth)
-		_b_box(br, Vector3(0.24, 0.05, 0.29), Vector3(0.0, 0.05, 0.0), trim)
+		_b_bevel(br, Vector3(0.23, 0.13, 0.28), Vector3(0.0, -0.01, 0.0), cloth, 0.034)
+		_b_bevel(br, Vector3(0.25, 0.05, 0.30), Vector3(0.0, 0.055, 0.0), trim, 0.014)
 	# Тяжёлые предплечья (низ руки, от локтя).
 	for br in [arm_low_l, arm_low_r]:
-		_b_box(br, Vector3(0.15, 0.17, 0.16), Vector3(0.0, -0.15, 0.012), cloth)
-		_b_box(br, Vector3(0.16, 0.045, 0.17), Vector3(0.0, -0.24, 0.012), trim)
+		_b_bevel(br, Vector3(0.15, 0.17, 0.16), Vector3(0.0, -0.15, 0.012), cloth, 0.026)
+		_b_bevel(br, Vector3(0.16, 0.045, 0.17), Vector3(0.0, -0.24, 0.012), trim, 0.012)
 	if skin == 1:
 		# Парадный венец: три высоких золотых шпиля.
 		for i in 3:
 			_b_cone(body, 0.022, 0.20 + 0.05 * float(i % 2), Vector3(-0.06 + 0.06 * float(i), 2.00, -0.01), trim, Vector3.ZERO, 5)
-		_b_box(cloak, Vector3(0.56, 0.86, 0.06), Vector3(0.0, -0.42, 0.0), cape)
-		_b_box(cloak, Vector3(0.58, 0.08, 0.065), Vector3(0.0, 0.01, 0.0), trim)
+		_cloak_volume(cloak, 0.58, 0.92, cape, trim, 3, 0.07)
 	elif skin == 2:
 		# Обсидиановый штурм: шипы на наплечниках, щита нет.
 		for br in [arm_up_l, arm_up_r]:
@@ -1365,8 +1540,8 @@ static func _build_atlas(
 			_b_cone(br, 0.04, 0.15, Vector3(0.07, 0.10, 0.04), trim, Vector3(0.0, 0.0, -0.45), 5)
 	if skin != 2:
 		# Щит в левой руке — двигается вместе с ElbowL.
-		_b_box(arm_low_l, Vector3(0.38, 0.52, 0.07), Vector3(-0.14, -0.16, 0.05), cloth, Vector3(0.0, 0.16, 0.05))
-		_b_box(arm_low_l, Vector3(0.42, 0.56, 0.03), Vector3(-0.14, -0.16, 0.015), cloth2, Vector3(0.0, 0.16, 0.05))
+		_b_bevel(arm_low_l, Vector3(0.38, 0.52, 0.07), Vector3(-0.14, -0.16, 0.05), cloth, 0.028, Vector3(0.0, 0.16, 0.05))
+		_b_bevel(arm_low_l, Vector3(0.42, 0.56, 0.03), Vector3(-0.14, -0.16, 0.015), cloth2, 0.014, Vector3(0.0, 0.16, 0.05))
 		_b_sphere(arm_low_l, 0.080, Vector3(-0.14, -0.16, 0.10), trim, 8)
 	match String(s.get("weapon", "hammer")):
 		"greatsword":
@@ -1403,11 +1578,12 @@ static func _build_kenta(
 	if detail == "hood":
 		# Стальной капюшон и маска вместо волос.
 		_b_cone(body, 0.19, 0.34, Vector3(0.0, 1.86, -0.09), cloth2, Vector3(0.18, 0.0, 0.0), 8)
-		_b_box(body, Vector3(0.22, 0.15, 0.05), Vector3(0.0, 1.69, 0.10), Color(0.06, 0.07, 0.09))
-		_b_box(body, Vector3(0.20, 0.03, 0.02), Vector3(0.0, 1.72, 0.135), accent)
+		_b_bevel(body, Vector3(0.25, 0.055, 0.23), Vector3(0.0, 1.65, 0.02), cloth2.darkened(0.05), 0.018)
+		_b_bevel(body, Vector3(0.22, 0.15, 0.05), Vector3(0.0, 1.69, 0.10), Color(0.06, 0.07, 0.09), 0.014)
+		_b_box(glow, Vector3(0.20, 0.03, 0.02), Vector3(0.0, 1.72, 0.135), accent)
 	else:
 		# Волосы: шапка, пряди, хвост.
-		_b_box(body, Vector3(0.24, 0.16, 0.24), Vector3(0.0, 1.82, -0.02), hair)
+		_b_bevel(body, Vector3(0.24, 0.16, 0.24), Vector3(0.0, 1.82, -0.02), hair, 0.038)
 		for side in [-1.0, 1.0]:
 			_b_cone(body, 0.05, 0.26, Vector3(0.08 * side, 1.86, -0.08), hair.darkened(0.04), Vector3(-0.35, 0.0, 0.18 * side), 6)
 		_b_cone(body, 0.07, 0.44, Vector3(0.0, 1.62, -0.20), hair.darkened(0.08), Vector3(2.55, 0.0, 0.0), 7)
@@ -1420,12 +1596,11 @@ static func _build_kenta(
 	if detail == "wolf":
 		# Волчьи наплечники Школы Волка: череп-накладка и уши.
 		for br in [arm_up_l, arm_up_r]:
-			_b_box(br, Vector3(0.21, 0.07, 0.24), Vector3(0.0, 0.07, 0.0), trim)
+			_b_bevel(br, Vector3(0.21, 0.07, 0.24), Vector3(0.0, 0.07, 0.0), trim, 0.016)
 			_b_cone(br, 0.045, 0.16, Vector3(-0.05, 0.17, 0.0), trim, Vector3(0.0, 0.0, -0.35), 5)
 			_b_cone(br, 0.045, 0.16, Vector3(0.05, 0.17, 0.0), trim, Vector3(0.0, 0.0, 0.35), 5)
-	# Короткий плащ.
-	_b_box(cloak, Vector3(0.54, 0.62, 0.06), Vector3(0.0, -0.30, 0.0), cape)
-	_b_box(cloak, Vector3(0.58, 0.08, 0.065), Vector3(0.0, 0.01, 0.0), trim)
+	# Короткий плащ с неровным подолом.
+	_cloak_volume(cloak, 0.56, 0.66, cape, trim, 3, 0.065, 0.10)
 	match String(s.get("weapon", "twin")):
 		"katana":
 			_weapon_katana(wr, trim, 0.86)
@@ -1457,17 +1632,18 @@ static func _build_rin(
 	_b_box(body, Vector3(0.26, 0.14, 0.10), Vector3(0.0, 1.58, -0.03), cloth, Vector3(-0.10, 0.0, 0.0))
 	_b_box(body, Vector3(0.30, 0.05, 0.27), Vector3(0.0, 1.05, 0.0), trim)
 	if detail == "hood_cape":
-		# Белый снайперский капюшон.
+		# Белый снайперский капюшон с валиком у лица.
 		_b_cone(body, 0.19, 0.34, Vector3(0.0, 1.86, -0.09), cloth, Vector3(0.18, 0.0, 0.0), 8)
+		_b_bevel(body, Vector3(0.26, 0.06, 0.24), Vector3(0.0, 1.645, 0.035), cloth.darkened(0.05), 0.018)
 		_b_box(body, Vector3(0.21, 0.14, 0.05), Vector3(0.0, 1.70, 0.10), Color(0.10, 0.11, 0.13))
 	elif detail == "visor":
 		# Шлем-капюшон и тактический визор.
-		_b_box(body, Vector3(0.25, 0.16, 0.25), Vector3(0.0, 1.80, -0.02), cloth)
-		_b_box(body, Vector3(0.26, 0.05, 0.26), Vector3(0.0, 1.72, 0.0), cloth2)
-		_b_box(body, Vector3(0.19, 0.045, 0.03), Vector3(0.0, 1.735, 0.14), accent)
+		_b_bevel(body, Vector3(0.25, 0.16, 0.25), Vector3(0.0, 1.80, -0.02), cloth, 0.035)
+		_b_bevel(body, Vector3(0.26, 0.05, 0.26), Vector3(0.0, 1.72, 0.0), cloth2, 0.018)
+		_b_box(glow, Vector3(0.19, 0.045, 0.03), Vector3(0.0, 1.735, 0.14), accent)
 	else:
 		# Волосы: шапка, чёлка, длинные пряди (в плаще — качаются).
-		_b_box(body, Vector3(0.25, 0.16, 0.25), Vector3(0.0, 1.80, -0.02), hair)
+		_b_bevel(body, Vector3(0.25, 0.16, 0.25), Vector3(0.0, 1.80, -0.02), hair, 0.038)
 		_b_box(body, Vector3(0.08, 0.08, 0.04), Vector3(0.0, 1.79, 0.135), hair.lightened(0.08))
 		_b_box(body, Vector3(0.20, 0.30, 0.08), Vector3(0.0, 1.58, -0.13), hair.darkened(0.06))
 		for side in [-1.0, 1.0]:
@@ -1475,12 +1651,12 @@ static func _build_rin(
 	_eyes(glow, s, accent)
 	if detail == "hood_cape":
 		# Снайперская накидка.
-		_b_box(cloak, Vector3(0.56, 0.92, 0.06), Vector3(0.0, -0.46, 0.0), cape)
-		_b_box(cloak, Vector3(0.58, 0.08, 0.065), Vector3(0.0, 0.01, 0.0), trim)
+		_cloak_volume(cloak, 0.58, 0.94, cape, trim, 3, 0.07)
 	else:
-		# Пряди/полы плаща.
-		_b_box(cloak, Vector3(0.15, 0.52, 0.09), Vector3(-0.07, -0.30, -0.01), cape)
-		_b_box(cloak, Vector3(0.13, 0.44, 0.08), Vector3(0.08, -0.26, -0.02), cape.darkened(0.10))
+		# Пряди/полы плаща — объёмные клинья вместо плоских лент.
+		_b_bevel(cloak, Vector3(0.16, 0.52, 0.09), Vector3(-0.07, -0.30, -0.01), cape, 0.025, Vector3(0.0, 0.0, 0.05))
+		_b_bevel(cloak, Vector3(0.14, 0.44, 0.08), Vector3(0.08, -0.26, -0.02), cape.darkened(0.10), 0.022, Vector3(0.0, 0.0, -0.04))
+		_cloak_volume(cloak, 0.40, 0.34, cape.darkened(0.05), trim, 2, 0.05)
 	if detail == "visor":
 		# Подсумки на бедре.
 		for side in [-1.0, 1.0]:
@@ -1492,14 +1668,13 @@ static func _build_rin(
 			_weapon_pistol(wr, trim, accent)
 			_weapon_pistol(wl, trim, accent)
 		_:
-			# Винтовка справа, пистолет слева.
-			_b_box(wr, Vector3(0.055, 0.075, 0.58), Vector3(0.0, -0.02, 0.14), cloth2)
-			_b_cyl(wr, 0.016, 0.016, 0.32, Vector3(0.0, 0.01, 0.56), cloth2.darkened(0.30), Vector3(PI * 0.5, 0.0, 0.0), 6)
-			_b_box(wr, Vector3(0.05, 0.15, 0.06), Vector3(0.0, -0.11, -0.12), Color(0.22, 0.20, 0.20))
-			_b_box(wr, Vector3(0.03, 0.03, 0.22), Vector3(0.0, 0.05, 0.12), accent)
-			_b_box(wl, Vector3(0.05, 0.12, 0.20), Vector3(0.0, -0.02, 0.07), cloth2)
-			_b_box(wl, Vector3(0.04, 0.10, 0.055), Vector3(0.0, -0.13, -0.02), Color(0.20, 0.20, 0.22))
-			_b_box(wl, Vector3(0.025, 0.025, 0.12), Vector3(0.0, 0.04, 0.10), accent)
+			# Карабин справа, пистолет слева.
+			_b_bevel(wr, Vector3(0.055, 0.080, 0.50), Vector3(0.0, -0.01, 0.12), cloth2, 0.014)
+			_b_bevel(wr, Vector3(0.050, 0.13, 0.15), Vector3(0.0, -0.09, -0.14), cloth2.darkened(0.15), 0.012)
+			_b_cyl(wr, 0.015, 0.015, 0.34, Vector3(0.0, 0.01, 0.50), cloth2.darkened(0.35), Vector3(PI * 0.5, 0.0, 0.0), 6)
+			_b_cyl(wr, 0.026, 0.026, 0.13, Vector3(0.0, 0.065, 0.09), cloth2.darkened(0.22), Vector3(PI * 0.5, 0.0, 0.0), 6)
+			_b_bevel(wr, Vector3(0.030, 0.030, 0.20), Vector3(0.0, 0.065, 0.05), accent, 0.008)
+			_weapon_pistol(wl, trim, accent)
 
 
 static func _build_mira(
@@ -1528,19 +1703,18 @@ static func _build_mira(
 			_b_cone(body, 0.040, 0.26, Vector3(0.16 * side, 1.95, -0.04), trim, Vector3(0.0, 0.0, -0.55 * side), 5)
 	else:
 		_b_cone(body, 0.19, 0.34, Vector3(0.0, 1.84, -0.09), cloth, Vector3(0.18, 0.0, 0.0), 8)
+	_b_bevel(body, Vector3(0.245, 0.055, 0.22), Vector3(0.0, 1.64, 0.02), cloth.darkened(0.06), 0.018)
 	_b_box(body, Vector3(0.21, 0.13, 0.05), Vector3(0.0, 1.70, 0.10), Color(0.08, 0.08, 0.10))
 	_eyes(glow, s, accent)
 	# Нимб/свет над головой.
 	var halo_r := 0.18 if detail == "veil" else 0.15
-	_b_torus(glow, halo_r, Vector3(0.0, 1.95, 0.0), glowc, Vector3(1.0, 0.35, 1.0))
+	_b_ring(glow, halo_r, Vector3(0.0, 1.95, 0.0), glowc, Vector3(1.0, 0.35, 1.0), 0.020)
 	if detail == "veil":
 		# Белая вуаль поверх капюшона.
-		_b_box(body, Vector3(0.24, 0.30, 0.03), Vector3(0.0, 1.62, -0.16), Color(0.96, 0.95, 0.92))
+		_b_bevel(body, Vector3(0.24, 0.30, 0.03), Vector3(0.0, 1.62, -0.16), Color(0.96, 0.95, 0.92), 0.012)
 		_b_box(body, Vector3(0.26, 0.04, 0.035), Vector3(0.0, 1.78, -0.15), trim)
-	# Плащ с кромкой.
-	_b_box(cloak, Vector3(0.58, 0.98, 0.06), Vector3(0.0, -0.49, 0.0), cape)
-	_b_box(cloak, Vector3(0.60, 0.10, 0.065), Vector3(0.0, -0.02, 0.0), trim)
-	_b_box(cloak, Vector3(0.44, 0.50, 0.05), Vector3(0.0, -0.34, 0.05), cape.darkened(0.22))
+	# Плащ с кромкой и подкладкой.
+	_cloak_volume(cloak, 0.60, 1.00, cape, trim, 4, 0.07, 0.12, 0.0, cape.darkened(0.22))
 	match String(s.get("weapon", "staff")):
 		"lamp_staff":
 			_weapon_lamp_staff(wr, wr_glow, trim, glowc)
@@ -1561,6 +1735,7 @@ static func _build_grom(
 	var trim := _pc(pal, "trim")
 	var hair := _pc(pal, "hair")
 	var accent := _pc(pal, "accent")
+	var cape := _pc(pal, "cape")
 	var glowc := _pc(pal, "glowc")
 	# Броня с золотыми/стальными пластинами, светлые волосы, рогатый шлем.
 	for side in [-1.0, 1.0]:
@@ -1568,7 +1743,8 @@ static func _build_grom(
 		_b_box(body, Vector3(0.20, 0.20, 0.05), Vector3(0.13 * side, 1.33, 0.16), trim)
 		_b_box(body, Vector3(0.14, 0.16, 0.24), Vector3(0.17 * side, 0.86, 0.02), cloth2)
 	_b_box(body, Vector3(0.36, 0.08, 0.31), Vector3(0.0, 1.06, 0.0), trim)
-	_b_box(body, Vector3(0.22, 0.10, 0.22), Vector3(0.0, 1.83, 0.0), hair)
+	_b_bevel(body, Vector3(0.24, 0.12, 0.24), Vector3(0.0, 1.82, -0.01), hair, 0.038)
+	_b_bevel(body, Vector3(0.26, 0.045, 0.26), Vector3(0.0, 1.755, -0.01), trim.darkened(0.15), 0.016)
 	for side in [-1.0, 1.0]:
 		_b_cone(body, 0.05, 0.34, Vector3(0.17 * side, 1.90, -0.02), hair.darkened(0.04), Vector3(0.0, 0.0, -0.5 * side), 6)
 		_b_cone(body, 0.075, 0.34, Vector3(0.24 * side, 1.78, 0.02), hair.darkened(0.10), Vector3(0.0, 0.0, -0.85 * side), 7)
@@ -1582,22 +1758,24 @@ static func _build_grom(
 		_b_seg(glow, Vector3(0.05, 1.22, 0.19), Vector3(0.14, 1.08, 0.19), 0.016, glowc)
 	_eyes(glow, s, accent)
 	for br in [arm_up_l, arm_up_r]:
-		_b_box(br, Vector3(0.25, 0.13, 0.29), Vector3(0.0, -0.01, 0.0), cloth)
-		_b_box(br, Vector3(0.27, 0.05, 0.30), Vector3(0.0, 0.06, 0.0), trim)
+		_b_bevel(br, Vector3(0.25, 0.13, 0.29), Vector3(0.0, -0.01, 0.0), cloth, 0.030)
+		_b_bevel(br, Vector3(0.27, 0.05, 0.30), Vector3(0.0, 0.06, 0.0), trim, 0.016)
 	for br in [arm_low_l, arm_low_r]:
-		_b_box(br, Vector3(0.16, 0.16, 0.17), Vector3(0.0, -0.15, 0.012), cloth2)
-		_b_box(br, Vector3(0.17, 0.04, 0.18), Vector3(0.0, -0.24, 0.012), trim)
+		_b_bevel(br, Vector3(0.16, 0.16, 0.17), Vector3(0.0, -0.15, 0.012), cloth2, 0.026)
+		_b_bevel(br, Vector3(0.17, 0.04, 0.18), Vector3(0.0, -0.24, 0.012), trim, 0.014)
+	# Короткая медвежья накидка на плечах.
+	_cloak_volume(cloak, 0.62, 0.58, cape, trim, 3, 0.075, 0.10)
 	match String(s.get("weapon", "axe")):
 		"giant_axe":
 			_weapon_double_axe(wr, cloth.lightened(0.30), trim, cloth2)
 		"forge_hammer":
 			_weapon_forge_hammer(wr, wr_glow, cloth.lightened(0.35), trim, glowc)
 		_:
-			# Огромный топор.
+			# Огромный топор: клин сужается к лезвию, кромка — отдельная фаска.
 			_b_cyl(wr, 0.050, 0.060, 1.02, Vector3(0.0, -0.10, 0.0), Color(0.32, 0.23, 0.16), Vector3.ZERO, 7)
-			_b_box(wr, Vector3(0.46, 0.40, 0.08), Vector3(0.0, -0.66, 0.0), cloth.lightened(0.30))
-			_b_box(wr, Vector3(0.50, 0.42, 0.03), Vector3(0.0, -0.66, 0.048), trim)
-			_b_cone(wr, 0.10, 0.26, Vector3(0.0, -0.90, 0.0), cloth2.lightened(0.15), Vector3(PI, 0.0, 0.0), 6)
+			_b_prism(wr, Vector2(0.42, 0.10), Vector2(0.11, 0.05), 0.30, Vector3(0.19, -0.66, 0.0), cloth.lightened(0.30), 0.26, Vector3(0.0, 0.0, -PI * 0.5))
+			_b_bevel(wr, Vector3(0.035, 0.44, 0.065), Vector3(0.355, -0.66, 0.0), trim, 0.012)
+			_b_cone(wr, 0.09, 0.22, Vector3(-0.06, -0.70, 0.0), cloth2.lightened(0.16), Vector3(0.0, 0.0, PI * 0.5), 6)
 			_b_box(wr, Vector3(0.10, 0.16, 0.10), Vector3(0.0, -0.88, 0.0), trim)
 
 
@@ -1614,16 +1792,17 @@ static func _build_ten(
 	var accent := _pc(pal, "accent")
 	# Капюшон, маска, шнуры.
 	_b_cone(body, 0.18, 0.34, Vector3(0.0, 1.85, -0.10), cloth, Vector3(0.20, 0.0, 0.0), 8)
-	_b_box(body, Vector3(0.21, 0.14, 0.05), Vector3(0.0, 1.69, 0.10), Color(0.07, 0.07, 0.09))
+	_b_bevel(body, Vector3(0.245, 0.055, 0.22), Vector3(0.0, 1.64, 0.01), cloth.darkened(0.05), 0.018)
+	_b_bevel(body, Vector3(0.21, 0.14, 0.05), Vector3(0.0, 1.69, 0.10), Color(0.07, 0.07, 0.09), 0.012)
 	if detail == "bone_mask":
 		# Костяная маска с рожками.
-		_b_box(body, Vector3(0.20, 0.15, 0.045), Vector3(0.0, 1.71, 0.125), trim)
+		_b_bevel(body, Vector3(0.20, 0.15, 0.045), Vector3(0.0, 1.71, 0.125), trim, 0.014)
 		for side in [-1.0, 1.0]:
 			_b_cone(body, 0.026, 0.14, Vector3(0.09 * side, 1.83, 0.06), trim, Vector3(0.0, 0.0, -0.45 * side), 5)
 			_b_box(body, Vector3(0.03, 0.06, 0.02), Vector3(0.06 * side, 1.69, 0.15), cloth2)
 	for side in [-1.0, 1.0]:
 		_b_box(body, Vector3(0.03, 0.34, 0.03), Vector3(0.10 * side, 1.34, 0.15), accent, Vector3(0.0, 0.0, 0.30 * side))
-		_b_box(body, Vector3(0.06, 0.14, 0.20), Vector3(0.22 * side, 1.48, 0.0), cloth2)
+		_b_bevel(body, Vector3(0.07, 0.15, 0.21), Vector3(0.22 * side, 1.48, 0.0), cloth2, 0.016)
 	_b_box(body, Vector3(0.30, 0.04, 0.28), Vector3(0.0, 1.06, 0.0), trim)
 	_eyes(glow, s, accent)
 	if detail == "wraps":
@@ -1631,11 +1810,10 @@ static func _build_ten(
 		for br in [arm_low_l, arm_low_r]:
 			for i in 3:
 				_b_cyl(br, 0.066, 0.066, 0.030, Vector3(0.0, -0.06 - 0.06 * float(i), 0.01), accent, Vector3.ZERO, 7)
-	# Рваный длинный плащ.
-	_b_box(cloak, Vector3(0.60, 1.08, 0.06), Vector3(0.0, -0.54, 0.0), cape)
-	_b_box(cloak, Vector3(0.44, 0.86, 0.05), Vector3(0.0, -0.45, 0.05), cape.lightened(0.10))
-	_b_box(cloak, Vector3(0.12, 0.26, 0.055), Vector3(-0.26, -1.02, 0.0), accent, Vector3(0.0, 0.0, 0.14))
-	_b_box(cloak, Vector3(0.10, 0.20, 0.055), Vector3(0.28, -0.98, 0.0), accent, Vector3(0.0, 0.0, -0.12))
+	# Рваный длинный плащ с подкладкой.
+	_cloak_volume(cloak, 0.62, 1.10, cape, trim, 4, 0.07, 0.16, 0.0, cape.lightened(0.10))
+	_b_bevel(cloak, Vector3(0.12, 0.26, 0.055), Vector3(-0.26, -1.02, 0.01), accent, 0.012, Vector3(0.0, 0.0, 0.14))
+	_b_bevel(cloak, Vector3(0.10, 0.20, 0.055), Vector3(0.28, -0.98, 0.01), accent, 0.010, Vector3(0.0, 0.0, -0.12))
 	match String(s.get("weapon", "blades")):
 		"daggers":
 			_weapon_short_blade(wr, trim)
@@ -1662,46 +1840,44 @@ static func _build_varg(
 	var accent := _pc(pal, "accent")
 	# Железная броня, заклёпки, шрам/повязка, механическое предплечье.
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.20, 0.22, 0.06), Vector3(0.13 * side, 1.34, 0.16), cloth, Vector3(0.0, 0.0, 0.10 * side))
+		_b_bevel(body, Vector3(0.20, 0.22, 0.06), Vector3(0.13 * side, 1.34, 0.16), cloth, 0.024, Vector3(0.0, 0.0, 0.10 * side))
 		_b_box(body, Vector3(0.05, 0.30, 0.05), Vector3(0.20 * side, 1.22, 0.14), cloth2)
 		for i in 2:
 			_b_sphere(body, 0.014, Vector3(0.09 * side + 0.05 * float(i), 1.45, 0.19), trim, 5)
-	_b_box(body, Vector3(0.36, 0.06, 0.30), Vector3(0.0, 1.06, 0.0), cloth2)
+	_b_bevel(body, Vector3(0.36, 0.07, 0.30), Vector3(0.0, 1.06, 0.0), cloth2, 0.016)
 	if detail == "helm":
-		# Рогатый шлем.
-		_b_box(body, Vector3(0.25, 0.15, 0.25), Vector3(0.0, 1.80, -0.02), cloth)
-		_b_box(body, Vector3(0.26, 0.04, 0.26), Vector3(0.0, 1.73, -0.01), trim)
+		# Рогатый шлем с нащёчниками.
+		_b_bevel(body, Vector3(0.25, 0.15, 0.25), Vector3(0.0, 1.80, -0.02), cloth, 0.038)
+		_b_bevel(body, Vector3(0.26, 0.045, 0.26), Vector3(0.0, 1.73, -0.01), trim, 0.016)
 		for side in [-1.0, 1.0]:
 			_b_cone(body, 0.05, 0.30, Vector3(0.15 * side, 1.92, 0.0), trim, Vector3(0.0, 0.0, -0.55 * side), 6)
+			_b_bevel(body, Vector3(0.05, 0.12, 0.14), Vector3(0.13 * side, 1.70, 0.05), trim.darkened(0.12), 0.012)
 	else:
 		# Тёмные волосы и один глаз (правый закрыт повязкой).
-		_b_box(body, Vector3(0.24, 0.12, 0.24), Vector3(0.0, 1.81, -0.03), hair)
+		_b_bevel(body, Vector3(0.24, 0.12, 0.24), Vector3(0.0, 1.81, -0.03), hair, 0.032)
 		for i in 4:
 			_b_cone(body, 0.045, 0.20, Vector3(-0.09 + 0.06 * float(i), 1.88, -0.05), hair.lightened(0.10), Vector3(-0.25, 0.0, 0.18 * float(i - 2)), 5)
-		_b_box(body, Vector3(0.14, 0.05, 0.04), Vector3(0.055, 1.73, 0.135), _shade(0.06), Vector3(0.0, 0.0, 0.20))
+		_b_bevel(body, Vector3(0.14, 0.05, 0.04), Vector3(0.055, 1.73, 0.135), _shade(0.06), 0.012, Vector3(0.0, 0.0, 0.20))
 	if detail == "bone":
 		# Костяные пластины и шипы.
 		for side in [-1.0, 1.0]:
-			_b_box(body, Vector3(0.16, 0.07, 0.24), Vector3(0.24 * side, 1.50, 0.0), trim)
+			_b_bevel(body, Vector3(0.16, 0.07, 0.24), Vector3(0.24 * side, 1.50, 0.0), trim, 0.018)
 			_b_cone(body, 0.035, 0.22, Vector3(0.28 * side, 1.62, -0.02), trim, Vector3(0.0, 0.0, -0.4 * side), 5)
-		_b_box(body, Vector3(0.16, 0.30, 0.05), Vector3(0.0, 1.28, 0.19), trim)
+		_b_bevel(body, Vector3(0.16, 0.30, 0.05), Vector3(0.0, 1.28, 0.19), trim, 0.016)
 	_eyes(glow, s, accent, true)
 	# Гигантский двуручный меч за спиной: длиннее роста.
-	_b_box(body, Vector3(0.10, 1.86, 0.05), Vector3(-0.17, 1.42, -0.27), cloth2.lightened(0.20), Vector3(0.10, 0.0, 0.26))
+	_b_bevel(body, Vector3(0.10, 1.86, 0.05), Vector3(-0.17, 1.42, -0.27), cloth2.lightened(0.20), 0.020, Vector3(0.10, 0.0, 0.26))
 	_b_box(body, Vector3(0.16, 1.80, 0.02), Vector3(-0.19, 1.42, -0.30), trim, Vector3(0.10, 0.0, 0.26))
 	_b_box(body, Vector3(0.40, 0.07, 0.08), Vector3(-0.40, 1.97, -0.25), trim, Vector3(0.10, 0.0, 0.26))
 	_b_cyl(body, 0.032, 0.038, 0.42, Vector3(0.02, 0.42, -0.30), Color(0.18, 0.15, 0.14), Vector3(0.10, 0.0, 0.26), 6)
 	# Механическое левое предплечье: сегменты и заклёпки (двигается с ElbowL).
-	_b_box(arm_low_l, Vector3(0.15, 0.20, 0.16), Vector3(0.0, -0.14, 0.02), cloth.lightened(0.20))
+	_b_bevel(arm_low_l, Vector3(0.15, 0.20, 0.16), Vector3(0.0, -0.14, 0.02), cloth.lightened(0.20), 0.024)
 	for i in 3:
 		_b_cyl(arm_low_l, 0.078, 0.078, 0.032, Vector3(0.0, -0.02 - 0.07 * float(i), 0.02), cloth2, Vector3.ZERO, 7)
 	for i in 3:
 		_b_sphere(arm_low_l, 0.012, Vector3(-0.06 + 0.06 * float(i), -0.22, 0.10), trim, 5)
 	# Рваный плащ из полос.
-	for i in 5:
-		var x := -0.20 + 0.10 * float(i)
-		var strip := 0.55 + 0.14 * float(i % 3)
-		_b_box(cloak, Vector3(0.13, strip, 0.05), Vector3(x, -0.36 - strip * 0.5, 0.0), cape.lightened(0.03 * float(i)), Vector3(0.0, 0.0, 0.04 * float(i - 2)))
+	_cloak_volume(cloak, 0.56, 0.80, cape, trim, 5, 0.06, 0.22, 0.0, cape.lightened(0.04))
 	# В руке — тяжёлый меч, наклонённый вперёд, чтобы не резать землю.
 	match String(s.get("weapon", "blade")):
 		"greatsword":
@@ -1726,10 +1902,10 @@ static func _build_tkach(
 	var cape := _pc(pal, "cape")
 	# Панели костюма.
 	_b_box(body, Vector3(0.42, 0.34, 0.05), Vector3(0.0, 1.33, 0.16), red)
-	_b_box(body, Vector3(0.20, 0.34, 0.27), Vector3(0.0, 1.33, 0.0), red)
+	_b_bevel(body, Vector3(0.20, 0.34, 0.27), Vector3(0.0, 1.33, 0.0), red, 0.035)
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.13, 0.38, 0.29), Vector3(0.20 * side, 1.27, 0.0), blue)
-		_b_box(body, Vector3(0.16, 0.22, 0.24), Vector3(0.17 * side, 0.94, 0.01), blue)
+		_b_bevel(body, Vector3(0.13, 0.38, 0.29), Vector3(0.20 * side, 1.27, 0.0), blue, 0.028)
+		_b_bevel(body, Vector3(0.16, 0.22, 0.24), Vector3(0.17 * side, 0.94, 0.01), blue, 0.024)
 	# Паутина: вертикали, горизонтали, диагонали (только вершинный цвет).
 	for i in 3:
 		_b_box(body, Vector3(0.008, 0.30, 0.015), Vector3(-0.11 + 0.11 * float(i), 1.33, 0.190), ink)
@@ -1740,8 +1916,9 @@ static func _build_tkach(
 	# Маска/капюшон и паутина на голове.
 	if detail == "hood":
 		_b_cone(body, 0.19, 0.34, Vector3(0.0, 1.86, -0.09), blue, Vector3(0.18, 0.0, 0.0), 8)
+		_b_bevel(body, Vector3(0.25, 0.055, 0.23), Vector3(0.0, 1.65, 0.02), blue.darkened(0.06), 0.018)
 	else:
-		_b_box(body, Vector3(0.245, 0.15, 0.245), Vector3(0.0, 1.80, -0.01), red)
+		_b_bevel(body, Vector3(0.245, 0.15, 0.245), Vector3(0.0, 1.80, -0.01), red, 0.036)
 	for i in 2:
 		_b_box(body, Vector3(0.19, 0.007, 0.012), Vector3(0.0, 1.74 + 0.05 * float(i), 0.130), ink)
 	for side in [-1.0, 1.0]:
@@ -1756,12 +1933,14 @@ static func _build_tkach(
 		_b_box(body, Vector3(0.007, 0.07, 0.012), Vector3(0.030 * side, 1.31, 0.196), ink, Vector3(0.0, 0.0, -0.9 * side))
 	# Веб-шутеры на запястьях.
 	for br in [arm_low_l, arm_low_r]:
-		_b_box(br, Vector3(0.10, 0.07, 0.11), Vector3(0.0, -0.25, 0.03), trim)
-		_b_box(br, Vector3(0.04, 0.04, 0.08), Vector3(0.0, -0.29, 0.09), trim.lightened(0.20))
+		_b_bevel(br, Vector3(0.10, 0.07, 0.11), Vector3(0.0, -0.25, 0.03), trim, 0.016)
+		_b_bevel(br, Vector3(0.04, 0.04, 0.08), Vector3(0.0, -0.29, 0.09), trim.lightened(0.20), 0.010)
 		_b_cyl(br, 0.020, 0.020, 0.05, Vector3(0.0, -0.30, 0.13), glowc, Vector3(PI * 0.5, 0.0, 0.0), 5)
 	if detail == "hood_cape":
-		_b_box(cloak, Vector3(0.54, 0.78, 0.06), Vector3(0.0, -0.38, 0.0), cape)
-		_b_box(cloak, Vector3(0.56, 0.07, 0.065), Vector3(0.0, 0.01, 0.0), trim)
+		_cloak_volume(cloak, 0.56, 0.82, cape, trim, 3, 0.065, 0.12)
+	else:
+		# Короткая накидка-паутинка на плечах.
+		_cloak_volume(cloak, 0.46, 0.42, cape, trim, 2, 0.05, 0.10)
 	match String(s.get("weapon", "whip")):
 		"gold_whip":
 			_weapon_web_flail(wr, trim, glowc)
@@ -1785,22 +1964,22 @@ static func _build_bagram(
 	var accent := _pc(pal, "accent")
 	var cape := _pc(pal, "cape")
 	# Камзол: плиты, лацканы и пуговицы.
-	_b_box(body, Vector3(0.46, 0.36, 0.32), Vector3(0.0, 1.30, 0.0), burgundy)
-	_b_box(body, Vector3(0.40, 0.18, 0.05), Vector3(0.0, 1.32, 0.17), burgundy_dark)
+	_b_bevel(body, Vector3(0.46, 0.36, 0.32), Vector3(0.0, 1.30, 0.0), burgundy, 0.045)
+	_b_bevel(body, Vector3(0.40, 0.18, 0.05), Vector3(0.0, 1.32, 0.17), burgundy_dark, 0.016)
 	for side in [-1.0, 1.0]:
 		_b_box(body, Vector3(0.07, 0.30, 0.05), Vector3(0.12 * side, 1.34, 0.175), gold, Vector3(0.0, 0.0, 0.18 * side))
-		_b_box(body, Vector3(0.16, 0.06, 0.28), Vector3(0.30 * side, 1.49, 0.0), gold, Vector3(0.0, 0.0, 0.22 * side))
+		_b_bevel(body, Vector3(0.16, 0.06, 0.28), Vector3(0.30 * side, 1.49, 0.0), gold, 0.018, Vector3(0.0, 0.0, 0.22 * side))
 		# Кровавые шипы на плечах.
 		_b_cone(body, 0.028, 0.18, Vector3(0.30 * side, 1.55, 0.0), accent, Vector3(0.0, 0.0, -0.45 * side), 5)
 	for i in 3:
 		_b_sphere(body, 0.014, Vector3(0.0, 1.18 + 0.08 * float(i), 0.186), gold, 5)
-	_b_box(body, Vector3(0.36, 0.08, 0.30), Vector3(0.0, 1.06, 0.0), burgundy_dark)
+	_b_bevel(body, Vector3(0.36, 0.08, 0.30), Vector3(0.0, 1.06, 0.0), burgundy_dark, 0.018)
 	# Высокий воротник.
-	_b_box(body, Vector3(0.30, 0.14, 0.08), Vector3(0.0, 1.61, -0.07), burgundy, Vector3(-0.12, 0.0, 0.0))
+	_b_bevel(body, Vector3(0.30, 0.14, 0.08), Vector3(0.0, 1.61, -0.07), burgundy, 0.020, Vector3(-0.12, 0.0, 0.0))
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.06, 0.20, 0.10), Vector3(0.13 * side, 1.59, -0.02), burgundy, Vector3(0.0, 0.0, -0.22 * side))
+		_b_bevel(body, Vector3(0.06, 0.20, 0.10), Vector3(0.13 * side, 1.59, -0.02), burgundy, 0.014, Vector3(0.0, 0.0, -0.22 * side))
 	# Волосы: гладкая шапка и пряди назад.
-	_b_box(body, Vector3(0.25, 0.14, 0.25), Vector3(0.0, 1.82, -0.02), hair)
+	_b_bevel(body, Vector3(0.25, 0.14, 0.25), Vector3(0.0, 1.82, -0.02), hair, 0.036)
 	for i in 3:
 		_b_cone(body, 0.045, 0.26, Vector3(-0.08 + 0.08 * float(i), 1.86, -0.10), hair, Vector3(2.45, 0.0, 0.12 * float(i - 1)), 6)
 	for side in [-1.0, 1.0]:
@@ -1819,15 +1998,13 @@ static func _build_bagram(
 	for br in [arm_low_l, arm_low_r]:
 		for i in 3:
 			_b_box(br, Vector3(0.013, 0.09, 0.013), Vector3(-0.022 + 0.022 * float(i), -0.375, 0.028), Color(0.94, 0.92, 0.90))
-	# Плащ.
-	_b_box(cloak, Vector3(0.56, 0.82, 0.06), Vector3(0.0, -0.38, 0.0), cape)
-	_b_box(cloak, Vector3(0.58, 0.07, 0.065), Vector3(0.0, 0.01, 0.0), gold)
-	_b_box(cloak, Vector3(0.40, 0.66, 0.05), Vector3(0.0, -0.32, 0.05), burgundy_dark)
+	# Плащ с бордовой подкладкой.
+	_cloak_volume(cloak, 0.58, 0.84, cape, gold, 3, 0.065, 0.10, 0.0, burgundy_dark)
 	if detail == "wings":
 		# Перепончатые крылья (часть плаща — качаются вместе с ним).
 		for side in [-1.0, 1.0]:
-			_b_box(cloak, Vector3(0.05, 0.62, 0.34), Vector3(0.30 * side, -0.08, -0.16), burgundy_dark, Vector3(0.0, 0.0, 0.45 * side))
-			_b_box(cloak, Vector3(0.04, 0.42, 0.26), Vector3(0.40 * side, -0.34, -0.18), cape, Vector3(0.0, 0.0, 0.70 * side))
+			_b_bevel(cloak, Vector3(0.05, 0.62, 0.34), Vector3(0.30 * side, -0.08, -0.16), burgundy_dark, 0.014, Vector3(0.0, 0.0, 0.45 * side))
+			_b_bevel(cloak, Vector3(0.04, 0.42, 0.26), Vector3(0.40 * side, -0.34, -0.18), cape, 0.012, Vector3(0.0, 0.0, 0.70 * side))
 	match String(s.get("weapon", "claw")):
 		"gold_claws":
 			_weapon_gold_claw(wr, gold, accent)
@@ -1851,15 +2028,15 @@ static func _build_zvezdny(
 	var violet := _pc(pal, "wisp")
 	var gold_ghost := _pc(pal, "wisp_trim")
 	# Камзол и цепь на вороте.
-	_b_box(body, Vector3(0.46, 0.38, 0.31), Vector3(0.0, 1.30, 0.0), cloth)
-	_b_box(body, Vector3(0.42, 0.16, 0.05), Vector3(0.0, 1.38, 0.17), cloth2)
+	_b_bevel(body, Vector3(0.46, 0.38, 0.31), Vector3(0.0, 1.30, 0.0), cloth, 0.045)
+	_b_bevel(body, Vector3(0.42, 0.16, 0.05), Vector3(0.0, 1.38, 0.17), cloth2, 0.016)
 	for side in [-1.0, 1.0]:
 		_b_box(body, Vector3(0.06, 0.22, 0.05), Vector3(0.13 * side, 1.36, 0.18), gold, Vector3(0.0, 0.0, 0.20 * side))
 	for i in 5:
 		_b_sphere(body, 0.014, Vector3(-0.12 + 0.06 * float(i), 1.47 - 0.01 * float(abs(i - 2)), 0.210), gold, 5)
 	# Головной убор / венец.
-	_b_box(body, Vector3(0.245, 0.12, 0.245), Vector3(0.0, 1.80, -0.01), cloth)
-	_b_box(body, Vector3(0.255, 0.035, 0.255), Vector3(0.0, 1.755, -0.01), gold)
+	_b_bevel(body, Vector3(0.245, 0.12, 0.245), Vector3(0.0, 1.80, -0.01), cloth, 0.034)
+	_b_bevel(body, Vector3(0.255, 0.035, 0.255), Vector3(0.0, 1.755, -0.01), gold, 0.012)
 	if detail == "crown_cape":
 		for i in 3:
 			_b_cone(body, 0.020, 0.12, Vector3(-0.05 + 0.05 * float(i), 1.90, 0.02), gold, Vector3.ZERO, 5)
@@ -1868,11 +2045,10 @@ static func _build_zvezdny(
 	_eyes(glow, s, accent)
 	# Мощные плечи.
 	for br in [arm_up_l, arm_up_r]:
-		_b_box(br, Vector3(0.20, 0.10, 0.26), Vector3(0.0, 0.0, 0.0), cloth)
-		_b_box(br, Vector3(0.21, 0.035, 0.27), Vector3(0.0, 0.055, 0.0), gold)
+		_b_bevel(br, Vector3(0.20, 0.10, 0.26), Vector3(0.0, 0.0, 0.0), cloth, 0.026)
+		_b_bevel(br, Vector3(0.21, 0.035, 0.27), Vector3(0.0, 0.055, 0.0), gold, 0.012)
 	if detail == "crown_cape" or detail == "cape":
-		_b_box(cloak, Vector3(0.52, 0.86, 0.06), Vector3(0.0, -0.42, 0.0), cape)
-		_b_box(cloak, Vector3(0.54, 0.07, 0.065), Vector3(0.0, 0.01, 0.0), gold)
+		_cloak_volume(cloak, 0.54, 0.88, cape, gold, 3, 0.065, 0.10)
 	# Призрачный стенд за спиной: полупрозрачный emissive-силуэт.
 	_b_box(glow, Vector3(0.66, 0.72, 0.16), Vector3(0.0, 1.48, -0.38), violet)
 	_b_box(glow, Vector3(0.34, 0.12, 0.05), Vector3(0.0, 1.58, -0.29), gold_ghost)
@@ -1907,18 +2083,19 @@ static func _build_assassin(
 	var cape := _pc(pal, "cape")
 	var glowc := _pc(pal, "glowc")
 	# Роба и кушак.
-	_b_box(body, Vector3(0.46, 0.36, 0.29), Vector3(0.0, 1.30, 0.0), white)
-	_b_box(body, Vector3(0.30, 0.30, 0.05), Vector3(0.0, 1.32, 0.16), cloth2)
-	_b_box(body, Vector3(0.38, 0.08, 0.30), Vector3(0.0, 1.05, 0.0), red)
+	_b_bevel(body, Vector3(0.46, 0.36, 0.29), Vector3(0.0, 1.30, 0.0), white, 0.045)
+	_b_bevel(body, Vector3(0.30, 0.30, 0.05), Vector3(0.0, 1.32, 0.16), cloth2, 0.016)
+	_b_bevel(body, Vector3(0.38, 0.08, 0.30), Vector3(0.0, 1.05, 0.0), red, 0.018)
 	_b_box(body, Vector3(0.20, 0.11, 0.05), Vector3(-0.10, 1.05, 0.16), red, Vector3(0.0, 0.0, 0.25))
 	# Упряжь и сумки.
 	for side in [-1.0, 1.0]:
 		_b_box(body, Vector3(0.055, 0.32, 0.05), Vector3(0.12 * side, 1.30, 0.18), leather, Vector3(0.0, 0.0, 0.48 * side))
-		_b_box(body, Vector3(0.14, 0.15, 0.10), Vector3(0.20 * side, 0.94, 0.07), leather)
+		_b_bevel(body, Vector3(0.14, 0.15, 0.10), Vector3(0.20 * side, 0.94, 0.07), leather, 0.018)
 	_b_box(body, Vector3(0.36, 0.05, 0.29), Vector3(0.0, 0.99, 0.0), leather)
 	# Капюшон, тень лица, подкладка.
 	_b_cone(body, 0.20, 0.38, Vector3(0.0, 1.86, -0.10), white, Vector3(0.18, 0.0, 0.0), 8)
-	_b_box(body, Vector3(0.22, 0.14, 0.05), Vector3(0.0, 1.69, 0.10), _shade(0.08))
+	_b_bevel(body, Vector3(0.26, 0.055, 0.23), Vector3(0.0, 1.63, 0.02), white.darkened(0.06), 0.018)
+	_b_bevel(body, Vector3(0.22, 0.14, 0.05), Vector3(0.0, 1.69, 0.10), _shade(0.08), 0.012)
 	_b_box(body, Vector3(0.23, 0.04, 0.055), Vector3(0.0, 1.63, 0.105), red)
 	if detail == "gold_hood":
 		# Парадная золотая кромка капюшона.
@@ -1926,19 +2103,17 @@ static func _build_assassin(
 		_b_cone(body, 0.026, 0.14, Vector3(0.0, 1.99, -0.10), leather, Vector3(0.0, 0.0, 0.0), 5)
 	elif detail == "mask":
 		# Гладкая маска с прорезью.
-		_b_box(body, Vector3(0.20, 0.16, 0.06), Vector3(0.0, 1.70, 0.11), cloth2)
+		_b_bevel(body, Vector3(0.20, 0.16, 0.06), Vector3(0.0, 1.70, 0.11), cloth2, 0.020)
 		_b_box(body, Vector3(0.16, 0.025, 0.02), Vector3(0.0, 1.72, 0.142), red)
 	_eyes(glow, s, glowc)
 	# Наручи со скрытыми клинками в запястьях.
 	for br in [arm_low_l, arm_low_r]:
-		_b_box(br, Vector3(0.12, 0.13, 0.14), Vector3(0.0, -0.23, 0.02), leather)
-		_b_box(br, Vector3(0.05, 0.05, 0.05), Vector3(0.0, -0.27, 0.08), leather.lightened(0.25))
+		_b_bevel(br, Vector3(0.12, 0.13, 0.14), Vector3(0.0, -0.23, 0.02), leather, 0.022)
+		_b_bevel(br, Vector3(0.05, 0.05, 0.05), Vector3(0.0, -0.27, 0.08), leather.lightened(0.25), 0.010)
 	# Плащ с подкладкой (асимметричный).
-	_b_box(cloak, Vector3(0.42, 0.62, 0.06), Vector3(-0.10, -0.32, 0.0), cape, Vector3(0.0, 0.0, 0.06))
-	_b_box(cloak, Vector3(0.38, 0.54, 0.04), Vector3(-0.10, -0.30, 0.045), red, Vector3(0.0, 0.0, 0.06))
-	_b_box(cloak, Vector3(0.40, 0.07, 0.065), Vector3(-0.10, -0.02, 0.0), leather)
+	_cloak_volume(cloak, 0.44, 0.66, cape, leather, 3, 0.06, 0.08, -0.06, red)
 	if detail == "gold_hood":
-		_b_box(cloak, Vector3(0.46, 0.90, 0.05), Vector3(0.06, -0.44, 0.04), cloth2, Vector3(0.0, 0.0, -0.04))
+		_b_bevel(cloak, Vector3(0.46, 0.90, 0.05), Vector3(0.06, -0.44, 0.04), cloth2, 0.022, Vector3(0.0, 0.0, -0.04))
 	match String(s.get("weapon", "hidden")):
 		"long_dagger":
 			_weapon_long_dagger(wr, leather, cloth2)
@@ -1963,51 +2138,51 @@ static func _build_lis(
 	var energy := _pc(pal, "accent")
 	var cape := _pc(pal, "cape")
 	# Куртка с контрастными панелями и молнией.
-	_b_box(body, Vector3(0.44, 0.38, 0.30), Vector3(0.0, 1.30, 0.0), orange)
-	_b_box(body, Vector3(0.42, 0.10, 0.05), Vector3(0.0, 1.40, 0.17), black)
+	_b_bevel(body, Vector3(0.44, 0.38, 0.30), Vector3(0.0, 1.30, 0.0), orange, 0.045)
+	_b_bevel(body, Vector3(0.42, 0.10, 0.05), Vector3(0.0, 1.40, 0.17), black, 0.016)
 	_b_box(body, Vector3(0.04, 0.36, 0.05), Vector3(0.0, 1.30, 0.18), black)
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.14, 0.16, 0.28), Vector3(0.18 * side, 1.45, -0.01), black)
-		_b_box(body, Vector3(0.13, 0.14, 0.25), Vector3(0.18 * side, 0.94, 0.01), black)
-	_b_box(body, Vector3(0.34, 0.06, 0.29), Vector3(0.0, 1.03, 0.0), trim)
+		_b_bevel(body, Vector3(0.14, 0.16, 0.28), Vector3(0.18 * side, 1.45, -0.01), black, 0.028)
+		_b_bevel(body, Vector3(0.13, 0.14, 0.25), Vector3(0.18 * side, 0.94, 0.01), black, 0.026)
+	_b_bevel(body, Vector3(0.34, 0.06, 0.29), Vector3(0.0, 1.03, 0.0), trim, 0.016)
 	if detail == "anbu":
 		# Маска АНБУ с прорезями и капюшон.
 		_b_cone(body, 0.19, 0.34, Vector3(0.0, 1.86, -0.09), black, Vector3(0.18, 0.0, 0.0), 8)
-		_b_box(body, Vector3(0.20, 0.15, 0.05), Vector3(0.0, 1.70, 0.11), Color(0.92, 0.93, 0.95))
-		_b_box(body, Vector3(0.14, 0.025, 0.02), Vector3(0.0, 1.73, 0.14), energy)
+		_b_bevel(body, Vector3(0.20, 0.15, 0.05), Vector3(0.0, 1.70, 0.11), Color(0.92, 0.93, 0.95), 0.020)
+		_b_box(glow, Vector3(0.14, 0.025, 0.02), Vector3(0.0, 1.73, 0.14), energy)
 		_b_box(body, Vector3(0.03, 0.06, 0.02), Vector3(0.0, 1.66, 0.14), black)
 	elif detail == "moon_hood":
 		_b_cone(body, 0.20, 0.36, Vector3(0.0, 1.86, -0.09), black, Vector3(0.18, 0.0, 0.0), 8)
-		_b_box(body, Vector3(0.22, 0.14, 0.05), Vector3(0.0, 1.69, 0.10), Color(0.06, 0.06, 0.10))
-		_b_torus(body, 0.07, Vector3(0.0, 1.95, -0.04), orange, Vector3(1.0, 0.6, 1.0))
+		_b_bevel(body, Vector3(0.24, 0.055, 0.22), Vector3(0.0, 1.65, 0.01), black.darkened(0.05), 0.018)
+		_b_bevel(body, Vector3(0.22, 0.14, 0.05), Vector3(0.0, 1.69, 0.10), Color(0.06, 0.06, 0.10), 0.012)
+		_b_ring(body, 0.07, Vector3(0.0, 1.95, -0.04), orange, Vector3(1.0, 0.6, 1.0), 0.010)
 	else:
 		# Торчащие волосы и повязка на лбу.
-		_b_box(body, Vector3(0.24, 0.13, 0.24), Vector3(0.0, 1.81, -0.02), hair)
+		_b_bevel(body, Vector3(0.24, 0.13, 0.24), Vector3(0.0, 1.81, -0.02), hair, 0.034)
 		for i in 5:
 			_b_cone(body, 0.040, 0.25 + 0.04 * float(i % 3), Vector3(-0.11 + 0.055 * float(i), 1.89, -0.04 + 0.02 * float(i % 2)), hair, Vector3(-0.20, 0.0, -0.55 + 0.28 * float(i)), 5)
 		_b_box(body, Vector3(0.255, 0.045, 0.245), Vector3(0.0, 1.765, -0.01), trim)
 		_b_box(body, Vector3(0.10, 0.075, 0.02), Vector3(0.0, 1.765, 0.128), trim.lightened(0.20))
 	_eyes(glow, s, energy)
 	# Штаны и полосы на ногах.
-	_b_box(leg_up, Vector3(0.17, 0.24, 0.17), Vector3(0.0, -0.18, 0.0), black)
+	_b_bevel(leg_up, Vector3(0.17, 0.24, 0.17), Vector3(0.0, -0.18, 0.0), black, 0.028)
 	_b_box(leg_up, Vector3(0.02, 0.22, 0.10), Vector3(0.0, -0.17, 0.075), orange)
-	_b_box(leg_low, Vector3(0.14, 0.28, 0.14), Vector3(0.0, -0.18, 0.005), black)
+	_b_bevel(leg_low, Vector3(0.14, 0.28, 0.14), Vector3(0.0, -0.18, 0.005), black, 0.026)
 	_b_box(leg_low, Vector3(0.04, 0.17, 0.02), Vector3(0.0, -0.15, 0.075), orange)
-	_b_box(leg_low, Vector3(0.13, 0.05, 0.13), Vector3(0.0, -0.34, 0.01), trim.darkened(0.25))
+	_b_bevel(leg_low, Vector3(0.13, 0.05, 0.13), Vector3(0.0, -0.34, 0.01), trim.darkened(0.25), 0.014)
 	# Обмотки и наплечники.
 	for br in [arm_up_l, arm_up_r]:
-		_b_box(br, Vector3(0.14, 0.07, 0.145), Vector3(0.0, -0.20, 0.01), black)
+		_b_bevel(br, Vector3(0.14, 0.07, 0.145), Vector3(0.0, -0.20, 0.01), black, 0.016)
 	for br in [arm_low_l, arm_low_r]:
-		_b_box(br, Vector3(0.12, 0.06, 0.125), Vector3(0.0, -0.26, 0.02), black)
+		_b_bevel(br, Vector3(0.12, 0.06, 0.125), Vector3(0.0, -0.26, 0.02), black, 0.014)
 		_b_box(br, Vector3(0.035, 0.16, 0.02), Vector3(0.0, -0.14, 0.075), orange)
 	# Сумка с кунаями на поясе.
-	_b_box(body, Vector3(0.14, 0.14, 0.10), Vector3(0.20, 0.93, 0.06), black)
+	_b_bevel(body, Vector3(0.14, 0.14, 0.10), Vector3(0.20, 0.93, 0.06), black, 0.018)
 	for i in 3:
 		_b_cyl(body, 0.008, 0.008, 0.10, Vector3(0.16 + 0.035 * float(i), 1.03, 0.07), trim, Vector3(0.0, 0.0, 0.12 * float(i - 1)), 5)
 	if detail == "anbu":
 		# Плащ АНБУ.
-		_b_box(cloak, Vector3(0.54, 0.88, 0.06), Vector3(0.0, -0.44, 0.0), cape)
-		_b_box(cloak, Vector3(0.56, 0.07, 0.065), Vector3(0.0, 0.01, 0.0), trim)
+		_cloak_volume(cloak, 0.56, 0.90, cape, trim, 3, 0.065, 0.12)
 	match String(s.get("weapon", "kunai")):
 		"twin_kunai":
 			_weapon_kunai(wr, trim, energy)
@@ -2018,11 +2193,11 @@ static func _build_lis(
 		_:
 			# Энергетический шар в правой руке (emissive) + фокус-кольцо на кисти.
 			_b_box(wr, Vector3(0.10, 0.06, 0.10), Vector3(0.0, -0.02, 0.04), trim)
-			_b_torus(wr, 0.055, Vector3(0.0, -0.02, 0.07), energy, Vector3(1.0, 0.6, 1.0))
+			_b_ring(wr, 0.055, Vector3(0.0, -0.02, 0.07), energy, Vector3(1.0, 0.6, 1.0), 0.010)
 			_weapon_kunai(wl, trim, energy)
 			_b_sphere(wr_glow, 0.085, Vector3(0.0, -0.03, 0.20), energy, 9)
 			_b_sphere(wr_glow, 0.050, Vector3(0.0, -0.03, 0.20), energy.lightened(0.45), 8)
-			_b_torus(wr_glow, 0.115, Vector3(0.0, -0.03, 0.20), energy, Vector3(1.0, 0.45, 1.0))
+			_b_ring(wr_glow, 0.115, Vector3(0.0, -0.03, 0.20), energy, Vector3(1.0, 0.45, 1.0), 0.014)
 
 
 static func _build_zhalo(
@@ -2038,25 +2213,26 @@ static func _build_zhalo(
 	var glowc := _pc(pal, "glowc")
 	var cape := _pc(pal, "cape")
 	# Жёлто-чёрный костюм: панели, диагональный ремень, пояс.
-	_b_box(body, Vector3(0.42, 0.34, 0.29), Vector3(0.0, 1.30, 0.0), cloth)
-	_b_box(body, Vector3(0.38, 0.16, 0.05), Vector3(0.0, 1.36, 0.17), cloth2)
-	_b_box(body, Vector3(0.30, 0.22, 0.30), Vector3(0.0, 0.98, 0.0), cloth2)
+	_b_bevel(body, Vector3(0.42, 0.34, 0.29), Vector3(0.0, 1.30, 0.0), cloth, 0.045)
+	_b_bevel(body, Vector3(0.38, 0.16, 0.05), Vector3(0.0, 1.36, 0.17), cloth2, 0.016)
+	_b_bevel(body, Vector3(0.30, 0.22, 0.30), Vector3(0.0, 0.98, 0.0), cloth2, 0.032)
 	for side in [-1.0, 1.0]:
 		_b_box(body, Vector3(0.05, 0.34, 0.05), Vector3(0.10 * side, 1.31, 0.17), trim, Vector3(0.0, 0.0, 0.38 * side))
-	_b_box(body, Vector3(0.34, 0.06, 0.30), Vector3(0.0, 1.04, 0.0), trim)
+	_b_bevel(body, Vector3(0.34, 0.06, 0.30), Vector3(0.0, 1.04, 0.0), trim, 0.016)
 	_b_box(body, Vector3(0.10, 0.08, 0.05), Vector3(0.0, 1.04, 0.17), accent)
 	# Наплечники с огненной кромкой.
 	for br in [arm_up_l, arm_up_r]:
-		_b_box(br, Vector3(0.19, 0.10, 0.25), Vector3(0.0, 0.0, 0.0), cloth2)
-		_b_box(br, Vector3(0.20, 0.035, 0.26), Vector3(0.0, 0.065, 0.0), trim)
+		_b_bevel(br, Vector3(0.19, 0.10, 0.25), Vector3(0.0, 0.0, 0.0), cloth2, 0.026)
+		_b_bevel(br, Vector3(0.20, 0.035, 0.26), Vector3(0.0, 0.065, 0.0), trim, 0.012)
 		_b_cone(glow, 0.022, 0.11, Vector3(0.0, 0.10, 0.06), glowc, Vector3(-0.3, 0.0, 0.0), 5)
 	# Обмотки на предплечьях.
 	for br in [arm_low_l, arm_low_r]:
-		_b_box(br, Vector3(0.13, 0.16, 0.14), Vector3(0.0, -0.15, 0.01), cloth2)
-		_b_box(br, Vector3(0.135, 0.03, 0.145), Vector3(0.0, -0.22, 0.01), accent)
+		_b_bevel(br, Vector3(0.13, 0.16, 0.14), Vector3(0.0, -0.15, 0.01), cloth2, 0.024)
+		_b_bevel(br, Vector3(0.135, 0.03, 0.145), Vector3(0.0, -0.22, 0.01), accent, 0.010)
 	# Маска с прорезями (лицо не рисуем).
 	_b_cone(body, 0.19, 0.30, Vector3(0.0, 1.86, -0.08), cloth, Vector3(0.20, 0.0, 0.0), 8)
-	_b_box(body, Vector3(0.21, 0.17, 0.06), Vector3(0.0, 1.69, 0.105), Color(0.06, 0.06, 0.07))
+	_b_bevel(body, Vector3(0.25, 0.055, 0.23), Vector3(0.0, 1.64, 0.02), cloth.darkened(0.05), 0.018)
+	_b_bevel(body, Vector3(0.21, 0.17, 0.06), Vector3(0.0, 1.69, 0.105), Color(0.06, 0.06, 0.07), 0.018)
 	_b_box(glow, Vector3(0.15, 0.022, 0.02), Vector3(0.0, 1.735, 0.138), glowc, Vector3(0.0, 0.0, 0.10))
 	_b_box(glow, Vector3(0.13, 0.016, 0.02), Vector3(0.0, 1.695, 0.138), accent, Vector3(0.0, 0.0, -0.10))
 	if detail == "horns":
@@ -2066,8 +2242,7 @@ static func _build_zhalo(
 	_eyes(glow, s, glowc)
 	# Плащ-пепел.
 	if detail == "ash_cape":
-		_b_box(cloak, Vector3(0.52, 0.90, 0.06), Vector3(0.0, -0.44, 0.0), cape)
-		_b_box(cloak, Vector3(0.40, 0.74, 0.05), Vector3(0.0, -0.36, 0.05), cape.lightened(0.08))
+		_cloak_volume(cloak, 0.54, 0.92, cape, trim, 4, 0.065, 0.16, 0.0, cape.lightened(0.08))
 	match String(s.get("weapon", "harpoon")):
 		"long_harpoon":
 			_weapon_trident(wr, trim, cloth2, accent)
@@ -2090,48 +2265,47 @@ static func _build_milost(
 	var glowc := _pc(pal, "glowc")
 	var cape := _pc(pal, "cape")
 	# Броня: нагрудник, юбка из пластин, пояс.
-	_b_box(body, Vector3(0.44, 0.34, 0.30), Vector3(0.0, 1.32, 0.0), cloth)
-	_b_box(body, Vector3(0.34, 0.24, 0.05), Vector3(0.0, 1.34, 0.165), cloth2)
-	_b_box(body, Vector3(0.20, 0.09, 0.05), Vector3(0.0, 1.24, 0.175), trim)
+	_b_bevel(body, Vector3(0.44, 0.34, 0.30), Vector3(0.0, 1.32, 0.0), cloth, 0.045)
+	_b_bevel(body, Vector3(0.34, 0.24, 0.05), Vector3(0.0, 1.34, 0.165), cloth2, 0.016)
+	_b_bevel(body, Vector3(0.20, 0.09, 0.05), Vector3(0.0, 1.24, 0.175), trim, 0.014)
 	_b_cyl(body, 0.19, 0.29, 0.34, Vector3(0.0, 0.86, 0.0), cloth, Vector3.ZERO, 8)
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.13, 0.30, 0.05), Vector3(0.15 * side, 0.82, 0.16), cloth2, Vector3(0.0, 0.0, -0.10 * side))
-	_b_box(body, Vector3(0.34, 0.06, 0.31), Vector3(0.0, 1.06, 0.0), trim)
+		_b_bevel(body, Vector3(0.13, 0.30, 0.05), Vector3(0.15 * side, 0.82, 0.16), cloth2, 0.014, Vector3(0.0, 0.0, -0.10 * side))
+	_b_bevel(body, Vector3(0.34, 0.06, 0.31), Vector3(0.0, 1.06, 0.0), trim, 0.016)
 	# Наплечники и наручи.
 	for br in [arm_up_l, arm_up_r]:
-		_b_box(br, Vector3(0.21, 0.11, 0.27), Vector3(0.0, 0.0, 0.0), cloth)
-		_b_box(br, Vector3(0.23, 0.04, 0.28), Vector3(0.0, 0.065, 0.0), trim)
+		_b_bevel(br, Vector3(0.21, 0.11, 0.27), Vector3(0.0, 0.0, 0.0), cloth, 0.028)
+		_b_bevel(br, Vector3(0.23, 0.04, 0.28), Vector3(0.0, 0.065, 0.0), trim, 0.012)
 		_b_cone(br, 0.035, 0.14, Vector3(0.0, 0.12, 0.0), trim, Vector3(0.0, 0.0, 0.0), 5)
 	for br in [arm_low_l, arm_low_r]:
-		_b_box(br, Vector3(0.14, 0.15, 0.15), Vector3(0.0, -0.15, 0.01), cloth2)
-		_b_box(br, Vector3(0.145, 0.035, 0.155), Vector3(0.0, -0.23, 0.01), trim)
+		_b_bevel(br, Vector3(0.14, 0.15, 0.15), Vector3(0.0, -0.15, 0.01), cloth2, 0.024)
+		_b_bevel(br, Vector3(0.145, 0.035, 0.155), Vector3(0.0, -0.23, 0.01), trim, 0.012)
 	# Наколенники.
 	for lg in [leg_up]:
-		_b_box(lg, Vector3(0.15, 0.12, 0.06), Vector3(0.0, -0.34, 0.075), trim)
+		_b_bevel(lg, Vector3(0.15, 0.12, 0.06), Vector3(0.0, -0.34, 0.075), trim, 0.016)
 	for lg in [leg_low]:
-		_b_box(lg, Vector3(0.13, 0.18, 0.06), Vector3(0.0, -0.16, 0.065), cloth2)
+		_b_bevel(lg, Vector3(0.13, 0.18, 0.06), Vector3(0.0, -0.16, 0.065), cloth2, 0.016)
 	# Голова: шлем и маска, только глаза.
-	_b_box(body, Vector3(0.24, 0.16, 0.24), Vector3(0.0, 1.80, -0.01), cloth)
-	_b_box(body, Vector3(0.25, 0.035, 0.25), Vector3(0.0, 1.735, -0.01), trim)
-	_b_box(body, Vector3(0.21, 0.13, 0.05), Vector3(0.0, 1.70, 0.105), cloth2)
+	_b_bevel(body, Vector3(0.24, 0.16, 0.24), Vector3(0.0, 1.80, -0.01), cloth, 0.036)
+	_b_bevel(body, Vector3(0.25, 0.035, 0.25), Vector3(0.0, 1.735, -0.01), trim, 0.012)
+	_b_bevel(body, Vector3(0.21, 0.13, 0.05), Vector3(0.0, 1.70, 0.105), cloth2, 0.016)
 	_eyes(glow, s, glowc)
 	# Нимб: целый, большой или расколотый.
 	if detail == "halo_big":
-		_b_torus(glow, 0.27, Vector3(0.0, 1.98, 0.0), glowc, Vector3(1.0, 0.32, 1.0))
-		_b_torus(glow, 0.19, Vector3(0.0, 1.98, 0.0), glowc.lightened(0.25), Vector3(1.0, 0.32, 1.0))
+		_b_ring(glow, 0.27, Vector3(0.0, 1.98, 0.0), glowc, Vector3(1.0, 0.32, 1.0), 0.026)
+		_b_ring(glow, 0.19, Vector3(0.0, 1.98, 0.0), glowc.lightened(0.25), Vector3(1.0, 0.32, 1.0), 0.022)
 	elif detail == "halo_broken":
 		for side in [-1.0, 1.0]:
 			_b_box(glow, Vector3(0.16, 0.02, 0.02), Vector3(0.13 * side, 1.97, 0.0), glowc, Vector3(0.0, 0.0, 0.16 * side))
 	else:
-		_b_torus(glow, 0.20, Vector3(0.0, 1.96, 0.0), glowc, Vector3(1.0, 0.32, 1.0))
+		_b_ring(glow, 0.20, Vector3(0.0, 1.96, 0.0), glowc, Vector3(1.0, 0.32, 1.0), 0.024)
 	# Полупрозрачные крылья (emissive, в glow-меше с alpha).
 	for side in [-1.0, 1.0]:
 		_b_box(glow, Vector3(0.46, 0.16, 0.05), Vector3(0.34 * side, 1.62, -0.22), Color(glowc.r, glowc.g, glowc.b, 0.42), Vector3(0.0, 0.0, 0.45 * side))
 		_b_box(glow, Vector3(0.40, 0.14, 0.05), Vector3(0.46 * side, 1.36, -0.24), Color(glowc.r, glowc.g, glowc.b, 0.34), Vector3(0.0, 0.0, 0.20 * side))
 		_b_box(glow, Vector3(0.28, 0.11, 0.05), Vector3(0.40 * side, 1.14, -0.26), Color(glowc.r, glowc.g, glowc.b, 0.28), Vector3(0.0, 0.0, -0.10 * side))
 	# Светлый плащ.
-	_b_box(cloak, Vector3(0.54, 0.90, 0.05), Vector3(0.0, -0.45, 0.0), cape)
-	_b_box(cloak, Vector3(0.56, 0.07, 0.06), Vector3(0.0, 0.01, 0.0), trim)
+	_cloak_volume(cloak, 0.56, 0.92, cape, trim, 3, 0.065, 0.10)
 	match String(s.get("weapon", "staff")):
 		"censer":
 			_weapon_censer(wr, wr_glow, trim, glowc)
@@ -2155,32 +2329,32 @@ static func _build_pepel(
 	var glowc := _pc(pal, "glowc")
 	var cape := _pc(pal, "cape")
 	# Пепельная кожа/торс, ремни, татуировка через глаз и тело.
-	_b_box(body, Vector3(0.46, 0.34, 0.30), Vector3(0.0, 1.30, 0.0), cloth)
-	_b_box(body, Vector3(0.38, 0.16, 0.05), Vector3(0.0, 1.30, 0.16), cloth2)
+	_b_bevel(body, Vector3(0.46, 0.34, 0.30), Vector3(0.0, 1.30, 0.0), cloth, 0.045)
+	_b_bevel(body, Vector3(0.38, 0.16, 0.05), Vector3(0.0, 1.30, 0.16), cloth2, 0.016)
 	for side in [-1.0, 1.0]:
 		_b_box(body, Vector3(0.05, 0.32, 0.05), Vector3(0.11 * side, 1.30, 0.17), cloth2, Vector3(0.0, 0.0, 0.40 * side))
-	_b_box(body, Vector3(0.34, 0.06, 0.30), Vector3(0.0, 1.05, 0.0), trim)
+	_b_bevel(body, Vector3(0.34, 0.06, 0.30), Vector3(0.0, 1.05, 0.0), trim, 0.016)
 	_b_box(body, Vector3(0.03, 0.30, 0.03), Vector3(0.07, 1.36, 0.19), accent, Vector3(0.0, 0.0, 0.30))
 	_b_box(body, Vector3(0.03, 0.18, 0.03), Vector3(-0.10, 1.28, 0.19), accent, Vector3(0.0, 0.0, -0.25))
 	# Набедренная юбка из пластин.
 	for i in 5:
 		var a := -0.5 + 0.25 * float(i)
-		_b_box(body, Vector3(0.11, 0.34, 0.05), Vector3(0.13 * float(i - 2), 0.80, 0.14 - 0.03 * abs(float(i - 2))), cloth2, Vector3(0.0, 0.0, a * 0.35))
+		_b_bevel(body, Vector3(0.11, 0.34, 0.05), Vector3(0.13 * float(i - 2), 0.80, 0.14 - 0.03 * abs(float(i - 2))), cloth2, 0.014, Vector3(0.0, 0.0, a * 0.35))
 	# Шипастые наплечники.
 	for br in [arm_up_l, arm_up_r]:
-		_b_box(br, Vector3(0.24, 0.12, 0.28), Vector3(0.0, -0.01, 0.0), cloth2)
+		_b_bevel(br, Vector3(0.24, 0.12, 0.28), Vector3(0.0, -0.01, 0.0), cloth2, 0.030)
 		_b_cone(br, 0.045, 0.20, Vector3(0.0, 0.12, -0.02), trim, Vector3(0.0, 0.0, 0.18), 5)
 		_b_cone(br, 0.035, 0.15, Vector3(0.08, 0.08, 0.03), trim, Vector3(0.0, 0.0, -0.40), 5)
 	for br in [arm_low_l, arm_low_r]:
-		_b_box(br, Vector3(0.15, 0.16, 0.16), Vector3(0.0, -0.15, 0.01), cloth2)
-		_b_box(br, Vector3(0.155, 0.035, 0.165), Vector3(0.0, -0.23, 0.01), accent)
+		_b_bevel(br, Vector3(0.15, 0.16, 0.16), Vector3(0.0, -0.15, 0.01), cloth2, 0.026)
+		_b_bevel(br, Vector3(0.155, 0.035, 0.165), Vector3(0.0, -0.23, 0.01), accent, 0.012)
 	# Голова: пепельные волосы/шлем.
 	if detail == "crest":
-		_b_box(body, Vector3(0.24, 0.15, 0.24), Vector3(0.0, 1.80, -0.01), trim)
-		_b_box(body, Vector3(0.05, 0.20, 0.22), Vector3(0.0, 1.94, -0.06), accent, Vector3(0.16, 0.0, 0.0))
-		_b_box(body, Vector3(0.10, 0.08, 0.03), Vector3(0.0, 1.69, 0.135), Color(0.08, 0.08, 0.08))
+		_b_bevel(body, Vector3(0.24, 0.15, 0.24), Vector3(0.0, 1.80, -0.01), trim, 0.034)
+		_b_bevel(body, Vector3(0.05, 0.20, 0.22), Vector3(0.0, 1.94, -0.06), accent, 0.014, Vector3(0.16, 0.0, 0.0))
+		_b_bevel(body, Vector3(0.10, 0.08, 0.03), Vector3(0.0, 1.69, 0.135), Color(0.08, 0.08, 0.08), 0.010)
 	else:
-		_b_box(body, Vector3(0.24, 0.12, 0.24), Vector3(0.0, 1.81, -0.02), hair)
+		_b_bevel(body, Vector3(0.24, 0.12, 0.24), Vector3(0.0, 1.81, -0.02), hair, 0.034)
 		for i in 4:
 			_b_cone(body, 0.040, 0.18, Vector3(-0.09 + 0.06 * float(i), 1.88, -0.04), hair, Vector3(-0.20, 0.0, 0.14 * float(i - 2)), 5)
 	_b_box(body, Vector3(0.05, 0.10, 0.04), Vector3(0.055, 1.735, 0.135), accent, Vector3(0.0, 0.0, 0.25))
@@ -2190,8 +2364,7 @@ static func _build_pepel(
 		for side in [-1.0, 1.0]:
 			_b_box(glow, Vector3(0.30, 0.025, 0.02), Vector3(0.13 * side, 0.66, 0.14), glowc, Vector3(0.0, 0.0, 0.10 * side))
 	# Короткий плащ.
-	_b_box(cloak, Vector3(0.50, 0.66, 0.06), Vector3(0.0, -0.32, 0.0), cape)
-	_b_box(cloak, Vector3(0.52, 0.06, 0.065), Vector3(0.0, 0.01, 0.0), trim)
+	_cloak_volume(cloak, 0.52, 0.68, cape, trim, 3, 0.065, 0.14)
 	match String(s.get("weapon", "chain")):
 		"spear_shield":
 			_weapon_spear(wr, trim, cloth2)
@@ -2217,33 +2390,33 @@ static func _build_klinok(
 	var cape := _pc(pal, "cape")
 	var glowc := _pc(pal, "glowc")
 	# Оливковая куртка с белой вставкой.
-	_b_box(body, Vector3(0.44, 0.36, 0.29), Vector3(0.0, 1.30, 0.0), cloth)
-	_b_box(body, Vector3(0.16, 0.32, 0.05), Vector3(0.0, 1.32, 0.16), accent)
+	_b_bevel(body, Vector3(0.44, 0.36, 0.29), Vector3(0.0, 1.30, 0.0), cloth, 0.045)
+	_b_bevel(body, Vector3(0.16, 0.32, 0.05), Vector3(0.0, 1.32, 0.16), accent, 0.014)
 	for side in [-1.0, 1.0]:
 		_b_box(body, Vector3(0.10, 0.18, 0.05), Vector3(0.15 * side, 1.33, 0.155), accent, Vector3(0.0, 0.0, 0.20 * side))
-	_b_box(body, Vector3(0.34, 0.06, 0.29), Vector3(0.0, 1.05, 0.0), trim)
+	_b_bevel(body, Vector3(0.34, 0.06, 0.29), Vector3(0.0, 1.05, 0.0), trim, 0.016)
 	# Белый шарф/кушак.
-	_b_box(body, Vector3(0.28, 0.10, 0.10), Vector3(0.0, 1.55, -0.02), accent, Vector3(-0.10, 0.0, 0.0))
-	_b_box(cloak, Vector3(0.11, 0.42, 0.06), Vector3(-0.06, -0.26, 0.02), accent, Vector3(0.0, 0.0, 0.10))
-	_b_box(cloak, Vector3(0.09, 0.30, 0.05), Vector3(0.07, -0.22, 0.03), accent.darkened(0.10), Vector3(0.0, 0.0, -0.12))
+	_b_bevel(body, Vector3(0.28, 0.10, 0.10), Vector3(0.0, 1.55, -0.02), accent, 0.020, Vector3(-0.10, 0.0, 0.0))
+	_b_bevel(cloak, Vector3(0.11, 0.42, 0.07), Vector3(-0.06, -0.26, 0.02), accent, 0.018, Vector3(0.0, 0.0, 0.10))
+	_b_bevel(cloak, Vector3(0.09, 0.30, 0.06), Vector3(0.07, -0.22, 0.03), accent.darkened(0.10), 0.016, Vector3(0.0, 0.0, -0.12))
 	# Короткие тёмные волосы / капюшон.
 	if detail == "hood":
 		_b_cone(body, 0.19, 0.34, Vector3(0.0, 1.86, -0.09), cloth2, Vector3(0.18, 0.0, 0.0), 8)
-		_b_box(body, Vector3(0.21, 0.13, 0.05), Vector3(0.0, 1.69, 0.10), Color(0.05, 0.05, 0.07))
+		_b_bevel(body, Vector3(0.24, 0.055, 0.22), Vector3(0.0, 1.65, 0.01), cloth2.darkened(0.05), 0.016)
+		_b_bevel(body, Vector3(0.21, 0.13, 0.05), Vector3(0.0, 1.69, 0.10), Color(0.05, 0.05, 0.07), 0.012)
 	else:
-		_b_box(body, Vector3(0.24, 0.13, 0.24), Vector3(0.0, 1.81, -0.02), hair)
+		_b_bevel(body, Vector3(0.24, 0.13, 0.24), Vector3(0.0, 1.81, -0.02), hair, 0.034)
 		for i in 3:
 			_b_cone(body, 0.038, 0.14, Vector3(-0.07 + 0.07 * float(i), 1.88, -0.03), hair.lightened(0.06), Vector3(-0.30, 0.0, 0.20 * float(i - 1)), 5)
 	_eyes(glow, s, accent)
 	# ODM-коробки на бёдрах и тросы.
 	for side in [-1.0, 1.0]:
-		_b_box(body, Vector3(0.10, 0.13, 0.16), Vector3(0.20 * side, 0.94, -0.02), trim)
+		_b_bevel(body, Vector3(0.10, 0.13, 0.16), Vector3(0.20 * side, 0.94, -0.02), trim, 0.016)
 		_b_cyl(body, 0.022, 0.022, 0.08, Vector3(0.20 * side, 0.99, 0.07), trim.lightened(0.18), Vector3(PI * 0.5, 0.0, 0.0), 5)
 		_b_box(leg_up, Vector3(0.02, 0.30, 0.02), Vector3(0.055 * side, -0.16, 0.075), trim.lightened(0.15))
 	# Плащ/накидка.
 	if detail == "cloak":
-		_b_box(cloak, Vector3(0.54, 0.92, 0.06), Vector3(0.0, -0.46, 0.0), cape)
-		_b_box(cloak, Vector3(0.56, 0.07, 0.065), Vector3(0.0, 0.01, 0.0), accent)
+		_cloak_volume(cloak, 0.56, 0.94, cape, accent, 4, 0.065, 0.14)
 	match String(s.get("weapon", "pair")):
 		"odm_pair":
 			_weapon_odm_blade(wr, trim, cloth2, 0.78, 1)
@@ -2256,17 +2429,30 @@ static func _build_klinok(
 
 
 static func _weapon_blade(batch: Array, tint: float, blade_length: float) -> void:
-	_b_cyl(batch, 0.028, 0.032, 0.18, Vector3(0.0, -0.07, 0.0), Color(0.24, 0.20, 0.18), Vector3.ZERO, 6)
-	_b_box(batch, Vector3(0.16, 0.035, 0.06), Vector3(0.0, -0.17, 0.0), Color(0.72, 0.62, 0.34))
-	_b_box(batch, Vector3(0.058, blade_length, 0.02), Vector3(0.0, -0.20 - blade_length * 0.5, 0.012), Color(0.72 * tint, 0.76 * tint, 0.82 * tint))
+	var grip := Color(0.24, 0.20, 0.18)
+	var guard := Color(0.72, 0.62, 0.34)
+	var steel := Color(0.72 * tint, 0.76 * tint, 0.82 * tint)
+	var bl := maxf(blade_length, 0.26)
+	_b_cyl(batch, 0.026, 0.030, 0.17, Vector3(0.0, -0.065, 0.0), grip, Vector3.ZERO, 7)
+	_b_sphere(batch, 0.036, Vector3(0.0, 0.045, 0.0), guard.darkened(0.12), 5)
+	_b_bevel(batch, Vector3(0.17, 0.035, 0.065), Vector3(0.0, -0.155, 0.0), guard, 0.012)
+	_b_prism(batch, Vector2(0.062, 0.020), Vector2(0.040, 0.014), bl, Vector3(0.0, -0.175 - bl * 0.5, 0.008), steel, 0.34)
+	_b_box(batch, Vector3(0.012, bl * 0.80, 0.024), Vector3(0.0, -0.175 - bl * 0.47, 0.018), steel.lightened(0.18))
+	_b_cone(batch, 0.031, 0.075, Vector3(0.0, -0.185 - bl, 0.008), steel, Vector3(PI, 0.0, 0.0), 5)
 
 
 static func _weapon_staff(wr: Array, wr_glow: Array) -> void:
-	_b_cyl(wr, 0.036, 0.046, 1.50, Vector3(0.0, 0.18, 0.02), Color(0.40, 0.30, 0.22), Vector3.ZERO, 7)
-	_b_cyl(wr, 0.048, 0.048, 0.16, Vector3(0.0, 0.52, 0.02), GOLD, Vector3.ZERO, 6)
-	_b_cyl(wr, 0.050, 0.050, 0.10, Vector3(0.0, -0.40, 0.02), GOLD, Vector3.ZERO, 6)
-	_b_sphere(wr_glow, 0.12, Vector3(0.0, 0.99, 0.02), Color(0.55, 1.0, 0.85), 10)
-	_b_torus(wr_glow, 0.19, Vector3(0.0, 0.99, 0.02), Color(0.42, 0.95, 0.78), Vector3(1.0, 0.8, 1.0))
+	var wood := Color(0.40, 0.30, 0.22)
+	_b_cyl(wr, 0.034, 0.044, 1.50, Vector3(0.0, 0.18, 0.02), wood, Vector3.ZERO, 7)
+	_b_cyl(wr, 0.048, 0.048, 0.12, Vector3(0.0, 0.52, 0.02), GOLD, Vector3.ZERO, 6)
+	_b_cyl(wr, 0.050, 0.050, 0.09, Vector3(0.0, -0.40, 0.02), GOLD, Vector3.ZERO, 6)
+	# Раздвоенная вершина с шаром внутри.
+	for side in [-1.0, 1.0]:
+		_b_seg(wr, Vector3(0.0, 0.60, 0.02), Vector3(0.13 * side, 0.86, 0.02), 0.026, GOLD)
+		_b_seg(wr, Vector3(0.13 * side, 0.86, 0.02), Vector3(0.10 * side, 1.04, 0.02), 0.020, GOLD)
+	_b_sphere(wr_glow, 0.12, Vector3(0.0, 0.97, 0.02), Color(0.55, 1.0, 0.85), 10)
+	_b_sphere(wr_glow, 0.065, Vector3(0.0, 0.97, 0.06), Color(0.85, 1.0, 0.95), 8)
+	_b_ring(wr_glow, 0.19, Vector3(0.0, 0.97, 0.02), Color(0.42, 0.95, 0.78), Vector3(1.0, 0.8, 1.0), 0.018)
 
 
 ## Веб-плеть: сегменты паутины с крюком на конце.
@@ -2325,25 +2511,32 @@ static func _weapon_katana(batch: Array, trim: Color, length := 0.86) -> void:
 ## Короткий клинок для парного боя.
 static func _weapon_short_blade(batch: Array, trim: Color) -> void:
 	_b_cyl(batch, 0.024, 0.028, 0.15, Vector3(0.0, -0.06, 0.0), Color(0.22, 0.18, 0.16), Vector3.ZERO, 6)
-	_b_box(batch, Vector3(0.13, 0.030, 0.05), Vector3(0.0, -0.14, 0.0), trim)
-	_b_box(batch, Vector3(0.048, 0.34, 0.016), Vector3(0.0, -0.32, 0.010), Color(0.80, 0.84, 0.90))
-	_b_cone(batch, 0.026, 0.08, Vector3(0.0, -0.51, 0.010), Color(0.88, 0.92, 0.98), Vector3(PI, 0.0, 0.0), 5)
+	_b_sphere(batch, 0.030, Vector3(0.0, 0.035, 0.0), trim.darkened(0.15), 5)
+	_b_bevel(batch, Vector3(0.13, 0.030, 0.05), Vector3(0.0, -0.14, 0.0), trim, 0.010)
+	_b_prism(batch, Vector2(0.050, 0.016), Vector2(0.036, 0.012), 0.34, Vector3(0.0, -0.32, 0.008), Color(0.80, 0.84, 0.90), 0.34)
+	_b_box(batch, Vector3(0.010, 0.26, 0.020), Vector3(0.0, -0.31, 0.016), Color(0.92, 0.94, 0.98))
+	_b_cone(batch, 0.026, 0.08, Vector3(0.0, -0.51, 0.008), Color(0.88, 0.92, 0.98), Vector3(PI, 0.0, 0.0), 5)
 
 
 ## Снайперская винтовка: длинный ствол, прицел, ложе.
 static func _weapon_long_rifle(batch: Array, metal: Color, accent: Color) -> void:
-	_b_box(batch, Vector3(0.062, 0.085, 0.70), Vector3(0.0, -0.01, 0.16), metal)
-	_b_box(batch, Vector3(0.050, 0.14, 0.16), Vector3(0.0, -0.09, -0.17), metal.darkened(0.18))
-	_b_cyl(batch, 0.017, 0.017, 0.60, Vector3(0.0, 0.01, 0.75), metal.darkened(0.30), Vector3(PI * 0.5, 0.0, 0.0), 6)
-	_b_cyl(batch, 0.032, 0.032, 0.18, Vector3(0.0, 0.10, 0.28), metal.darkened(0.12), Vector3(PI * 0.5, 0.0, 0.0), 6)
-	_b_box(batch, Vector3(0.026, 0.026, 0.26), Vector3(0.0, 0.055, 0.10), accent)
-	_b_box(batch, Vector3(0.040, 0.10, 0.05), Vector3(0.0, -0.10, 0.02), Color(0.16, 0.16, 0.18))
+	_b_bevel(batch, Vector3(0.060, 0.085, 0.68), Vector3(0.0, -0.01, 0.12), metal, 0.016)
+	_b_bevel(batch, Vector3(0.050, 0.14, 0.17), Vector3(0.0, -0.095, -0.19), metal.darkened(0.18), 0.014)
+	_b_bevel(batch, Vector3(0.052, 0.055, 0.20), Vector3(0.0, 0.035, 0.02), metal.lightened(0.06), 0.010)
+	_b_cyl(batch, 0.017, 0.017, 0.60, Vector3(0.0, 0.01, 0.73), metal.darkened(0.30), Vector3(PI * 0.5, 0.0, 0.0), 6)
+	_b_cyl(batch, 0.024, 0.024, 0.07, Vector3(0.0, 0.01, 1.05), metal.darkened(0.20), Vector3(PI * 0.5, 0.0, 0.0), 6)
+	_b_cyl(batch, 0.032, 0.032, 0.18, Vector3(0.0, 0.10, 0.24), metal.darkened(0.12), Vector3(PI * 0.5, 0.0, 0.0), 6)
+	_b_cyl(batch, 0.036, 0.036, 0.02, Vector3(0.0, 0.10, 0.34), accent, Vector3(PI * 0.5, 0.0, 0.0), 6)
+	_b_box(batch, Vector3(0.026, 0.026, 0.26), Vector3(0.0, 0.045, 0.06), accent)
+	_b_bevel(batch, Vector3(0.040, 0.11, 0.06), Vector3(0.0, -0.10, 0.02), Color(0.16, 0.16, 0.18), 0.010)
 
 
 static func _weapon_pistol(batch: Array, metal: Color, accent: Color) -> void:
-	_b_box(batch, Vector3(0.050, 0.11, 0.22), Vector3(0.0, -0.02, 0.08), metal)
-	_b_box(batch, Vector3(0.040, 0.13, 0.055), Vector3(0.0, -0.12, -0.02), metal.darkened(0.20))
-	_b_box(batch, Vector3(0.022, 0.022, 0.12), Vector3(0.0, 0.045, 0.10), accent)
+	_b_bevel(batch, Vector3(0.050, 0.10, 0.21), Vector3(0.0, -0.01, 0.08), metal, 0.014)
+	_b_cyl(batch, 0.015, 0.015, 0.09, Vector3(0.0, 0.012, 0.215), metal.darkened(0.24), Vector3(PI * 0.5, 0.0, 0.0), 6)
+	_b_bevel(batch, Vector3(0.042, 0.12, 0.055), Vector3(0.0, -0.10, -0.005), metal.darkened(0.22), 0.010)
+	_b_box(batch, Vector3(0.012, 0.016, 0.055), Vector3(0.0, 0.055, 0.075), accent)
+	_b_box(batch, Vector3(0.028, 0.022, 0.026), Vector3(0.0, 0.052, 0.15), accent)
 
 
 ## Посох-лампада: чаша со светом и подвес.
@@ -2353,7 +2546,7 @@ static func _weapon_lamp_staff(wr: Array, wr_glow: Array, trim: Color, glowc: Co
 	_b_box(wr, Vector3(0.10, 0.03, 0.03), Vector3(0.0, 0.94, 0.02), trim)
 	_b_seg(wr, Vector3(0.10, 0.94, 0.02), Vector3(0.16, 0.80, 0.02), 0.012, trim)
 	_b_sphere(wr_glow, 0.10, Vector3(0.16, 0.70, 0.02), glowc, 9)
-	_b_torus(wr_glow, 0.14, Vector3(0.16, 0.70, 0.02), glowc.lightened(0.25), Vector3(1.0, 0.6, 1.0))
+	_b_ring(wr_glow, 0.14, Vector3(0.16, 0.70, 0.02), glowc.lightened(0.25), Vector3(1.0, 0.6, 1.0), 0.016)
 	_b_cyl(wr, 0.050, 0.050, 0.09, Vector3(0.0, -0.36, 0.02), trim, Vector3.ZERO, 6)
 
 
@@ -2362,7 +2555,7 @@ static func _weapon_light_staff(wr: Array, wr_glow: Array, trim: Color, glowc: C
 	_b_cyl(wr, 0.034, 0.044, 1.48, Vector3(0.0, 0.18, 0.02), Color(0.34, 0.30, 0.26), Vector3.ZERO, 7)
 	_b_cyl(wr, 0.085, 0.085, 0.025, Vector3(0.0, 0.90, 0.02), trim, Vector3.ZERO, 8)
 	_b_sphere(wr_glow, 0.11, Vector3(0.0, 0.98, 0.02), glowc, 10)
-	_b_torus(wr_glow, 0.17, Vector3(0.0, 0.98, 0.02), glowc.lightened(0.25), Vector3(1.0, 0.75, 1.0))
+	_b_ring(wr_glow, 0.17, Vector3(0.0, 0.98, 0.02), glowc.lightened(0.25), Vector3(1.0, 0.75, 1.0), 0.018)
 	_b_cyl(wr, 0.050, 0.050, 0.09, Vector3(0.0, -0.36, 0.02), trim, Vector3.ZERO, 6)
 
 
@@ -2411,7 +2604,7 @@ static func _weapon_cleaver(batch: Array, metal: Color, grip: Color) -> void:
 static func _weapon_web_blade(batch: Array, web: Color, glowc: Color) -> void:
 	_b_cyl(batch, 0.026, 0.030, 0.16, Vector3(0.0, -0.06, 0.0), Color(0.20, 0.22, 0.28), Vector3.ZERO, 6)
 	for i in 2:
-		_b_torus(batch, 0.060 - 0.012 * float(i), Vector3(0.0, -0.14, 0.0), web, Vector3(1.0, 0.5, 1.0))
+		_b_ring(batch, 0.060 - 0.012 * float(i), Vector3(0.0, -0.14, 0.0), web, Vector3(1.0, 0.5, 1.0), 0.008)
 	_b_box(batch, Vector3(0.030, 0.46, 0.018), Vector3(0.0, -0.42, 0.010), web)
 	_b_box(batch, Vector3(0.012, 0.40, 0.022), Vector3(0.0, -0.42, 0.012), glowc)
 	_b_cone(batch, 0.020, 0.10, Vector3(0.0, -0.68, 0.010), web, Vector3(PI, 0.0, 0.0), 5)
@@ -2457,7 +2650,7 @@ static func _weapon_crossbow(batch: Array, body_col: Color, metal: Color, accent
 
 ## Кунай: кольцо на навершии и короткое лезвие.
 static func _weapon_kunai(batch: Array, metal: Color, accent: Color) -> void:
-	_b_torus(batch, 0.045, Vector3(0.0, 0.05, 0.0), metal, Vector3(1.0, 0.6, 1.0))
+	_b_ring(batch, 0.045, Vector3(0.0, 0.05, 0.0), metal, Vector3(1.0, 0.6, 1.0), 0.008)
 	_b_cyl(batch, 0.018, 0.022, 0.16, Vector3(0.0, -0.06, 0.0), accent, Vector3.ZERO, 5)
 	_b_box(batch, Vector3(0.045, 0.26, 0.014), Vector3(0.0, -0.26, 0.01), metal)
 	_b_cone(batch, 0.026, 0.10, Vector3(0.0, -0.43, 0.01), metal.lightened(0.20), Vector3(PI, 0.0, 0.0), 5)
@@ -2466,7 +2659,7 @@ static func _weapon_kunai(batch: Array, metal: Color, accent: Color) -> void:
 ## Лунный клинок: рукоять и энергетическое лезвие.
 static func _weapon_moon_blade(wr: Array, wr_glow: Array, metal: Color, glowc: Color) -> void:
 	_b_cyl(wr, 0.026, 0.030, 0.18, Vector3(0.0, -0.06, 0.0), metal, Vector3.ZERO, 6)
-	_b_torus(wr, 0.06, Vector3(0.0, -0.14, 0.0), metal.lightened(0.20), Vector3(1.0, 0.5, 1.0))
+	_b_ring(wr, 0.06, Vector3(0.0, -0.14, 0.0), metal.lightened(0.20), Vector3(1.0, 0.5, 1.0), 0.010)
 	_b_box(wr_glow, Vector3(0.050, 0.46, 0.018), Vector3(0.0, -0.40, 0.012), glowc)
 	_b_cone(wr_glow, 0.030, 0.12, Vector3(0.0, -0.68, 0.012), glowc.lightened(0.30), Vector3(PI, 0.0, 0.0), 5)
 
@@ -2479,7 +2672,7 @@ static func _weapon_harpoon(batch: Array, metal: Color, grip: Color, accent: Col
 	for side in [-1.0, 1.0]:
 		_b_box(batch, Vector3(0.020, 0.10, 0.020), Vector3(0.045 * side, -length * 0.72 - 0.10, 0.0), metal, Vector3(0.0, 0.0, 0.55 * side))
 	for i in 3:
-		_b_torus(batch, 0.032, Vector3(0.0, 0.06 + 0.055 * float(i), 0.0), metal.darkened(0.10), Vector3(1.0, 0.6, 1.0))
+		_b_ring(batch, 0.032, Vector3(0.0, 0.06 + 0.055 * float(i), 0.0), metal.darkened(0.10), Vector3(1.0, 0.6, 1.0), 0.007)
 
 
 ## Цепь с крюком: рукоять, звенья и крюк.
@@ -2490,7 +2683,7 @@ static func _weapon_chain_hook(batch: Array, metal: Color, grip: Color, glowc: C
 	for i in 4:
 		var nxt := Vector3(0.02 * float(i - 2), -0.28 - 0.12 * float(i), 0.05 + 0.02 * float(i))
 		_b_seg(batch, prev, nxt, 0.026, metal)
-		_b_torus(batch, 0.030, nxt, metal.lightened(0.12), Vector3(1.0, 0.5, 1.0))
+		_b_ring(batch, 0.030, nxt, metal.lightened(0.12), Vector3(1.0, 0.5, 1.0), 0.007)
 		prev = nxt
 	_b_box(batch, Vector3(0.045, 0.24, 0.045), Vector3(prev.x, prev.y - 0.12, prev.z), metal.lightened(0.20))
 	_b_box(batch, Vector3(0.040, 0.06, 0.16), Vector3(prev.x, prev.y - 0.22, prev.z + 0.06), metal.lightened(0.20))
@@ -2504,7 +2697,7 @@ static func _weapon_censer(wr: Array, wr_glow: Array, trim: Color, glowc: Color)
 	_b_seg(wr, Vector3(0.17, 0.24, 0.02), Vector3(0.17, 0.02, 0.02), 0.014, trim)
 	_b_cyl(wr, 0.085, 0.055, 0.11, Vector3(0.17, -0.06, 0.02), trim, Vector3.ZERO, 8)
 	_b_sphere(wr_glow, 0.075, Vector3(0.17, -0.02, 0.02), glowc, 8)
-	_b_torus(wr_glow, 0.11, Vector3(0.17, -0.02, 0.02), glowc.lightened(0.25), Vector3(1.0, 0.55, 1.0))
+	_b_ring(wr_glow, 0.11, Vector3(0.17, -0.02, 0.02), glowc.lightened(0.25), Vector3(1.0, 0.55, 1.0), 0.014)
 	_b_cyl(wr, 0.045, 0.045, 0.08, Vector3(0.0, -0.14, 0.02), trim, Vector3.ZERO, 6)
 
 
@@ -2523,7 +2716,7 @@ static func _weapon_double_axe(batch: Array, metal: Color, trim: Color, grip: Co
 ## Паутинный цеп: рукоять, цепь и шипастый шар на конце.
 static func _weapon_web_flail(batch: Array, web: Color, glowc: Color) -> void:
 	_b_cyl(batch, 0.030, 0.034, 0.16, Vector3(0.0, -0.05, 0.02), web.darkened(0.22), Vector3.ZERO, 6)
-	_b_torus(batch, 0.055, Vector3(0.0, -0.13, 0.02), web, Vector3(1.0, 0.6, 1.0))
+	_b_ring(batch, 0.055, Vector3(0.0, -0.13, 0.02), web, Vector3(1.0, 0.6, 1.0), 0.008)
 	var prev := Vector3(0.0, -0.16, 0.02)
 	for i in 4:
 		var nxt := Vector3(0.05 * float(i % 2), -0.28 - 0.11 * float(i), 0.04 + 0.05 * float(i))
@@ -2554,7 +2747,7 @@ static func _weapon_trident(batch: Array, metal: Color, grip: Color, accent: Col
 		_b_cone(batch, 0.040, 0.26, Vector3(0.10 * side, -0.84, 0.0), metal, Vector3(PI, 0.0, 0.0), 5)
 	_b_cone(batch, 0.050, 0.34, Vector3(0.0, -0.90, 0.0), metal.lightened(0.10), Vector3(PI, 0.0, 0.0), 5)
 	for i in 3:
-		_b_torus(batch, 0.032, Vector3(0.0, 0.02 + 0.055 * float(i), 0.0), metal.darkened(0.10), Vector3(1.0, 0.6, 1.0))
+		_b_ring(batch, 0.032, Vector3(0.0, 0.02 + 0.055 * float(i), 0.0), metal.darkened(0.10), Vector3(1.0, 0.6, 1.0), 0.007)
 
 
 ## Копьё света: древко и сияющее острие.
