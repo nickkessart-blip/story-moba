@@ -332,6 +332,8 @@ static func _add_mesh(e: Dictionary, parent_xform: Transform3D, batches: Diction
 	# а Godot считает лицевыми грани по часовой. Поэтому наружу отдаём CW, а
 	# нормаль всегда берём наружную — независимо от исходного обхода.
 	var ccw := _mesh_is_ccw(verts, faces)
+	var smooth := bool(e.get("smooth", false))
+	var tris: Array = []
 	for face_key in faces.keys():
 		var face = faces[face_key]
 		if not (face is Dictionary):
@@ -343,7 +345,6 @@ static func _add_mesh(e: Dictionary, parent_xform: Transform3D, batches: Diction
 		if tex == null:
 			continue
 		var tex_idx := _texture_index(tex, ctx)
-		var st := _batch_for(batches, tex_idx)
 		var uv_map = face.get("uv", {})
 		var uv_scale := _mesh_uv_scale(uv_map if uv_map is Dictionary else {}, tex_idx, ctx)
 		var pts: Array = []
@@ -378,10 +379,50 @@ static func _add_mesh(e: Dictionary, parent_xform: Transform3D, batches: Diction
 					uvs.append(Vector2(float(uv[0]), float(uv[1])) / uv_scale)
 				else:
 					uvs.append(Vector2.ZERO)
+			tris.append({"pts": order_pts, "uvs": uvs, "n": outward, "w": n_raw.length(), "tex": tex_idx})
+
+	if smooth and not tris.is_empty():
+		# Сглаженные нормали: суммируем по совпадающим позициям (с точностью 0.1 мм),
+		# взвешивая площадью треугольника. Для тела/одежды это убирает фасетку.
+		var acc: Dictionary = {}
+		for t in tris:
+			var n: Vector3 = t["n"]
+			var w: float = t["w"]
+			for p in t["pts"]:
+				var q := _quant(p)
+				acc[q] = acc.get(q, Vector3.ZERO) + n * w
+		for t in tris:
+			var st := _batch_for(batches, int(t["tex"]))
+			var uvs: Array = t["uvs"]
+			var pts: Array = t["pts"]
 			for j in 3:
-				st.set_normal(outward)
+				var q := _quant(pts[j])
+				var n: Vector3 = t["n"]
+				if acc.has(q):
+					var s: Vector3 = acc[q]
+					if s.length_squared() > 1e-12:
+						n = s.normalized()
+				st.set_normal(n)
 				st.set_uv(uvs[j])
-				st.add_vertex(order_pts[j])
+				st.add_vertex(pts[j])
+	else:
+		for t in tris:
+			var st := _batch_for(batches, int(t["tex"]))
+			var uvs: Array = t["uvs"]
+			var pts: Array = t["pts"]
+			var n: Vector3 = t["n"]
+			for j in 3:
+				st.set_normal(n)
+				st.set_uv(uvs[j])
+				st.add_vertex(pts[j])
+
+
+static func _quant(p: Vector3) -> Vector3:
+	return Vector3(
+		roundf(p.x * 10000.0) / 10000.0,
+		roundf(p.y * 10000.0) / 10000.0,
+		roundf(p.z * 10000.0) / 10000.0
+	)
 
 
 ## true, если обход меша CCW-наружу. Для замкнутых мешей решает знак объёма,
