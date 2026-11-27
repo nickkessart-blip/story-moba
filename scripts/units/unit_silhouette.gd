@@ -2809,76 +2809,232 @@ static func _weapon_hidden_blade(wr: Array, case_col := Color(0.32, 0.24, 0.17),
 
 
 # ---------------------------------------------------------------- крипы
+#
+# Три читаемых тира: ополченец (меч + круглый щит), ветеран (копьё, гребень
+# и шипы наплечников), элита (рогатый шлем, плащ, двуручник).
+# Всё статичное — ноги, левая рука со щитом, корпус — мержится в Body.
+# Отдельными узлами остаются только машущая правая рука и оружие
+# (абсолютные цвета металла): 3 draw call на крипа, даже когда их десятки.
+
+const MINION_HIP := 0.42
+
 
 static func build_minion(visual_root: Node3D, base_color: Color, tier: float) -> Node3D:
 	if visual_root == null:
 		return null
-	# 3 читаемых варианта по tier: обычный, ветеран (2+), элита (3.5+).
-	# Геометрия каждого варианта — один меш: draw calls не растут.
 	var key := "minion"
 	if tier >= 3.5:
 		key = "minion_elite"
 	elif tier >= 2.0:
 		key = "minion_vet"
-	if not _creep_cache.has(key):
-		var body := _batch()
-		_minion_body(body, key)
-		_creep_cache[key] = _commit(body)
-
+	var m := _minion_meshes(key)
+	var hip := float(m["hip"])
 	var root := Node3D.new()
 	root.name = "Silhouette"
 	visual_root.add_child(root)
-	var pivot := _pivot(root, "BodyPivot", Vector3(0.0, 0.45, 0.0))
-	_mesh_node(pivot, "Body", _creep_cache[key], Vector3(0.0, -0.45, 0.0), tint_material(base_color, true))
+	var pivot := _pivot(root, "BodyPivot", Vector3(0.0, hip, 0.0))
+	var mat := tint_material(base_color, true)
+	_mesh_node(pivot, "Body", m["body"], Vector3(0.0, -hip, 0.0), mat)
+	# Правая рука с оружием: Unit._animate_limbs качает её при ходьбе и ударе.
+	var arm_r := _pivot(pivot, "ArmR", Vector3(float(m["shoulder_x"]), float(m["shoulder_y"]) - hip, 0.0))
+	arm_r.rotation = m["arm_rot"]
+	_mesh_node(arm_r, "ArmRMesh", m["arm_r"], Vector3.ZERO, mat)
+	var wr := _pivot(arm_r, "WeaponR", Vector3(0.0, -0.40, 0.02))
+	wr.rotation = m["weapon_rot"]
+	_mesh_node(wr, "WeaponRMesh", m["weapon"], Vector3.ZERO, _abs_material(), false)
 	return root
 
 
-## Маленький каменный гуманоид: короткие ноги с коленями, широкий торс,
-## тёмные суставы, оружие в правой руке. Всё в одном меше.
-static func _minion_body(body: Array, key: String) -> void:
+## Меши одного тира: body (статика), arm_r (пивот в плече), weapon (абсолютные
+## цвета). Кэшируются по ключу: один ArrayMesh на весь тир.
+static func _minion_meshes(key: String) -> Dictionary:
+	if _creep_cache.has(key):
+		return _creep_cache[key]
 	var vet := key != "minion"
 	var elite := key == "minion_elite"
-	# Ноги и стопы.
+	var bulk := 1.18 if elite else (1.05 if vet else 1.0)
+	var lift := 0.055 if elite else (0.02 if vet else 0.0)
+	var body := _batch()
+	var arm_r := _batch()
+	var weapon := _batch()
+	var hip := MINION_HIP
+	var shoulder_x := 0.19 * bulk
+	var shoulder_y := 0.72 + lift
+	var hip_x := 0.085 * bulk
+
+	# --- ноги: сужающаяся призма, тёмная коленная накладка, гранёный сапог.
 	for side in [-1.0, 1.0]:
-		var x: float = 0.085 * float(side)
-		_b_box(body, Vector3(0.09, 0.20, 0.11), Vector3(x, 0.20, 0.0), _shade(0.52))
-		_b_sphere(body, 0.045, Vector3(x, 0.31, 0.01), JOINT, 6)
-		_b_box(body, Vector3(0.10, 0.06, 0.15), Vector3(x, 0.045, 0.04), _shade(0.40))
-	# Таз, торс, нагрудная плита.
-	_b_box(body, Vector3(0.30, 0.14, 0.22), Vector3(0.0, 0.38, 0.0), _shade(0.46))
-	_b_box(body, Vector3(0.34, 0.26, 0.24), Vector3(0.0, 0.54, 0.0), _shade(0.90))
-	_b_box(body, Vector3(0.30, 0.08, 0.25), Vector3(0.0, 0.44, 0.0), _shade(0.28))
-	_b_box(body, Vector3(0.22, 0.16, 0.04), Vector3(0.0, 0.56, 0.13), _shade(1.0))
-	# Плечи, локти, кисти.
+		var x: float = hip_x * float(side)
+		_b_prism(body, Vector2(0.120, 0.128) * bulk, Vector2(0.078, 0.090) * bulk,
+			hip - 0.055, Vector3(x, (hip - 0.055) * 0.5, 0.0), _shade(0.40), 0.30)
+		_b_bevel(body, Vector3(0.130, 0.080, 0.165) * bulk,
+			Vector3(x, 0.040, 0.038), _shade(0.34), 0.024)
+
+	# --- таз, пояс с пряжкой, торс, нагрудный табард, юбка.
+	_b_box(body, Vector3(0.285, 0.175, 0.225) * bulk,
+		Vector3(0.0, 0.405 + lift, 0.0), _shade(0.32))
+	_b_box(body, Vector3(0.315, 0.056, 0.238) * bulk,
+		Vector3(0.0, 0.505 + lift, 0.0), _shade(0.18))
+	_b_bevel(body, Vector3(0.325, 0.245, 0.240) * bulk,
+		Vector3(0.0, 0.645 + lift, 0.0), _shade(0.58), 0.045)
+	if not elite:
+		# Яркий табард и юбка — главный цвет команды у младших тиров.
+		_b_bevel(body, Vector3(0.262, 0.175, 0.048) * bulk,
+			Vector3(0.0, 0.640 + lift, 0.128 * bulk), _shade(0.97), 0.020)
+		_b_box(body, Vector3(0.285, 0.165, 0.050) * bulk,
+			Vector3(0.0, 0.375 + lift, 0.118 * bulk), _shade(0.62))
+	_b_box(body, Vector3(0.075, 0.060, 0.032),
+		Vector3(0.0, 0.505 + lift, 0.145 * bulk), _shade(0.92))
+
+	# --- наплечники: фаска ловит свет и даёт широкий силуэт. Ветеран — с шипом.
 	for side in [-1.0, 1.0]:
-		var x: float = 0.20 * float(side)
-		_b_sphere(body, 0.050, Vector3(x, 0.63, 0.0), JOINT, 6)
-		_b_cyl(body, 0.038, 0.045, 0.16, Vector3(x, 0.55, 0.0), _shade(0.62), Vector3.ZERO, 6)
-		_b_sphere(body, 0.040, Vector3(x, 0.46, 0.01), JOINT, 6)
-		_b_box(body, Vector3(0.06, 0.10, 0.07), Vector3(x, 0.40, 0.015), _shade(0.52))
-	# Шея и голова (≈1/6 высоты, крупнее ради читаемости).
-	_b_cyl(body, 0.055, 0.070, 0.06, Vector3(0.0, 0.69, 0.0), JOINT, Vector3.ZERO, 6)
-	_b_sphere(body, 0.10, Vector3(0.0, 0.78, 0.0), _shade(0.95), 8)
-	_b_box(body, Vector3(0.15, 0.05, 0.13), Vector3(0.0, 0.72, 0.02), _shade(0.55))
-	# Глаза-точки.
-	for side in [-1.0, 1.0]:
-		_b_sphere(body, 0.018, Vector3(0.042 * side, 0.79, 0.093), Color(0.55, 0.90, 1.0), 5)
-	# Плиты/мох/рога по tier.
-	if vet:
+		_b_bevel(body, Vector3(0.185, 0.110, 0.205) * bulk,
+			Vector3(0.19 * bulk * float(side), shoulder_y + 0.012, 0.0), _shade(0.84), 0.030)
+		if vet:
+			_b_cone(body, 0.042, 0.150,
+				Vector3(0.245 * bulk * float(side), shoulder_y + 0.088, 0.0),
+				_shade(0.94), Vector3(0.0, 0.0, -0.55 * float(side)), 5)
+	_b_box(body, Vector3(0.150, 0.055, 0.140) * bulk,
+		Vector3(0.0, shoulder_y + 0.055, -0.008), _shade(0.22))
+
+	# --- шлем-маска: гранёный купол, козырёк, тёмное забрало и яркая щель.
+	var head_y := shoulder_y + 0.145
+	_b_prism(body, Vector2(0.150, 0.150) * bulk, Vector2(0.196, 0.188) * bulk,
+		0.150, Vector3(0.0, head_y, 0.0), _shade(0.86), 0.34)
+	_b_box(body, Vector3(0.212, 0.034, 0.208) * bulk,
+		Vector3(0.0, head_y - 0.068, 0.006), _shade(0.66))
+	_b_box(body, Vector3(0.150, 0.080, 0.032) * bulk,
+		Vector3(0.0, head_y + 0.004, 0.098 * bulk), _shade(0.12))
+	_b_box(body, Vector3(0.128, 0.028, 0.020) * bulk,
+		Vector3(0.0, head_y + 0.024, 0.116 * bulk), _shade(1.0))
+	_b_box(body, Vector3(0.026, 0.078, 0.030) * bulk,
+		Vector3(0.0, head_y + 0.008, 0.112 * bulk), _shade(0.26))
+
+	if vet and not elite:
+		# Гребень и щёчные пластины ветерана.
+		_b_box(body, Vector3(0.030, 0.085, 0.200) * bulk,
+			Vector3(0.0, head_y + 0.100, -0.008), _shade(0.95))
 		for side in [-1.0, 1.0]:
-			_b_box(body, Vector3(0.13, 0.08, 0.20), Vector3(0.20 * side, 0.665, 0.0), _shade(0.34))
-		_b_box(body, Vector3(0.10, 0.04, 0.10), Vector3(-0.11, 0.63, 0.10), MOSS)
+			_b_box(body, Vector3(0.036, 0.095, 0.120) * bulk,
+				Vector3(0.098 * bulk * float(side), head_y - 0.020, 0.040), _shade(0.72))
 	if elite:
+		# Рога, тяжёлый гребень, решётка забрала и плащ.
 		for side in [-1.0, 1.0]:
-			_b_cone(body, 0.045, 0.18, Vector3(0.09 * side, 0.90, 0.0), _shade(0.90), Vector3(0.0, 0.0, 0.35 * side), 5)
-		_b_box(body, Vector3(0.34, 0.05, 0.26), Vector3(0.0, 0.68, 0.0), _shade(0.50))
-		_b_box(body, Vector3(0.12, 0.14, 0.03), Vector3(0.0, 0.78, 0.103), _shade(0.20))
-		_b_box(body, Vector3(0.12, 0.04, 0.09), Vector3(0.13, 0.50, 0.11), MOSS_LIGHT)
-	# Оружие в правой руке: древко + клинок (элита — тяжёлый тесак).
-	_b_cyl(body, 0.020, 0.024, 0.34, Vector3(0.24, 0.44, 0.03), Color(0.26, 0.21, 0.18), Vector3.ZERO, 5)
-	_b_box(body, Vector3(0.045, 0.30, 0.02), Vector3(0.24, 0.18, 0.055), Color(0.68, 0.74, 0.82))
+			_b_cone(body, 0.040, 0.200,
+				Vector3(0.105 * bulk * float(side), head_y + 0.105, -0.020),
+				_shade(0.94), Vector3(-0.25, 0.0, -0.55 * float(side)), 5)
+		_b_box(body, Vector3(0.060, 0.080, 0.215) * bulk,
+			Vector3(0.0, head_y + 0.112, -0.010), _shade(0.88))
+		# Тёмная нагрудная плита: без табарда торс элиты должен читаться бронёй.
+		_b_prism(body, Vector2(0.300, 0.062), Vector2(0.258, 0.052), 0.220,
+			Vector3(0.0, 0.660 + lift, 0.128 * bulk), _shade(0.42), 0.34)
+		# Плащ двумя плитами: читается за спиной и не стоит как доска.
+		_b_box(body, Vector3(0.330, 0.290, 0.050) * bulk,
+			Vector3(0.0, 0.620 + lift, -0.150), _shade(0.92), Vector3(0.10, 0.0, 0.0))
+		_b_box(body, Vector3(0.300, 0.230, 0.045) * bulk,
+			Vector3(0.0, 0.400 + lift, -0.175), _shade(0.78), Vector3(0.16, 0.0, 0.0))
+
+	# --- левая рука: у ополченца держит круглый щит, у старших тиров свободна.
+	var arm_l_x := -shoulder_x - 0.020
+	_minion_arm(body, bulk, arm_l_x, 0.60, -1.0)
+	if not vet:
+		_minion_shield(body, bulk, arm_l_x, 0.545 + lift)
+
+	# --- правая рука и оружие.
+	_minion_arm(arm_r, bulk, 0.0, 0.66, 1.0)
+	_b_box(arm_r, Vector3(0.030, 0.100, 0.016),
+		Vector3(0.058, -0.300, 0.055), _shade(1.0), Vector3(0.0, 0.0, 0.18))
 	if elite:
-		_b_box(body, Vector3(0.16, 0.20, 0.03), Vector3(0.24, 0.24, 0.06), Color(0.62, 0.68, 0.76))
+		_minion_weapon_greatsword(weapon)
+	elif vet:
+		_minion_weapon_spear(weapon)
+	else:
+		_minion_weapon_sword(weapon)
+
+	var out := {
+		"hip": hip,
+		"shoulder_x": shoulder_x,
+		"shoulder_y": shoulder_y,
+		"arm_rot": Vector3(-0.34, 0.02, 0.10),
+		"weapon_rot": Vector3(0.10, 0.0, 0.18) if vet and not elite else (
+			Vector3(-2.00, 0.0, 0.46) if elite else Vector3(-2.04, 0.0, 0.30)),
+		"body": _commit(body),
+		"arm_r": _commit(arm_r),
+		"weapon": _commit(weapon),
+	}
+	_creep_cache[key] = out
+	return out
+
+
+## Рука от плеча: сужающиеся призмы, тёмный локоть, предплечье и кулак.
+## x — смещение в меше (0 для ArmR, −shoulder_x для левой руки в Body).
+static func _minion_arm(batch: Array, bulk: float, x: float, tone: float, side: float) -> void:
+	_b_prism(batch, Vector2(0.108, 0.118) * bulk, Vector2(0.086, 0.096) * bulk,
+		0.170, Vector3(x, -0.085, 0.0), _shade(tone), 0.30)
+	_b_box(batch, Vector3(0.090, 0.044, 0.098) * bulk,
+		Vector3(x, -0.176, 0.008), JOINT)
+	_b_prism(batch, Vector2(0.098, 0.106) * bulk, Vector2(0.082, 0.090) * bulk,
+		0.150, Vector3(x, -0.266, 0.008), _shade(tone + 0.10), 0.30)
+	_b_box(batch, Vector3(0.088, 0.092, 0.094) * bulk,
+		Vector3(x, -0.400, 0.018), _shade(tone + 0.18))
+	_b_box(batch, Vector3(0.030, 0.052, 0.042) * bulk,
+		Vector3(x - 0.052 * side, -0.398, 0.034), _shade(tone + 0.08))
+
+
+## Круглый щит: гранёный диск, умбон и крестовина. Висит на левом предплечье.
+static func _minion_shield(batch: Array, bulk: float, x: float, y: float) -> void:
+	var sx := x - 0.012 * bulk
+	_b_cyl(batch, 0.195, 0.205, 0.050, Vector3(sx, y, 0.150),
+		_shade(0.90), Vector3(PI * 0.5, 0.0, 0.0), 6)
+	_b_box(batch, Vector3(0.085, 0.085, 0.052),
+		Vector3(sx, y, 0.182), _shade(0.34))
+	_b_box(batch, Vector3(0.030, 0.330, 0.020),
+		Vector3(sx, y, 0.180), _shade(0.74))
+
+
+## Короткий меч ополченца: клинок поднят вперёд, как в боевой стойке.
+static func _minion_weapon_sword(batch: Array) -> void:
+	var grip := Color(0.26, 0.19, 0.14)
+	var steel := Color(0.76, 0.80, 0.88)
+	var trim := Color(0.62, 0.50, 0.26)
+	_b_cyl(batch, 0.026, 0.030, 0.140, Vector3(0.0, -0.030, 0.0), grip, Vector3.ZERO, 5)
+	_b_box(batch, Vector3(0.058, 0.045, 0.058), Vector3(0.0, 0.055, 0.0), trim)
+	_b_box(batch, Vector3(0.190, 0.034, 0.052), Vector3(0.0, -0.100, 0.0), trim)
+	_b_prism(batch, Vector2(0.076, 0.026), Vector2(0.050, 0.018), 0.330,
+		Vector3(0.0, -0.295, 0.006), steel, 0.34)
+	_b_cone(batch, 0.031, 0.080, Vector3(0.0, -0.495, 0.006), steel.lightened(0.15),
+		Vector3(PI, 0.0, 0.0), 5)
+
+
+## Копьё ветерана: древко держится за нижнюю треть, остриё высоко над шлемом —
+## вертикальное копьё читается сверху и с 3/4, в отличие от направленного в камеру.
+static func _minion_weapon_spear(batch: Array) -> void:
+	var wood := Color(0.36, 0.26, 0.17)
+	var steel := Color(0.74, 0.78, 0.86)
+	_b_cyl(batch, 0.020, 0.024, 1.000, Vector3(0.0, 0.250, 0.0), wood, Vector3.ZERO, 5)
+	_b_box(batch, Vector3(0.052, 0.100, 0.052), Vector3(0.0, 0.000, 0.0), Color(0.22, 0.16, 0.12))
+	_b_box(batch, Vector3(0.048, 0.060, 0.048), Vector3(0.0, 0.650, 0.0), steel.darkened(0.12))
+	_b_cone(batch, 0.046, 0.220, Vector3(0.0, 0.790, 0.0), steel, Vector3.ZERO, 5)
+	_b_cone(batch, 0.028, 0.100, Vector3(0.0, -0.290, 0.0), steel.darkened(0.20),
+		Vector3(PI, 0.0, 0.0), 5)
+	for side in [-1.0, 1.0]:
+		_b_box(batch, Vector3(0.030, 0.120, 0.018),
+			Vector3(0.042 * float(side), 0.600, 0.010), Color(0.72, 0.22, 0.16),
+			Vector3(0.0, 0.0, 0.16 * float(side)))
+
+
+## Двуручник элиты: длинный клинок, широкое перекрестье, навершие, долы.
+static func _minion_weapon_greatsword(batch: Array) -> void:
+	var grip := Color(0.22, 0.17, 0.14)
+	var steel := Color(0.72, 0.76, 0.84)
+	var trim := Color(0.58, 0.44, 0.22)
+	_b_cyl(batch, 0.030, 0.034, 0.190, Vector3(0.0, -0.040, 0.0), grip, Vector3.ZERO, 5)
+	_b_box(batch, Vector3(0.070, 0.055, 0.070), Vector3(0.0, 0.070, 0.0), trim)
+	_b_box(batch, Vector3(0.270, 0.042, 0.065), Vector3(0.0, -0.150, 0.0), trim)
+	_b_box(batch, Vector3(0.095, 0.560, 0.030), Vector3(0.0, -0.450, 0.008), steel)
+	_b_box(batch, Vector3(0.030, 0.480, 0.014), Vector3(0.0, -0.430, 0.028), steel.lightened(0.18))
+	_b_cone(batch, 0.052, 0.140, Vector3(0.0, -0.800, 0.008), steel.lightened(0.10),
+		Vector3(PI, 0.0, 0.0), 5)
 
 
 static func build_dummy(visual_root: Node3D, base_color: Color) -> Node3D:
@@ -2886,24 +3042,61 @@ static func build_dummy(visual_root: Node3D, base_color: Color) -> Node3D:
 		return null
 	if not _creep_cache.has("dummy"):
 		var body := _batch()
-		# Деревянная стойка, сноп соломы, мишень и перекладина.
-		_b_box(body, Vector3(0.16, 1.25, 0.16), Vector3(0.0, 0.55, -0.18), _shade(0.38))
-		_b_box(body, Vector3(1.0, 0.10, 0.10), Vector3(0.0, 1.08, -0.18), _shade(0.52))
-		_b_box(body, Vector3(0.44, 0.08, 0.22), Vector3(0.0, 0.04, 0.02), _shade(0.30))
-		_b_box(body, Vector3(0.50, 0.56, 0.34), Vector3(0.0, 0.62, 0.0), _shade(0.92))
-		_b_box(body, Vector3(0.54, 0.10, 0.38), Vector3(0.0, 0.47, 0.0), _shade(0.56))
+		var wood := Color(0.40, 0.27, 0.16)
+		var wood_dark := Color(0.28, 0.19, 0.11)
+		var straw := Color(0.80, 0.68, 0.36)
+		var straw_dark := Color(0.64, 0.51, 0.25)
+		var rope := Color(0.62, 0.52, 0.33)
+		var paint_red := Color(0.78, 0.24, 0.17)
+		var paint_cream := Color(0.90, 0.84, 0.68)
+		# --- основание и столб.
+		_b_bevel(body, Vector3(0.52, 0.10, 0.52), Vector3(0.0, 0.050, 0.0), wood_dark, 0.025)
+		_b_cyl(body, 0.072, 0.090, 1.30, Vector3(0.0, 0.750, -0.02), wood, Vector3.ZERO, 6)
+		# --- перекладина-плечи с наконечниками.
+		_b_box(body, Vector3(0.92, 0.085, 0.085), Vector3(0.0, 1.060, -0.02), wood)
 		for side in [-1.0, 1.0]:
-			_b_box(body, Vector3(0.10, 0.48, 0.10), Vector3(0.31 * side, 0.70, -0.05), _shade(0.72))
-			_b_cone(body, 0.06, 0.24, Vector3(0.31 * side, 1.02, -0.05), Color(0.82, 0.70, 0.38), Vector3(0.0, 0.0, 0.2 * side), 6)
-			_b_box(body, Vector3(0.08, 0.28, 0.08), Vector3(0.20 * side, 0.34, 0.02), _shade(0.40))
-		_b_torus(body, 0.19, Vector3(0.0, 0.68, 0.19), Color(0.78, 0.24, 0.18))
-		_b_torus(body, 0.11, Vector3(0.0, 0.68, 0.20), Color(0.92, 0.82, 0.58))
+			_b_box(body, Vector3(0.080, 0.115, 0.115),
+				Vector3(0.460 * float(side), 1.060, -0.02), wood_dark)
+			# соломенные «кисти» рук.
+			_b_cone(body, 0.070, 0.170,
+				Vector3(0.545 * float(side), 1.060, -0.02), straw,
+				Vector3(0.0, 0.0, -PI * 0.5 * float(side)), 5)
+		# --- сноп-туловище, обвязка и торчащая солома.
+		_b_cyl(body, 0.190, 0.245, 0.540, Vector3(0.0, 0.700, 0.02), straw, Vector3.ZERO, 8)
+		_b_cyl(body, 0.250, 0.250, 0.040, Vector3(0.0, 0.500, 0.02), rope, Vector3.ZERO, 8)
+		for i in 4:
+			var a := TAU * float(i) / 4.0 + PI * 0.25
+			_b_box(body, Vector3(0.115, 0.150, 0.045),
+				Vector3(cos(a) * 0.175, 0.445, 0.02 + sin(a) * 0.175), straw_dark,
+				Vector3(0.0, -a, 0.16))
+		# --- мишень на груди: два диска и центр.
+		_b_cyl(body, 0.200, 0.200, 0.035, Vector3(0.0, 0.745, 0.225), paint_cream,
+			Vector3(PI * 0.5, 0.0, 0.0), 8)
+		_b_cyl(body, 0.120, 0.120, 0.040, Vector3(0.0, 0.745, 0.235), paint_red,
+			Vector3(PI * 0.5, 0.0, 0.0), 6)
+		_b_box(body, Vector3(0.075, 0.075, 0.030), Vector3(0.0, 0.745, 0.252), paint_cream)
+		# --- верёвки: два креста на груди и обмотка перекладины.
+		for side in [-1.0, 1.0]:
+			_b_box(body, Vector3(0.030, 0.480, 0.030),
+				Vector3(0.145 * float(side), 0.815, 0.185), rope, Vector3(0.0, 0.0, 0.28 * float(side)))
+			_b_box(body, Vector3(0.040, 0.180, 0.040),
+				Vector3(0.360 * float(side), 1.060, 0.015), rope)
+		# --- соломенная голова с обвязкой и хохолком.
+		_b_sphere(body, 0.135, Vector3(0.0, 1.185, 0.0), straw, 5)
+		_b_box(body, Vector3(0.260, 0.035, 0.250), Vector3(0.0, 1.135, 0.0), rope)
+		_b_cone(body, 0.085, 0.220, Vector3(0.0, 1.360, -0.01), straw_dark, Vector3.ZERO, 5)
+		# --- подкосы у основания (держат столб).
+		for side in [-1.0, 1.0]:
+			_b_box(body, Vector3(0.055, 0.360, 0.055),
+				Vector3(0.200 * float(side), 0.190, -0.02), wood_dark,
+				Vector3(0.0, 0.0, -0.42 * float(side)))
 		_creep_cache["dummy"] = _commit(body)
 	var root := Node3D.new()
 	root.name = "Silhouette"
 	visual_root.add_child(root)
 	var pivot := _pivot(root, "BodyPivot", Vector3(0.0, 0.55, 0.0))
-	_mesh_node(pivot, "Body", _creep_cache["dummy"], Vector3(0.0, -0.55, 0.0), tint_material(base_color, true))
+	# Манекен — учебный проп: дерево/солома/краска заданы абсолютно.
+	_mesh_node(pivot, "Body", _creep_cache["dummy"], Vector3(0.0, -0.55, 0.0), _abs_material())
 	return root
 
 
@@ -3476,40 +3669,67 @@ static func build_tower(visual_root: Node3D, body_color: Color) -> void:
 		return
 	if not _tower_cache.has("body"):
 		var body := _batch()
-		# Постамент-алтарь: ступени, плиты, контрфорсы.
-		_b_cyl(body, 1.12, 1.34, 0.50, Vector3(0.0, 0.25, 0.0), _shade(0.34), Vector3.ZERO, 10)
-		_b_cyl(body, 0.94, 1.10, 0.18, Vector3(0.0, 0.58, 0.0), _shade(0.50), Vector3.ZERO, 10)
-		_b_box(body, Vector3(1.50, 0.18, 1.50), Vector3(0.0, 0.76, 0.0), _shade(0.62))
-		# Обелиск (4 грани) и верхние плиты.
-		_b_cyl(body, 0.48, 0.72, 1.62, Vector3(0.0, 1.67, 0.0), _shade(0.86), Vector3.ZERO, 4)
-		_b_box(body, Vector3(1.02, 0.16, 1.02), Vector3(0.0, 2.54, 0.0), _shade(0.58))
-		_b_box(body, Vector3(1.22, 0.20, 1.22), Vector3(0.0, 2.70, 0.0), _shade(0.72))
-		_b_box(body, Vector3(0.94, 0.14, 0.94), Vector3(0.0, 2.86, 0.0), _shade(0.48))
-		# Контрфорсы с четырёх сторон + мох у основания.
+		# --- ступенчатое основание с четырьмя контрфорсами.
+		_b_cyl(body, 1.34, 1.44, 0.26, Vector3(0.0, 0.13, 0.0), _shade(0.34), Vector3.ZERO, 8)
+		_b_cyl(body, 1.12, 1.24, 0.20, Vector3(0.0, 0.36, 0.0), _shade(0.48), Vector3.ZERO, 8)
+		_b_bevel(body, Vector3(1.66, 0.16, 1.66), Vector3(0.0, 0.54, 0.0), _shade(0.60), 0.05)
+		for i in 4:
+			var a := TAU * float(i) / 4.0 + PI * 0.25
+			var px := sin(a) * 0.60
+			var pz := cos(a) * 0.60
+			_b_bevel(body, Vector3(0.34, 0.44, 0.30), Vector3(px, 0.34, pz),
+				_shade(0.66), 0.05, Vector3(0.0, a, 0.0))
+			_b_box(body, Vector3(0.38, 0.10, 0.34), Vector3(px, 0.60, pz),
+				_shade(0.88), Vector3(0.0, a, 0.0))
+			# Мох у подножия.
+			_b_box(body, Vector3(0.22, 0.09, 0.16), Vector3(px * 1.10, 0.62, pz * 1.10), MOSS,
+				Vector3(0.0, a, 0.0))
+		# --- гранёный ствол: шестигранник, четыре пилястра, три пояса.
+		_b_cyl(body, 0.56, 0.78, 1.90, Vector3(0.0, 1.56, 0.0), _shade(0.84), Vector3.ZERO, 6)
 		for i in 4:
 			var a := TAU * float(i) / 4.0
-			var px := sin(a) * 0.62
-			var pz := cos(a) * 0.62
-			_b_box(body, Vector3(0.26, 1.10, 0.22), Vector3(px, 1.30, pz), _shade(0.72), Vector3(0.0, a, 0.0))
-			_b_box(body, Vector3(0.30, 0.16, 0.26), Vector3(px, 1.92, pz), _shade(0.90), Vector3(0.0, a, 0.0))
-			_b_box(body, Vector3(0.20, 0.10, 0.16), Vector3(px * 1.05, 0.66, pz * 1.05), MOSS, Vector3(0.0, a, 0.0))
-			_b_box(body, Vector3(0.10, 0.06, 0.12), Vector3(px * 1.08 + 0.10, 0.72, pz * 1.08), MOSS_LIGHT, Vector3(0.0, a, 0.0))
-		# Резные руны и тёмные швы на гранях.
+			var px := sin(a) * 0.64
+			var pz := cos(a) * 0.64
+			_b_bevel(body, Vector3(0.24, 1.44, 0.18), Vector3(px, 1.52, pz),
+				_shade(0.70), 0.04, Vector3(0.0, a + PI * 0.5, 0.0))
+		for y in [1.10, 1.58, 2.06]:
+			_b_cyl(body, 0.70, 0.70, 0.08, Vector3(0.0, y, 0.0), _shade(0.58), Vector3.ZERO, 6)
+		# Резные руны на южной грани (камера смотрит с +Z).
 		for i in 3:
-			_b_box(body, Vector3(0.06, 0.34, 0.02), Vector3(-0.16 + 0.16 * float(i), 1.70, 0.66 - 0.10 * float(i)), _shade(0.35))
-		_b_box(body, Vector3(0.36, 0.06, 0.02), Vector3(0.0, 1.34, 0.74), _shade(0.30))
-		_b_box(body, Vector3(0.24, 0.04, 0.04), Vector3(0.0, 2.66, 0.62), _shade(0.86))
+			_b_box(body, Vector3(0.05, 0.22, 0.02), Vector3(-0.14 + 0.14 * float(i), 1.52, 0.70),
+				_shade(0.30))
+		# --- капитель: раструб, карниз, четыре зубца.
+		_b_cyl(body, 0.96, 0.62, 0.26, Vector3(0.0, 2.44, 0.0), _shade(0.72), Vector3.ZERO, 6)
+		_b_cyl(body, 0.98, 0.98, 0.12, Vector3(0.0, 2.63, 0.0), _shade(0.90), Vector3.ZERO, 8)
+		for i in 4:
+			var a := TAU * float(i) / 4.0 + PI * 0.25
+			var px := sin(a) * 0.72
+			var pz := cos(a) * 0.72
+			_b_bevel(body, Vector3(0.30, 0.26, 0.28), Vector3(px, 2.82, pz),
+				_shade(0.82), 0.04, Vector3(0.0, a, 0.0))
+			_b_box(body, Vector3(0.34, 0.07, 0.32), Vector3(px, 2.96, pz),
+				_shade(0.96), Vector3(0.0, a, 0.0))
 		_tower_cache["body"] = _commit(body)
 	if not _tower_cache.has("crystal"):
 		var crystal := _batch()
-		_b_sphere(crystal, 0.45, Vector3.ZERO, Color(1.0, 1.0, 1.0), 10)
+		# Огранённый кристалл: две шестигранные пирамиды и поясок.
+		_b_cone(crystal, 0.355, 0.500, Vector3(0.0, 0.330, 0.0), Color(1.0, 1.0, 1.0), Vector3.ZERO, 6)
+		_b_cone(crystal, 0.355, 0.460, Vector3(0.0, -0.260, 0.0), Color(0.88, 0.88, 0.94),
+			Vector3(PI, 0.0, 0.0), 6)
+		_b_cyl(crystal, 0.360, 0.360, 0.180, Vector3(0.0, 0.0, 0.0), Color(0.78, 0.78, 0.86),
+			Vector3.ZERO, 6)
 		_tower_cache["crystal"] = _commit(crystal)
 	if not _tower_cache.has("orbit"):
 		var orbit := _batch()
-		_b_torus(orbit, 0.9, Vector3.ZERO, Color(1.0, 1.0, 1.0))
+		# Два кольца вокруг кристалла + три осколка.
+		_add_mesh(orbit, _ring_mesh(0.800, 0.030, 12, 4), _tf(Vector3.ZERO), Color.WHITE)
+		_add_mesh(orbit, _ring_mesh(0.580, 0.022, 10, 4),
+			_tf(Vector3(0.0, 0.300, 0.0), Vector3(0.55, 0.0, 0.22)), Color.WHITE)
 		for i in 3:
 			var angle := TAU * float(i) / 3.0
-			_b_box(orbit, Vector3(0.15, 0.15, 0.15), Vector3(cos(angle) * 0.9, 0.0, sin(angle) * 0.9), Color(1.0, 1.0, 1.0), Vector3(0.0, angle, 0.0))
+			_b_box(orbit, Vector3(0.150, 0.110, 0.150),
+				Vector3(cos(angle) * 0.800, 0.0, sin(angle) * 0.800), Color.WHITE,
+				Vector3(0.0, angle, 0.0))
 		_tower_cache["orbit"] = _commit(orbit)
 
 	var root := Node3D.new()
@@ -3520,5 +3740,5 @@ static func build_tower(visual_root: Node3D, body_color: Color) -> void:
 	var crystal_pivot := _pivot(root, "CrystalPivot", Vector3(0.0, 3.1, 0.0))
 	_mesh_node(crystal_pivot, "Crystal", _tower_cache["crystal"], Vector3.ZERO, glow_material(body_color.lightened(0.45)), false)
 
-	var orbit := _pivot(root, "Orbit", Vector3(0.0, 2.35, 0.0))
+	var orbit := _pivot(root, "Orbit", Vector3(0.0, 3.14, 0.0))
 	_mesh_node(orbit, "OrbitMesh", _tower_cache["orbit"], Vector3.ZERO, glow_material(body_color.darkened(0.05)), false)
