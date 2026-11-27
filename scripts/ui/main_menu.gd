@@ -8,7 +8,7 @@ const KEYART_PATHS := [
 	"res://assets/ui/menu_keyart.webp",
 ]
 
-var _portrait: TextureRect
+var _portrait: HeroPortrait
 var _portrait_holder: Control
 var _portrait_glow: TextureRect
 var _title_glow: TextureRect
@@ -159,11 +159,10 @@ func _build_portrait(box: VBoxContainer) -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_holder.add_child(frame)
 
-	_portrait = TextureRect.new()
+	_portrait = HeroPortrait.new()
 	_portrait.position = Vector2(122.0, 6.0)
 	_portrait.size = Vector2(116.0, 116.0)
-	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_portrait.custom_minimum_size = Vector2(116.0, 116.0)
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_holder.add_child(_portrait)
 	_update_portrait()
@@ -394,9 +393,9 @@ func _texture_layer(tex: Texture2D) -> TextureRect:
 # --- ПОРТРЕТ / ЗАХВАТ --------------------------------------------------------
 
 func _update_portrait() -> void:
-	var texture := Portraits.for_hero(Game.selected_hero_id)
-	_portrait.texture = texture
-	_portrait.visible = texture != null
+	if _portrait != null:
+		_portrait.visible = true
+		_portrait.setup(Game.selected_hero_id, Game.skin_index)
 
 
 func _capture(path: String) -> void:

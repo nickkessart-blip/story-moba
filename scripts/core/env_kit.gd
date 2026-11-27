@@ -613,16 +613,13 @@ static func tree_mesh() -> ArrayMesh:
 		var root_basis := Basis(Vector3.UP, ang) * Basis(Vector3.BACK, deg_to_rad(58.0))
 		parts.append([cylinder(0.03, 0.15, 0.85, 4),
 			Transform3D(root_basis, Vector3(cos(ang) * 0.20, 0.30, sin(ang) * 0.20))])
-	# Ветви на разной высоте, с развилками.
-	for i in 6:
-		var ang := TAU * float(i) / 6.0 + 0.35
-		var tilt := deg_to_rad(-38.0 - float(i % 2) * 16.0 - float(i % 3) * 5.0)
-		var branch_basis := Basis(Vector3.UP, ang) * Basis(Vector3.RIGHT, tilt)
-		var offset := Vector3(cos(ang) * 0.28, 2.15 + float(i % 3) * 0.52, sin(ang) * 0.28)
-		parts.append([cylinder(0.02, 0.085, 1.55, 5), Transform3D(branch_basis, offset)])
-		var twig_basis := Basis(Vector3.UP, ang + 0.7) * Basis(Vector3.RIGHT, tilt - 0.32)
-		parts.append([cylinder(0.01, 0.04, 0.85, 4),
-			Transform3D(twig_basis, offset + Vector3(cos(ang) * 0.55, 0.32, sin(ang) * 0.55))])
+	# Короткие ветви спрятаны внутри кроны: длинные тёмные цилиндры сверху
+	# читались как чёрные доски над деревьями.
+	for i in 2:
+		var ang := TAU * float(i) / 2.0 + 0.7
+		var branch_basis := Basis(Vector3.UP, ang) * Basis(Vector3.RIGHT, 0.9)
+		parts.append([cylinder(0.02, 0.07, 0.62, 5),
+			Transform3D(branch_basis, Vector3(cos(ang) * 0.18, 2.55, sin(ang) * 0.18))])
 	var mesh := _merge(parts) as ArrayMesh
 	_meshes["tree"] = mesh
 	return mesh
@@ -942,6 +939,8 @@ static func _multi(parent: Node3D, node_name: String, mesh: Mesh, mat: Material,
 	node.multimesh = mm
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if OS.get_environment("QA_HIDE_ALL") == "1" or node_name in OS.get_environment("QA_HIDE").split(","):
+		node.visible = false
 	parent.add_child(node)
 	return node
 
@@ -1027,7 +1026,7 @@ static func _ruin_dressing(root: Node3D, profile: String, rng: RandomNumberGener
 			basis.scaled(Vector3(rng.randf_range(0.80, 1.50), 1.0, rng.randf_range(0.75, 1.35))),
 			Vector3(cos(ang) * rr, 0.055, sin(ang) * rr)
 		))
-		var g := rng.randf_range(0.48, 0.78)
+		var g := rng.randf_range(0.72, 0.98)
 		plate_colors.append(Color(g, g * 0.99, g * 0.92))
 	if walls:
 		for i in 10:
@@ -1075,7 +1074,7 @@ static func _ruin_dressing(root: Node3D, profile: String, rng: RandomNumberGener
 			))
 			var gc2 := rng.randf_range(0.10, 0.20)
 			plate_colors.append(Color(gc2, gc2, gc2 * 1.02))
-	_multi(root, "StonePlates", wall_plate_mesh(), wall_material(profile), plates, plate_colors)
+	_multi(root, "StonePlates", wall_plate_mesh(), plaza_material(profile), plates, plate_colors)
 
 	var moss: Array = []
 	var moss_colors: Array = []

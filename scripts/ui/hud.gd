@@ -135,15 +135,19 @@ func _ready() -> void:
 		var icon := TextureRect.new()
 		if player != null and i < player.abilities.size():
 			var ability := player.abilities[i]
-			icon.texture = AbilityIcons.for_type(ability.def.cast_type)
+			var icon_hero := Game.selected_hero_id
+			if player.hero_def != null:
+				icon_hero = String(player.hero_def.id)
+			icon.texture = AbilityIcons.for_ability(icon_hero, i, ability.def.cast_type)
 			icon.modulate = ability.def.color
-		icon.position = Vector2(14, 12)
-		icon.size = Vector2(28, 28)
+		icon.position = Vector2(10, 8)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.stretch_mode = TextureRect.STRETCH_SCALE
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.visible = icon.texture != null
+		icon.z_index = 5
 		panel.add_child(icon)
+		icon.size = Vector2(36, 36)
 
 		var symbol := Label.new()
 		symbol.text = _glyph(i)
