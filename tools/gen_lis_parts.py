@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Лис — человеческий low-poly герой из частей для Blockbench (.bbmodel).
+"""Лис — стилизованный low-poly герой из частей для Blockbench (.bbmodel).
+
+Beauty-pass: сглаженные нормали (smooth=True у cloth/skin/hair-элементов),
+плотнее кольца, одежда оболочками, лисья полумаска с прорезями для глаз,
+взъерошенные пряди и более насыщенный атлас.
 
 Генерирует:
   assets_src/models/heroes/lis_parts.bbmodel   (встроенный painted-атлас 512)
   assets_src/models/heroes/lis_atlas.png       (атлас отдельным файлом для ревью)
 
-Конвенции рига (origin абсолютные, 16 u = 1 м, лицо в +Z, рост 28.8 u):
+Конвенции рига (origin абсолютные, 16 u = 1 м, лицо в +Z, рост ~29 u):
   BodyPivot [0,14.4,0]; Head [0,25.2,0]; CloakPivot [0,22.72,-2.24];
   ArmL/R [±4.8,23.52,0] > ElbowL/R [±4.8,19.04,0] > WeaponL/R [±4.8,13.92,0.4];
   LegL/R [±2.4,14.4,0] > KneeL/R [±2.4,8.0,0.16] > FootL/R [±2.4,1.6,0.32].
 
-Геометрия — замкнутые меши (loft/фаски), один element на группу, UV в
-единицах resolution (512). Проверка: python tools/bb_audit.py heroes/lis_parts.bbmodel
+Геометрия — замкнутые меши (loft/фаски/оболочки), UV в единицах resolution
+(512). Проверка: python tools/bb_audit.py assets_src/models/heroes/lis_parts.bbmodel
 """
 
 from __future__ import annotations
@@ -31,6 +35,8 @@ U = 512          # resolution проекта и сторона атласа
 CELL = 128       # ячейка атласа
 TAU = math.tau
 D2R = math.pi / 180.0
+PH10 = math.radians(18.0)     # фаза колец торса/головы: вершина ровно по центру +Z
+PH8 = math.radians(22.5)      # фаза колец конечностей: ровные передний/задний фасеты
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_DIR = os.path.join(ROOT, "assets_src", "models", "heroes")
@@ -46,22 +52,22 @@ random.seed(20261127)
 
 # name -> (cell col, row, base rgb, style)
 REGIONS = {
-    "orange":    (0, 0, (214, 104, 36), "cloth"),
-    "orange_lt": (1, 0, (234, 138, 62), "cloth"),
-    "orange_dk": (2, 0, (166, 68, 22), "cloth"),
-    "navy":      (3, 0, (37, 51, 92), "cloth"),
-    "navy_dk":   (0, 1, (22, 30, 58), "cloth"),
-    "cream":     (1, 1, (225, 213, 187), "cloth"),
-    "skin":      (2, 1, (231, 175, 129), "skin"),
-    "blonde":    (3, 1, (227, 186, 84), "hair"),
-    "mask":      (0, 2, (241, 237, 226), "skin"),
-    "red":       (1, 2, (188, 54, 40), "cloth"),
-    "steel":     (2, 2, (170, 178, 188), "metal"),
-    "dark":      (3, 2, (31, 29, 35), "flat"),
-    "leather":   (0, 3, (87, 55, 36), "cloth"),
-    "eye":       (1, 3, (76, 158, 210), "eye"),
-    "mask_red":  (2, 3, (199, 71, 45), "cloth"),
-    "hair_dk":   (3, 3, (186, 145, 57), "hair"),
+    "orange":    (0, 0, (238, 118, 42), "cloth"),
+    "orange_lt": (1, 0, (250, 158, 74), "cloth"),
+    "orange_dk": (2, 0, (184, 77, 27), "cloth"),
+    "navy":      (3, 0, (46, 61, 110), "cloth"),
+    "navy_dk":   (0, 1, (27, 37, 72), "cloth"),
+    "cream":     (1, 1, (233, 219, 190), "cloth"),
+    "skin":      (2, 1, (228, 160, 108), "skin"),
+    "blonde":    (3, 1, (246, 192, 68), "hair"),
+    "mask":      (0, 2, (248, 232, 198), "skin"),
+    "red":       (1, 2, (194, 61, 45), "cloth"),
+    "steel":     (2, 2, (176, 184, 194), "metal"),
+    "dark":      (3, 2, (34, 32, 38), "flat"),
+    "leather":   (0, 3, (92, 60, 40), "cloth"),
+    "eye":       (1, 3, (226, 160, 58), "eye"),
+    "mask_red":  (2, 3, (205, 78, 50), "cloth"),
+    "hair_dk":   (3, 3, (200, 150, 52), "hair"),
 }
 
 
@@ -77,8 +83,7 @@ def _gradient(base: tuple[int, int, int], top: float, bottom: float) -> Image.Im
 
 def _grain(strength: float, scale: int = 2) -> Image.Image:
     small = Image.effect_noise((CELL // scale, CELL // scale), 34).convert("L")
-    small = small.resize((CELL, CELL), Image.BICUBIC)
-    return small
+    return small.resize((CELL, CELL), Image.BICUBIC)
 
 
 def _cc0_overlay(filename: str, cell: tuple[int, int], strength: float) -> Image.Image | None:
@@ -90,10 +95,68 @@ def _cc0_overlay(filename: str, cell: tuple[int, int], strength: float) -> Image
     # стабильный кроп по ячейке: без случайности, чтобы атлас воспроизводился
     x = (cell[0] * 197) % max(w - CELL, 1)
     y = (cell[1] * 241) % max(h - CELL, 1)
-    crop = src.crop((x, y, x + CELL, y + CELL)).filter(ImageFilter.GaussianBlur(0.6))
+    crop = src.crop((x, y, x + CELL, y + CELL)).filter(ImageFilter.GaussianBlur(0.7))
     mean = ImageStat.Stat(crop).mean[0]
-    crop = crop.point(lambda v: max(0, min(255, int(128 + (v - mean) * strength * 2.4))))
-    return crop
+    return crop.point(lambda v: max(0, min(255, int(128 + (v - mean) * strength * 2.2))))
+
+
+def _soft_blobs(rnd: random.Random, strength: float) -> Image.Image:
+    layer = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for _ in range(3):
+        x = rnd.randint(-22, CELL + 22)
+        y = rnd.randint(-16, CELL + 16)
+        r = rnd.randint(30, 70)
+        light = rnd.random() > 0.5
+        a = int(255 * strength)
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, a) if light else (0, 0, 0, a))
+    return layer.filter(ImageFilter.GaussianBlur(16))
+
+
+def _cloth_seams(rnd: random.Random) -> Image.Image:
+    # Один едва заметный шов у правого края ячейки: при per-face UV он читается
+    # как аккуратная строчка, но не превращает каждую грань в клетку.
+    layer = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    y = rnd.randint(0, 8)
+    while y < CELL:
+        d.line((118, y, 118, min(CELL, y + 7)), fill=(42, 30, 20, 13), width=1)
+        y += 15
+    return layer.filter(ImageFilter.GaussianBlur(0.55))
+
+
+def _hair_strands(rnd: random.Random) -> Image.Image:
+    layer = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for _ in range(22):
+        x = rnd.randint(3, CELL - 3)
+        y0 = rnd.randint(-8, 40)
+        y1 = min(CELL + 8, y0 + rnd.randint(45, 120))
+        bright = rnd.random() > 0.42
+        col = (255, 246, 210, 26) if bright else (92, 60, 18, 20)
+        d.line((x, y0, x + rnd.randint(-2, 2), y1), fill=col, width=rnd.randint(1, 2))
+    return layer.filter(ImageFilter.GaussianBlur(0.5))
+
+
+def _metal_streaks(rnd: random.Random) -> Image.Image:
+    layer = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for _ in range(9):
+        y = rnd.randint(4, CELL - 4)
+        d.line((0, y, CELL, y + rnd.randint(-2, 2)),
+               fill=(255, 255, 255, 22) if rnd.random() > 0.45 else (20, 24, 30, 24),
+               width=rnd.randint(1, 3))
+    return layer.filter(ImageFilter.GaussianBlur(0.8))
+
+
+def _eye_cell(base: tuple[int, int, int]) -> Image.Image:
+    cell = _gradient(base, 1.16, 0.74).convert("RGBA")
+    d = ImageDraw.Draw(cell)
+    # тёмный лимб + мягкий блик — читается как радужка в прорези маски
+    d.ellipse((9, 9, CELL - 9, CELL - 9), outline=(38, 28, 18, 95), width=5)
+    d.ellipse((18, 18, CELL - 18, CELL - 18), outline=(250, 244, 226, 40), width=2)
+    d.ellipse((34, 28, 62, 52), fill=(255, 252, 238, 120))
+    return cell.filter(ImageFilter.GaussianBlur(0.9))
 
 
 def build_atlas() -> Image.Image:
@@ -102,50 +165,46 @@ def build_atlas() -> Image.Image:
         if style == "flat":
             cell = Image.new("RGB", (CELL, CELL), base)
         elif style == "metal":
-            cell = _gradient(base, 1.10, 0.78)
+            cell = _gradient(base, 1.10, 0.84)
         elif style == "hair":
-            cell = _gradient(base, 1.14, 0.82)
+            cell = _gradient(base, 1.10, 0.90)
         elif style == "skin":
-            cell = _gradient(base, 1.06, 0.88)
+            cell = _gradient(base, 1.015, 0.985)
         elif style == "eye":
-            cell = _gradient(base, 1.06, 0.80)
+            cell = _eye_cell(base)
         else:
-            cell = _gradient(base, 1.09, 0.84)
+            cell = _gradient(base, 1.028, 0.968)
 
-        # ручные мазки: пара мягких полос света/тени
-        strokes = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
-        d = ImageDraw.Draw(strokes)
-        rnd = random.Random(hash(name) & 0xFFFF)
-        for _ in range(5):
-            x0 = rnd.randint(-20, CELL)
-            y0 = rnd.randint(0, CELL)
-            ln = rnd.randint(24, 90)
-            ang = rnd.uniform(-0.5, 0.5)
-            x1 = x0 + math.cos(ang) * ln
-            y1 = y0 + math.sin(ang) * ln
-            light = rnd.random() > 0.45
-            col = (255, 255, 255, 16) if light else (0, 0, 0, 18)
-            d.line((x0, y0, x1, y1), fill=col, width=rnd.randint(3, 9))
-        strokes = strokes.filter(ImageFilter.GaussianBlur(2.6))
-        cell = Image.alpha_composite(cell.convert("RGBA"), strokes).convert("RGB")
+        rnd = random.Random((hash(name) & 0xFFFF) ^ 0x5A17)
 
-        noise = _grain(1.0).point(lambda v: int(128 + (v - 128) * 0.12))
+        if style == "cloth":
+            cell = Image.alpha_composite(cell.convert("RGBA"), _soft_blobs(rnd, 0.045)).convert("RGB")
+            cell = Image.alpha_composite(cell.convert("RGBA"), _cloth_seams(rnd)).convert("RGB")
+        elif style == "hair":
+            cell = Image.alpha_composite(cell.convert("RGBA"), _hair_strands(rnd)).convert("RGB")
+        elif style == "metal":
+            cell = Image.alpha_composite(cell.convert("RGBA"), _metal_streaks(rnd)).convert("RGB")
+        elif style == "skin":
+            cell = Image.alpha_composite(cell.convert("RGBA"), _soft_blobs(rnd, 0.035)).convert("RGB")
+
+        cell = cell.convert("RGB")
+        noise = _grain(1.0).point(lambda v: int(128 + (v - 128) * 0.06))
         cell = ImageChops.overlay(cell, noise.convert("RGB"))
 
-        if name in ("orange", "orange_lt", "orange_dk", "red", "cream"):
-            cc = _cc0_overlay("leather_008.png", (cx, cy), 0.16)
+        if name in ("orange", "orange_lt", "orange_dk", "red", "mask_red", "cream"):
+            cc = _cc0_overlay("leather_008.png", (cx, cy), 0.10)
             if cc is not None:
-                cell = Image.blend(cell, ImageChops.overlay(cell, cc.convert("RGB")), 0.28)
-        elif name in ("navy", "navy_dk", "dark", "leather"):
-            cc = _cc0_overlay("leather_008.png", (cx, cy), 0.12)
+                cell = Image.blend(cell, ImageChops.overlay(cell, cc.convert("RGB")), 0.14)
+        elif name in ("navy", "navy_dk", "leather"):
+            cc = _cc0_overlay("leather_008.png", (cx, cy), 0.08)
             if cc is not None:
-                cell = Image.blend(cell, ImageChops.overlay(cell, cc.convert("RGB")), 0.20)
-        elif name in ("steel",):
-            cc = _cc0_overlay("stone_rock030.png", (cx, cy), 0.24)
+                cell = Image.blend(cell, ImageChops.overlay(cell, cc.convert("RGB")), 0.10)
+        elif name == "steel":
+            cc = _cc0_overlay("metal_plates006.png", (cx, cy), 0.20)
             if cc is not None:
                 cell = ImageChops.overlay(cell, cc.convert("RGB"))
 
-        atlas.paste(cell, (cx * CELL, cy * CELL))
+        atlas.paste(cell.convert("RGB"), (cx * CELL, cy * CELL))
     return atlas
 
 
@@ -164,6 +223,7 @@ class Solid:
         self.name = name
         self.v: list[tuple[float, float, float]] = []
         self.f: list[tuple[tuple[int, ...], str]] = []
+        self.smooth = True
 
     def vert(self, p) -> int:
         self.v.append((round(float(p[0]), 4), round(float(p[1]), 4), round(float(p[2]), 4)))
@@ -189,6 +249,7 @@ class Solid:
             x, z = x * cy_ + z * sy_, -x * sy_ + z * cy_
             out.vert((x + trans[0], y + trans[1], z + trans[2]))
         out.f = list(self.f)
+        out.smooth = self.smooth
         return out
 
 
@@ -203,6 +264,18 @@ def ring(cx, cy, cz, rx, rz, n=12, p=0.62, phase=0.0):
     return pts
 
 
+def arc(cx, cy, cz, rx, rz, a0, a1, n=6, p=0.72):
+    """Незамкнутая дуга (n+1 точка) в плоскости XZ, углы в градусах."""
+    pts = []
+    for j in range(n + 1):
+        a = (a0 + (a1 - a0) * j / n) * D2R
+        c, s = math.cos(a), math.sin(a)
+        x = sgn(c) * abs(c) ** p * rx
+        z = sgn(s) * abs(s) ** p * rz
+        pts.append((cx + x, cy, cz + z))
+    return pts
+
+
 def centroid(pts):
     return (sum(p[0] for p in pts) / len(pts),
             sum(p[1] for p in pts) / len(pts),
@@ -210,11 +283,10 @@ def centroid(pts):
 
 
 def loft(solid: Solid, rings, region_fn, cap_region: str | None = None) -> None:
-    """Сшивает кольца снизу вверх; грани ориентированы наружу, торцы закрыты."""
+    """Сшивает кольца снизу вверх; торцы закрыты веером (для выпуклых колец)."""
     n = len(rings[0])
     if cap_region is None:
         cap_region = region_fn(0, 0) if callable(region_fn) else region_fn
-    # Приводим порядок колец к «снизу вверх», чтобы торцы были согласованы.
     segs = len(rings) - 1
     if centroid(rings[-1])[1] < centroid(rings[0])[1]:
         rings = list(reversed(rings))
@@ -227,13 +299,183 @@ def loft(solid: Solid, rings, region_fn, cap_region: str | None = None) -> None:
             j2 = (j + 1) % n
             reg = region_fn(k, j) if callable(region_fn) else region_fn
             solid.face([idx[k][j], idx[k + 1][j], idx[k + 1][j2], idx[k][j2]], reg)
-    # нижний торец смотрит вниз, верхний — вверх
     c = solid.vert(centroid(rings[0]))
     for j in range(n):
         solid.face([c, idx[0][j], idx[0][(j + 1) % n]], cap_region)
     c = solid.vert(centroid(rings[-1]))
     for j in range(n):
         solid.face([c, idx[-1][(j + 1) % n], idx[-1][j]], cap_region)
+
+
+def band(solid: Solid, levels, region, n=6, p=0.72, thick=0.12,
+         inner=None, rim=None) -> None:
+    """Изогнутая пластина с толщиной (маска, накидка, канты).
+
+    levels: [(y, a0, a1, rx, rz, cz), ...] снизу вверх.
+    Строит внешнюю и внутреннюю поверхности + боковые/торцевые рёбра; обход
+    выправляется в finalize(), поэтому здесь важна только топология.
+    """
+    inner = inner or region
+    rim = rim or region
+    outer: list[list[int]] = []
+    inside: list[list[int]] = []
+    for (y, a0, a1, rx, rz, cz) in levels:
+        o = arc(0.0, y, cz, rx, rz, a0, a1, n, p)
+        rs = max(0.42, 1.0 - thick / max(rx, rz, 1e-6))
+        i = arc(0.0, y, cz, rx * rs, rz * rs, a0, a1, n, p)
+        outer.append([solid.vert(q) for q in o])
+        inside.append([solid.vert(q) for q in i])
+
+    def rg(r, k, j):
+        return r(k, j) if callable(r) else r
+
+    for k in range(len(levels) - 1):
+        for j in range(n):
+            solid.face([outer[k][j], outer[k + 1][j],
+                        outer[k + 1][j + 1], outer[k][j + 1]], rg(region, k, j))
+            solid.face([inside[k][j + 1], inside[k + 1][j + 1],
+                        inside[k + 1][j], inside[k][j]], rg(inner, k, j))
+    for k in range(len(levels) - 1):
+        solid.face([outer[k][0], inside[k][0], inside[k + 1][0], outer[k + 1][0]],
+                   rg(rim, k, 0))
+        solid.face([outer[k + 1][n], inside[k + 1][n], inside[k][n], outer[k][n]],
+                   rg(rim, k, n))
+    for j in range(n):
+        solid.face([outer[0][j + 1], inside[0][j + 1], inside[0][j], outer[0][j]],
+                   rg(rim, 0, j))
+        solid.face([outer[-1][j], inside[-1][j], inside[-1][j + 1], outer[-1][j + 1]],
+                   rg(rim, len(levels) - 2, j))
+
+
+def face_plate(solid: Solid, cols, rows, holes, region_fn, thick=0.12, cz=0.14,
+               rim="mask", hole_rim="mask") -> None:
+    """Маска-пластина с настоящими прорезями: сетка по дуге, без ячеек-глаз."""
+    outer: list[list[int]] = []
+    inside: list[list[int]] = []
+    for (y, rx, rz) in rows:
+        o_row: list[int] = []
+        i_row: list[int] = []
+        srx, srz = max(0.05, rx - thick), max(0.05, rz - thick)
+        for a in cols:
+            ar = a * D2R
+            c, s = math.cos(ar), math.sin(ar)
+            x = sgn(c) * abs(c) ** 0.72
+            z = sgn(s) * abs(s) ** 0.72
+            o_row.append(solid.vert((x * rx, y, cz + z * rz)))
+            i_row.append(solid.vert((x * srx, y, cz + z * srz)))
+        outer.append(o_row)
+        inside.append(i_row)
+
+    nr, nc = len(rows) - 1, len(cols) - 1
+    keep = [[True] * nc for _ in range(nr)]
+    for (k, j) in holes:
+        keep[k][j] = False
+
+    for k in range(nr):
+        for j in range(nc):
+            if not keep[k][j]:
+                continue
+            reg = region_fn(k, j) if callable(region_fn) else region_fn
+            solid.face([outer[k][j], outer[k + 1][j],
+                        outer[k + 1][j + 1], outer[k][j + 1]], reg)
+            solid.face([inside[k][j + 1], inside[k + 1][j + 1],
+                        inside[k + 1][j], inside[k][j]], "mask")
+
+    # Рёбра, встречающиеся один раз, — это контур пластины и прорезей.
+    hole_set = set(holes)
+    edges: dict = {}
+    for k in range(nr):
+        for j in range(nc):
+            if not keep[k][j]:
+                continue
+            cycle = ((k, j), (k + 1, j), (k + 1, j + 1), (k, j + 1))
+            neigh = ((k, j - 1), (k + 1, j), (k, j + 1), (k - 1, j))
+            for a, b, cell in zip(cycle, cycle[1:] + cycle[:1], neigh):
+                key = (a, b) if a < b else (b, a)
+                edges.setdefault(key, []).append((a, b, cell))
+    for lst in edges.values():
+        if len(lst) != 1:
+            continue
+        a, b, cell = lst[0]
+        reg = hole_rim if cell in hole_set else rim
+        solid.face([outer[a[0]][a[1]], outer[b[0]][b[1]],
+                    inside[b[0]][b[1]], inside[a[0]][a[1]]], reg)
+
+
+def frame(axis):
+    ax, ay, az = axis
+    ln = math.sqrt(ax * ax + ay * ay + az * az)
+    if ln < 1e-8:
+        return (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
+    ax, ay, az = ax / ln, ay / ln, az / ln
+    if abs(ay) < 0.86:
+        rx, ry, rz = 0.0, 1.0, 0.0
+    else:
+        rx, ry, rz = 0.0, 0.0, 1.0
+    ux = ry * az - rz * ay
+    uy = rz * ax - rx * az
+    uz = rx * ay - ry * ax
+    ul = math.sqrt(ux * ux + uy * uy + uz * uz) or 1.0
+    ux, uy, uz = ux / ul, uy / ul, uz / ul
+    vx = ay * uz - az * uy
+    vy = az * ux - ax * uz
+    vz = ax * uy - ay * ux
+    return (ux, uy, uz), (vx, vy, vz)
+
+
+def bar(solid: Solid, p0, p1, w, d, region) -> None:
+    """Брусок между двумя точками: пальцы, ремни, брови, завязки."""
+    dx, dy, dz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+    if abs(dx) + abs(dy) + abs(dz) < 1e-6:
+        return
+    u, v = frame((dx, dy, dz))
+    corners = []
+    for p in (p0, p1):
+        for su, sv in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+            corners.append((p[0] + u[0] * w * 0.5 * su + v[0] * d * 0.5 * sv,
+                            p[1] + u[1] * w * 0.5 * su + v[1] * d * 0.5 * sv,
+                            p[2] + u[2] * w * 0.5 * su + v[2] * d * 0.5 * sv))
+    ci = [solid.vert(c) for c in corners]
+    for j in range(4):
+        j2 = (j + 1) % 4
+        solid.face([ci[j], ci[4 + j], ci[4 + j2], ci[j2]], region)
+    solid.face([ci[0], ci[1], ci[2], ci[3]], region)
+    solid.face([ci[7], ci[6], ci[5], ci[4]], region)
+
+
+def lens(solid: Solid, cx, cy, cz, w, h, depth, region, n=8) -> None:
+    """Плоская линза/глаз: выпуклый контур, выдавленный по Z."""
+    shape = [(-1.00, 0.00), (-0.72, 0.52), (-0.18, 0.96),
+             (0.48, 0.82), (1.00, 0.12), (0.72, -0.58),
+             (0.02, -0.88), (-0.62, -0.48)]
+    if n != 8:
+        shape = [(math.cos(TAU * i / n), math.sin(TAU * i / n)) for i in range(n)]
+    front = [(cx + x * w, cy + y * h, cz) for x, y in shape]
+    back = [(cx + x * w * 0.93, cy + y * h * 0.93, cz - depth) for x, y in shape]
+    loft(solid, [front, back], region, cap_region=region)
+
+
+def lock(solid: Solid, base, mid, tip, w, d, region) -> None:
+    """Прядь: два квадратных кольца + остриё, слегка изогнутая."""
+    ux, uy, uz = frame((tip[0] - base[0], tip[1] - base[1], tip[2] - base[2]))[0]
+    vx, vy, vz = frame((tip[0] - base[0], tip[1] - base[1], tip[2] - base[2]))[1]
+
+    def ring_at(c, s):
+        pts = []
+        for su, sv in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+            pts.append((c[0] + ux * w * s * su + vx * d * s * sv,
+                        c[1] + uy * w * s * su + vy * d * s * sv,
+                        c[2] + uz * w * s * su + vz * d * s * sv))
+        return pts
+
+    bi = [solid.vert(p) for p in ring_at(base, 1.0)]
+    mi = [solid.vert(p) for p in ring_at(mid, 0.58)]
+    ti = solid.vert(tip)
+    for j in range(4):
+        j2 = (j + 1) % 4
+        solid.face([bi[j], bi[j2], mi[j2], mi[j]], region)
+        solid.face([mi[j], mi[j2], ti], region)
+    solid.face([bi[0], bi[1], bi[2], bi[3]], region)
 
 
 def rbox(solid: Solid, x0, x1, y0, y1, z0, z1, region, bevel=0.16, n=6, p=0.72) -> None:
@@ -275,21 +517,12 @@ def spike(solid: Solid, base, tip, w, d, region) -> None:
     ln = math.sqrt(dx * dx + dy * dy + dz * dz)
     if ln < 1e-6:
         return
-    ax, ay, az = dx / ln, dy / ln, dz / ln
-    # произвольный перпендикуляр
-    if abs(ay) < 0.9:
-        ux, uy, uz = -az, 0.0, ax
-    else:
-        ux, uy, uz = 1.0, 0.0, 0.0
-    ul = math.sqrt(ux * ux + uy * uy + uz * uz)
-    ux, uy, uz = ux / ul, uy / ul, uz / ul
-    vx, vy, vz = ay * uz - az * uy, az * ux - ax * uz, ax * uy - ay * ux
-    corners = []
+    u, v = frame((dx, dy, dz))
+    ci = []
     for sw, sd in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
-        corners.append((bx + ux * w * sw + vx * d * sd,
-                        by + uy * w * sw + vy * d * sd,
-                        bz + uz * w * sw + vz * d * sd))
-    ci = [solid.vert(c) for c in corners]
+        ci.append(solid.vert((bx + u[0] * w * sw + v[0] * d * sd,
+                              by + u[1] * w * sw + v[1] * d * sd,
+                              bz + u[2] * w * sw + v[2] * d * sd)))
     ti = solid.vert(tip)
     for j in range(4):
         solid.face([ci[j], ci[(j + 1) % 4], ti], region)
@@ -300,7 +533,6 @@ def torus(solid: Solid, cx, cy, cz, major, minor, region, seg=6, tube=3, axis="z
     rings = []
     for i in range(seg + 1):
         a = TAU * i / seg
-        # кольцо лежит в плоскости XY, ось отверстия — Z
         mx = cx + math.cos(a) * major
         my = cy + math.sin(a) * major
         pts = []
@@ -309,7 +541,6 @@ def torus(solid: Solid, cx, cy, cz, major, minor, region, seg=6, tube=3, axis="z
             rr = minor * math.cos(b)
             pts.append((mx + math.cos(a) * rr, my + math.sin(a) * rr, cz + minor * math.sin(b)))
         rings.append(pts)
-    # сшиваем вручную (loft не умеет замыкать по кругу)
     idx = [[solid.vert(p) for p in r] for r in rings[:-1]]
     for i in range(seg):
         i2 = (i + 1) % seg
@@ -333,36 +564,72 @@ def finalize(solid: Solid) -> dict:
             pts.append(key)
         ids.append(weld[key])
 
-    edge: dict = {}
-    tris = []
-    for idxs, _reg in solid.f:
+    faces: list[list] = []
+    for idxs, reg in solid.f:
         ii = [ids[i] for i in idxs]
-        if len(set(ii)) < 3:
+        clean: list[int] = []
+        for i in ii:
+            if not clean or clean[-1] != i:
+                clean.append(i)
+        if len(clean) > 2 and clean[0] == clean[-1]:
+            clean.pop()
+        if len(set(clean)) < 3:
             raise RuntimeError("%s: вырожденная грань %s" % (solid.name, ii))
-        for a, b in zip(ii, ii[1:] + ii[:1]):
-            edge[(a, b)] = edge.get((a, b), 0) + 1
-        for i in range(1, len(ii) - 1):
-            tris.append((ii[0], ii[i], ii[i + 1]))
+        faces.append([clean, reg])
 
-    boundary = sum(1 for e, c in edge.items() if (e[1], e[0]) not in edge)
-    non_manifold = sum(1 for e, c in edge.items() if c != 1)
-    winding = sum(1 for e, c in edge.items() if c > 1)
+    # Рёбра -> две грани. Заодно ловим дырки и неманифолд.
+    emap: dict = {}
+    for fi, (ii, _reg) in enumerate(faces):
+        for a, b in zip(ii, ii[1:] + ii[:1]):
+            key = (a, b) if a < b else (b, a)
+            emap.setdefault(key, []).append((fi, a < b))
+    for key, lst in emap.items():
+        if len(lst) != 2:
+            raise RuntimeError("%s: открытый/неманифолдный меш edge=%s n=%d"
+                               % (solid.name, key, len(lst)))
+
+    # Согласованный обход: соседние грани должны идти по общему ребру встречно.
+    flip = [False] * len(faces)
+    seen = [False] * len(faces)
+    for start in range(len(faces)):
+        if seen[start]:
+            continue
+        seen[start] = True
+        stack = [start]
+        while stack:
+            fi = stack.pop()
+            ii = faces[fi][0]
+            for a, b in zip(ii, ii[1:] + ii[:1]):
+                key = (a, b) if a < b else (b, a)
+                (f0, r0), (f1, r1) = emap[key]
+                nb, raw_nb = (f1, r1) if f0 == fi else (f0, r0)
+                raw_fi = r0 if f0 == fi else r1
+                target = (raw_nb == (raw_fi != flip[fi]))
+                if not seen[nb]:
+                    seen[nb] = True
+                    flip[nb] = target
+                    stack.append(nb)
+                elif flip[nb] != target:
+                    raise RuntimeError("%s: несогласованный обход у грани %d" % (solid.name, nb))
+
+    out = []
+    for fi, (ii, reg) in enumerate(faces):
+        out.append((tuple(reversed(ii)) if flip[fi] else tuple(ii), reg))
 
     vol = 0.0
-    for a, b, c in tris:
-        p0, p1, p2 = pts[a], pts[b], pts[c]
-        vol += (p0[0] * (p1[1] * p2[2] - p2[1] * p1[2])
-                - p0[1] * (p1[0] * p2[2] - p2[0] * p1[2])
-                + p0[2] * (p1[0] * p2[1] - p2[0] * p1[1])) / 6.0
-
-    if boundary or non_manifold:
-        raise RuntimeError("%s: открытый/неманифолдный меш boundary=%d nm=%d"
-                           % (solid.name, boundary, non_manifold))
+    for ii, _reg in out:
+        for i in range(1, len(ii) - 1):
+            p0, p1, p2 = pts[ii[0]], pts[ii[i]], pts[ii[i + 1]]
+            vol += (p0[0] * (p1[1] * p2[2] - p2[1] * p1[2])
+                    - p0[1] * (p1[0] * p2[2] - p2[0] * p1[2])
+                    + p0[2] * (p1[0] * p2[1] - p2[0] * p1[1])) / 6.0
     if vol < 0:
-        solid.f = [(tuple(reversed(idxs)), reg) for idxs, reg in solid.f]
+        out = [(tuple(reversed(ii)), reg) for ii, reg in out]
         vol = -vol
 
-    return {"name": solid.name, "tris": len(tris), "volume": round(vol, 3)}
+    solid.f = out
+    tris = sum(len(ii) - 2 for ii, _reg in out)
+    return {"name": solid.name, "tris": tris, "volume": round(vol, 3)}
 
 
 def mirror(solid: Solid) -> Solid:
@@ -370,6 +637,7 @@ def mirror(solid: Solid) -> Solid:
     for p in solid.v:
         out.vert((-p[0], p[1], p[2]))
     out.f = [(tuple(reversed(idxs)), reg) for idxs, reg in solid.f]
+    out.smooth = solid.smooth
     return out
 
 
@@ -379,6 +647,7 @@ def mirror(solid: Solid) -> Solid:
 
 SHOULDER_X = 4.8
 HIP_X = 2.4
+ARM_X = 3.92
 
 
 def quad_angle(j, n):
@@ -397,440 +666,491 @@ def zone(j, n):
 
 
 def build_torso(part: "Part") -> None:
-    # --- единый торс: таз → бёдра → талия → рёбра → грудь → плечи → шея ---
-    s = Solid("torso")
-    rings = [
-        ring(0, 12.90, 0, 1.92, 1.24, 8, 0.62),
-        ring(0, 14.30, 0, 2.18, 1.40, 8, 0.62),
-        ring(0, 16.20, 0, 1.94, 1.22, 8, 0.62),
-        ring(0, 18.40, 0, 2.08, 1.34, 8, 0.62),
-        ring(0, 20.80, 0, 2.46, 1.55, 8, 0.62),
-        ring(0, 22.70, 0, 3.12, 1.52, 8, 0.62),
-        ring(0, 23.60, 0, 2.06, 1.12, 8, 0.62),
-    ]
-
-    def torso_reg(k, j):
-        # j: 0/7 — правый бок, 3/4 — левый; 1/2 — грудь, 5/6 — спина
-        side = j in (0, 7, 3, 4)
-        if k >= 5:
-            return "navy"          # плечевое ярмо куртки
-        if k <= 1:
-            return "orange"        # штаны
-        if side and k >= 3:
-            return "navy"          # тёмно-синие вставки по бокам
-        if k == 2 and (j in (1, 2)):
-            return "orange_dk"     # тень под кушаком
-        return "orange"
-
-    loft(s, rings, torso_reg, cap_region="orange")
+    # --- таз/штаны (под курткой, виден ниже кромки) ---
+    s = Solid("pelvis")
+    loft(s, [
+        ring(0, 12.75, 0.02, 1.55, 1.12, 8, 0.64, PH8),
+        ring(0, 13.30, 0.02, 2.22, 1.44, 8, 0.64, PH8),
+        ring(0, 14.05, 0.02, 2.48, 1.56, 8, 0.64, PH8),
+        ring(0, 15.10, 0.02, 2.34, 1.47, 8, 0.64, PH8),
+        ring(0, 15.90, 0.02, 2.14, 1.38, 8, 0.64, PH8),
+    ], lambda k, j: "navy_dk" if (k <= 1 and j in (1, 2)) else "navy", cap_region="navy_dk")
     part.add(s)
 
-    # --- воротник-стойка ---
+    # --- куртка оболочкой: наружная поверхность + подвёрнутая кромка + ворот ---
+    s = Solid("jacket")
+    jacket_levels = [
+        (14.78, 2.56, 1.62),   # внутренняя кромка низа
+        (14.45, 2.86, 1.86),   # внешняя кромка (толщина ткани)
+        (15.25, 2.70, 1.76),
+        (16.40, 2.36, 1.54),
+        (17.80, 2.22, 1.46),
+        (19.20, 2.48, 1.60),
+        (20.80, 2.76, 1.69),
+        (22.15, 2.96, 1.67),
+        (22.95, 2.99, 1.58),
+        (23.40, 2.94, 1.50),
+        (23.64, 2.30, 1.30),
+        (23.78, 1.64, 1.08),   # кромка горловины
+        (23.64, 1.50, 1.02),   # подвёрнутая кромка
+    ]
+    rings = [ring(0, y, 0.0, rx, rz, 12, 0.92, math.radians(15)) for y, rx, rz in jacket_levels]
+
+    def jacket_reg(k, j):
+        if k == 11:
+            return "navy"                       # тёмная кромка горловины
+        if k in (0, 1):
+            return "navy_dk"                    # пояс-кромка
+        return "orange"
+
+    loft(s, rings, jacket_reg, cap_region="navy_dk")
+    part.add(s)
+
+    # --- тёмно-синие реглан-вставки от груди к плечу ---
+    raglan_r = [
+        (21.75, 58, 80, 2.88, 1.72, 0.0),
+        (22.55, 50, 72, 3.03, 1.66, 0.0),
+        (23.30, 42, 64, 2.99, 1.56, 0.0),
+    ]
+    for sign in (1, -1):
+        lv = raglan_r if sign > 0 else [
+            (y, 180 - a1, 180 - a0, rx, rz, cz)
+            for (y, a0, a1, rx, rz, cz) in raglan_r
+        ]
+        s = Solid("raglan_%s" % ("r" if sign > 0 else "l"))
+        band(s, lv, "navy", n=3, p=0.92, thick=0.03, rim="navy_dk")
+        part.add(s)
+
+    # --- воротник-стойка: тёмный снаружи, кремовый изнутри ---
     s = Solid("collar")
     loft(s, [
-        ring(0, 23.30, 0, 1.40, 1.22, 8, 0.72),
-        ring(0, 24.05, 0, 1.50, 1.32, 8, 0.72),
-        ring(0, 24.80, 0, 1.24, 1.12, 8, 0.72),
-    ], "cream", cap_region="navy_dk")
+        ring(0, 23.34, 0.0, 1.58, 1.20, 8, 0.70, PH8),
+        ring(0, 24.42, 0.0, 1.40, 1.07, 8, 0.70, PH8),
+        ring(0, 24.82, 0.0, 1.31, 0.99, 8, 0.70, PH8),
+        ring(0, 24.70, 0.0, 1.12, 0.86, 8, 0.70, PH8),
+    ], lambda k, j: "cream" if k >= 2 else "navy", cap_region="cream")
     part.add(s)
 
     # --- шея ---
     s = Solid("neck")
     loft(s, [
-        ring(0, 23.20, 0.05, 0.98, 0.90, 6, 0.85),
-        ring(0, 24.30, 0.05, 0.88, 0.82, 6, 0.85),
-        ring(0, 25.25, 0.05, 0.94, 0.88, 6, 0.85),
+        ring(0, 23.10, 0.04, 0.86, 0.82, 8, 0.9, PH8),
+        ring(0, 24.10, 0.04, 0.80, 0.76, 8, 0.9, PH8),
+        ring(0, 25.05, 0.04, 0.86, 0.82, 8, 0.9, PH8),
+        ring(0, 25.55, 0.04, 0.92, 0.88, 8, 0.9, PH8),
     ], "skin", cap_region="skin")
     part.add(s)
 
-    # --- кушак ---
+    # --- кушак: широкий пояс поверх куртки ---
     s = Solid("sash")
     loft(s, [
-        ring(0, 16.25, 0, 2.06, 1.32, 8, 0.66),
-        ring(0, 16.95, 0, 2.16, 1.40, 8, 0.66),
-        ring(0, 17.55, 0, 2.02, 1.30, 8, 0.66),
-    ], lambda k, j: "navy_dk" if k != 1 else "navy", cap_region="navy_dk")
+        ring(0, 16.55, 0.0, 2.56, 1.66, 8, 0.68, PH8),
+        ring(0, 16.95, 0.0, 2.62, 1.71, 8, 0.68, PH8),
+        ring(0, 17.65, 0.0, 2.58, 1.68, 8, 0.68, PH8),
+        ring(0, 18.05, 0.0, 2.50, 1.62, 8, 0.68, PH8),
+    ], lambda k, j: "red" if k == 1 else "navy_dk", cap_region="navy_dk")
     part.add(s)
 
     s = Solid("sash_knot")
-    rbox(s, 0.40, 1.45, 15.55, 17.05, 1.20, 1.90, "navy", bevel=0.18, n=6)
+    rbox(s, 0.72, 1.44, 16.72, 17.78, 1.64, 2.04, "red", bevel=0.16, n=6)
     part.add(s)
-    s = Solid("sash_tail_l")
-    slab(s, 0.52, 1.00, 12.75, 16.00, 1.26, 1.58, "navy_dk", n=6)
+    s = Solid("sash_tail_a")
+    bar(s, (0.90, 16.95, 1.96), (0.82, 14.95, 2.06), 0.24, 0.12, "red")
     part.add(s)
-    s = Solid("sash_tail_r")
-    slab(s, 1.08, 1.56, 13.10, 16.20, 1.24, 1.54, "navy", n=6)
-    part.add(s)
-
-    # --- молния / планка куртки ---
-    s = Solid("zipper")
-    slab(s, -0.11, 0.11, 17.65, 19.60, 1.20, 1.38, "cream", n=6)
-    slab(s, -0.11, 0.11, 19.60, 21.60, 1.36, 1.56, "cream", n=6)
-    slab(s, -0.11, 0.11, 21.60, 22.95, 1.50, 1.66, "cream", n=6)
+    s = Solid("sash_tail_b")
+    bar(s, (1.24, 16.90, 1.92), (1.38, 15.20, 2.00), 0.20, 0.11, "navy_dk")
     part.add(s)
 
-    # --- сумки на поясе ---
-    s = Solid("pouch_l")
-    rbox(s, -2.72, -1.86, 12.85, 14.45, -0.05, 0.95, "leather", bevel=0.18, n=6)
-    part.add(s)
-    s = Solid("pouch_r")
-    rbox(s, 1.80, 2.66, 12.70, 14.15, -1.05, 0.00, "leather", bevel=0.18, n=6)
-    part.add(s)
-
-    # --- застёжка куртки у ворота ---
+    # --- планка/молния куртки повторяет изгиб груди ---
+    s = Solid("placket")
+    band(s, [
+        (17.55, 88, 92, 2.28, 1.52, 0.0),
+        (19.20, 88, 92, 2.52, 1.65, 0.0),
+        (20.80, 88, 92, 2.80, 1.74, 0.0),
+        (22.40, 88, 92, 2.86, 1.69, 0.0),
+    ], "cream", n=2, p=0.92, thick=0.03, rim="cream")
+    part.add(s, smooth=False)
     s = Solid("clasp")
-    slab(s, -0.34, 0.34, 22.10, 22.72, 1.50, 1.66, "red", n=6)
-    part.add(s)
+    slab(s, -0.24, 0.24, 22.42, 22.80, 1.68, 1.77, "red", n=6)
+    part.add(s, smooth=False)
+
+    # --- сумка на поясе (сдвинута на бок, чтобы не дробить грудь) ---
+    s = Solid("pouch_l")
+    rbox(s, -2.62, -1.84, 13.60, 15.00, -0.86, 0.10, "leather", bevel=0.18, n=6)
+    part.add(s, smooth=False)
+    s = Solid("pouch_flap_l")
+    bar(s, (-2.23, 14.95, 0.14), (-2.23, 14.10, 0.24), 0.74, 0.10, "navy_dk")
+    part.add(s, smooth=False)
 
 
 def build_head(part: "Part") -> None:
-    # --- череп: 6 колец, лицо с подбородком и скулами ---
+    # --- череп: 9 колец, плоский передний фасет под маску ---
     s = Solid("skull")
     loft(s, [
-        ring(0, 25.05, 0.10, 0.92, 0.86, 8, 0.70),
-        ring(0, 25.65, 0.10, 1.16, 1.04, 8, 0.70),
-        ring(0, 26.55, 0.10, 1.29, 1.17, 8, 0.70),
-        ring(0, 27.45, 0.10, 1.24, 1.15, 8, 0.70),
-        ring(0, 28.10, 0.08, 0.90, 0.90, 8, 0.70),
-        ring(0, 28.38, 0.06, 0.42, 0.42, 8, 0.70),
+        ring(0, 25.08, 0.14, 0.70, 0.76, 10, 0.74, PH10),
+        ring(0, 25.42, 0.14, 0.97, 1.01, 10, 0.74, PH10),
+        ring(0, 25.92, 0.14, 1.16, 1.16, 10, 0.74, PH10),
+        ring(0, 26.52, 0.14, 1.28, 1.22, 10, 0.74, PH10),
+        ring(0, 27.12, 0.14, 1.32, 1.26, 10, 0.74, PH10),
+        ring(0, 27.72, 0.14, 1.30, 1.24, 10, 0.74, PH10),
+        ring(0, 28.22, 0.14, 1.14, 1.09, 10, 0.74, PH10),
+        ring(0, 28.55, 0.14, 0.78, 0.74, 10, 0.74, PH10),
+        ring(0, 28.70, 0.14, 0.30, 0.30, 10, 0.74, PH10),
     ], "skin", cap_region="skin")
     part.add(s)
 
-    # --- уши ---
-    s = Solid("ear_l")
-    rbox(s, -1.38, -1.14, 26.10, 27.08, -0.18, 0.48, "skin", bevel=0.10, n=6)
-    part.add(s)
-    part.add(mirror(s))
-
-    # --- лисья полумаска (нос/щеки; глаза и брови открыты) ---
-    def mask_ring(y, rx, z_back, z_front, n=7):
-        pts = []
-        for i in range(n):
-            t = -1.0 + 2.0 * i / (n - 1)
-            x = rx * t
-            z = z_back + (z_front - z_back) * math.sqrt(max(0.0, 1.0 - t * t))
-            pts.append((x, y, z))
-        return pts
-
+    # --- лисья полумаска: единая пластина с настоящими прорезями для глаз ---
     s = Solid("mask")
-    mask_rings = [
-        mask_ring(25.25, 0.86, 0.56, 1.10),
-        mask_ring(25.75, 1.12, 0.62, 1.38),
-        mask_ring(26.50, 1.20, 0.66, 1.40),
-        mask_ring(26.90, 1.12, 0.70, 1.26),
+    mask_cols = [12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 132, 144, 156, 168]
+    mask_rows = [
+        (26.55, 1.300, 1.272),
+        (26.88, 1.315, 1.292),
+        (27.24, 1.330, 1.312),
+        (27.50, 1.335, 1.318),
     ]
+    mask_holes = [(1, 3), (1, 4), (1, 5), (1, 8), (1, 9), (1, 10)]
 
-    def mask_reg(k, j):
-        if j in (1, 4) and k in (1, 2):
-            return "mask_red"
-        return "mask"
-
-    loft(s, mask_rings, mask_reg, cap_region="mask")
+    face_plate(s, mask_cols, mask_rows, mask_holes, "mask", thick=0.12, cz=0.14,
+               rim="mask", hole_rim="leather")
     part.add(s)
 
-    # морда
-    s = Solid("muzzle")
+    # Тонкие красные отметины под глазами (лисья раскраска).
+    for a0, a1 in ((52, 78), (102, 128)):
+        s = Solid("mask_mark")
+        band(s, [
+            (26.665, a0, a1, 1.322, 1.299, 0.14),
+            (26.755, a0, a1, 1.326, 1.302, 0.14),
+        ], "mask_red", n=2, p=0.72, thick=0.02, rim="mask_red")
+        part.add(s)
+
+    # --- морда/нижняя часть маски ---
+    s = Solid("mask_muzzle")
     loft(s, [
-        ring(0, 25.55, 1.24, 0.56, 0.20, 6, 0.80),
-        ring(0, 25.88, 1.38, 0.66, 0.26, 6, 0.80),
-        ring(0, 26.30, 1.32, 0.50, 0.20, 6, 0.80),
+        ring(0, 25.28, 0.18, 0.72, 0.86, 10, 0.76, PH10),
+        ring(0, 25.62, 0.20, 1.00, 1.08, 10, 0.76, PH10),
+        ring(0, 26.10, 0.22, 1.15, 1.22, 10, 0.76, PH10),
+        ring(0, 26.60, 0.20, 1.22, 1.19, 10, 0.76, PH10),
+    ], "mask", cap_region="mask")
+    part.add(s)
+
+    # лисья мордочка: выступ + нос
+    s = Solid("snout")
+    loft(s, [
+        ring(0, 25.95, 1.30, 0.28, 0.20, 6, 0.85, math.radians(30)),
+        ring(0, 26.22, 1.52, 0.38, 0.26, 6, 0.85, math.radians(30)),
+        ring(0, 26.48, 1.44, 0.30, 0.20, 6, 0.85, math.radians(30)),
     ], "mask", cap_region="mask")
     part.add(s)
     s = Solid("nose")
-    slab(s, -0.18, 0.18, 25.74, 25.98, 1.56, 1.70, "dark", n=5)
-    part.add(s)
+    rbox(s, -0.15, 0.15, 26.16, 26.40, 1.72, 1.88, "dark", bevel=0.07, n=5)
+    part.add(s, smooth=False)
+    s = Solid("mouth")
+    bar(s, (-0.15, 25.94, 1.46), (0.15, 25.94, 1.46), 0.045, 0.035, "dark")
+    part.add(s, smooth=False)
 
-    # --- глаза, зрачки, брови ---
-    s = Solid("eye_r")
-    slab(s, 0.30, 0.98, 27.00, 27.44, 1.28, 1.38, "eye", n=6)
-    part.add(s)
-    part.add(mirror(s))
-    s = Solid("pupil_r")
-    slab(s, 0.54, 0.78, 27.10, 27.36, 1.37, 1.41, "dark", n=5)
-    part.add(s)
-    part.add(mirror(s))
-    s = Solid("brow_r")
-    slab(s, 0.28, 1.00, 27.54, 27.70, 1.30, 1.39, "dark", n=6)
-    part.add(s)
-    part.add(mirror(s))
+    # --- глаза: белок + янтарная радужка + зрачок в прорезях ---
+    for sx in (-1.0, 1.0):
+        s = Solid("eye_white_%s" % ("r" if sx > 0 else "l"))
+        lens(s, 0.60 * sx, 27.06, 1.420, 0.31, 0.16, 0.06, "mask", n=6)
+        part.add(s, smooth=False)
+        s = Solid("iris_%s" % ("r" if sx > 0 else "l"))
+        lens(s, 0.585 * sx, 27.05, 1.438, 0.20, 0.135, 0.022, "eye", n=6)
+        part.add(s, smooth=False)
+        s = Solid("pupil_%s" % ("r" if sx > 0 else "l"))
+        lens(s, 0.575 * sx, 27.05, 1.452, 0.095, 0.112, 0.016, "dark", n=6)
+        part.add(s, smooth=False)
+
+    # --- брови поверх маски ---
+    for sx in (-1.0, 1.0):
+        s = Solid("brow_%s" % ("r" if sx > 0 else "l"))
+        bar(s, (0.28 * sx, 27.35, 1.492), (0.98 * sx, 27.43, 1.468), 0.095, 0.050, "hair_dk")
+        part.add(s, smooth=False)
+
+    # --- лисьи усы-отметины на морде ---
+    for sx in (-1.0, 1.0):
+        for i, yy in enumerate((25.84, 26.12)):
+            s = Solid("whisker_%s_%d" % ("r" if sx > 0 else "l", i))
+            bar(s, (0.46 * sx, yy, 1.405 - i * 0.02),
+                (0.92 * sx, yy + 0.09, 1.240 - i * 0.03), 0.045, 0.035, "orange_dk")
+            part.add(s, smooth=False)
 
     # --- волосы: шапка, затылок, пряди ---
     s = Solid("hair_cap")
     loft(s, [
-        ring(0, 27.58, 0.10, 1.34, 1.27, 8, 0.72),
-        ring(0, 27.95, 0.10, 1.37, 1.31, 8, 0.72),
-        ring(0, 28.42, 0.05, 1.02, 0.99, 8, 0.72),
-        ring(0, 28.66, 0.02, 0.50, 0.48, 8, 0.72),
-    ], "blonde", cap_region="blonde")
+        ring(0, 27.70, 0.12, 1.40, 1.33, 10, 0.74, PH10),
+        ring(0, 28.02, 0.12, 1.43, 1.36, 10, 0.74, PH10),
+        ring(0, 28.34, 0.12, 1.31, 1.25, 10, 0.74, PH10),
+        ring(0, 28.60, 0.12, 1.00, 0.96, 10, 0.74, PH10),
+        ring(0, 28.80, 0.12, 0.48, 0.46, 10, 0.74, PH10),
+        ring(0, 28.90, 0.12, 0.14, 0.14, 10, 0.74, PH10),
+    ], lambda k, j: "hair_dk" if (k == 0 and j in (1, 2, 3)) else "blonde",
+        cap_region="hair_dk")
     part.add(s)
 
     s = Solid("hair_back")
-    rbox(s, -1.30, 1.30, 26.35, 28.05, -1.48, -0.26, "blonde", bevel=0.34, n=6)
+    loft(s, [
+        ring(0, 26.12, -0.72, 0.92, 0.60, 8, 0.78, PH8),
+        ring(0, 26.62, -0.82, 1.24, 0.80, 8, 0.78, PH8),
+        ring(0, 27.35, -0.86, 1.32, 0.78, 8, 0.78, PH8),
+        ring(0, 28.06, -0.78, 1.14, 0.66, 8, 0.78, PH8),
+    ], lambda k, j: "hair_dk" if k == 0 else "blonde", cap_region="blonde")
     part.add(s)
 
-    spikes = [
-        ((0.0, 28.50, 0.10), (0.0, 28.86, 0.32), 0.42, 0.42, "blonde"),
-        ((-0.85, 28.30, 0.15), (-1.08, 28.70, 0.55), 0.36, 0.34, "blonde"),
-        ((0.85, 28.30, 0.15), (1.08, 28.66, 0.42), 0.36, 0.34, "blonde"),
-        ((-0.55, 28.35, -0.75), (-0.66, 28.62, -1.38), 0.34, 0.32, "blonde"),
-        ((0.55, 28.35, -0.75), (0.64, 28.58, -1.40), 0.34, 0.32, "blonde"),
-        ((0.0, 28.25, -1.05), (0.0, 28.56, -1.82), 0.38, 0.34, "hair_dk"),
-        ((-1.22, 27.50, -0.10), (-1.90, 28.10, 0.10), 0.34, 0.32, "blonde"),
-        ((1.22, 27.50, -0.10), (1.90, 28.05, 0.10), 0.34, 0.32, "blonde"),
-        ((-1.08, 27.86, 0.92), (-1.32, 28.60, 1.52), 0.32, 0.28, "blonde"),
-        ((1.08, 27.86, 0.92), (1.32, 28.56, 1.48), 0.32, 0.28, "blonde"),
-        ((-0.55, 27.92, 1.16), (-0.74, 27.48, 1.70), 0.32, 0.24, "blonde"),
-        ((0.10, 27.96, 1.20), (0.05, 27.46, 1.80), 0.32, 0.24, "blonde"),
-        ((0.70, 27.92, 1.14), (0.92, 27.52, 1.68), 0.30, 0.24, "blonde"),
-        ((-1.24, 26.92, 0.52), (-1.60, 26.10, 0.92), 0.28, 0.22, "blonde"),
-        ((1.24, 26.92, 0.52), (1.60, 26.10, 0.92), 0.28, 0.22, "blonde"),
+    locks = [
+        ((0.00, 28.52, 0.12), (0.04, 29.10, 0.30), (0.10, 29.48, 0.78), 0.52, 0.24, "blonde"),
+        ((-0.34, 28.44, 0.18), (-0.55, 29.00, 0.36), (-0.88, 29.34, 0.82), 0.42, 0.21, "blonde"),
+        ((0.36, 28.40, -0.08), (0.58, 28.96, -0.30), (0.92, 29.30, -0.70), 0.40, 0.20, "hair_dk"),
+        ((-0.62, 28.36, 0.16), (-0.94, 28.86, 0.30), (-1.40, 29.08, 0.50), 0.44, 0.21, "blonde"),
+        ((0.64, 28.34, 0.08), (0.98, 28.82, 0.14), (1.42, 29.04, 0.28), 0.44, 0.21, "blonde"),
+        ((-0.72, 28.15, 0.98), (-0.98, 27.85, 1.30), (-1.18, 27.12, 1.42), 0.36, 0.17, "blonde"),
+        ((0.72, 28.15, 0.94), (0.98, 27.85, 1.26), (1.18, 27.12, 1.36), 0.36, 0.17, "blonde"),
+        ((0.04, 28.30, 1.14), (0.10, 28.00, 1.52), (0.02, 27.18, 1.66), 0.34, 0.17, "blonde"),
+        ((-0.72, 28.00, -0.70), (-1.08, 28.34, -1.12), (-1.52, 28.44, -1.50), 0.42, 0.20, "blonde"),
+        ((0.72, 28.00, -0.72), (1.08, 28.30, -1.14), (1.50, 28.40, -1.48), 0.42, 0.20, "hair_dk"),
+        ((-1.18, 27.90, 0.10), (-1.56, 27.88, 0.38), (-1.88, 27.44, 0.58), 0.36, 0.18, "blonde"),
+        ((1.18, 27.88, 0.06), (1.55, 27.84, 0.34), (1.86, 27.42, 0.52), 0.36, 0.18, "hair_dk"),
+        ((-1.14, 27.50, 0.66), (-1.40, 27.02, 0.88), (-1.50, 26.68, 0.98), 0.32, 0.16, "blonde"),
+        ((1.14, 27.48, 0.62), (1.40, 27.00, 0.84), (1.48, 26.66, 0.94), 0.32, 0.16, "blonde"),
     ]
-    s = Solid("hair_spikes")
-    for base, tip, w, d, reg in spikes:
-        spike(s, base, tip, w, d, reg)
-    part.add(s)
+    for i, (b, m, t, w, d, reg) in enumerate(locks):
+        s = Solid("hair_lock_%02d" % i)
+        lock(s, b, m, t, w, d, reg)
+        part.add(s)
+
+
+def arm_x(sx: float, y: float) -> float:
+    """Небольшой A-пose: кисть чуть наружу от плеча."""
+    return sx + max(0.0, 23.72 - y) * 0.045 * (1.0 if sx > 0 else -1.0)
 
 
 def build_arm(upper: "Part", lower: "Part", right: bool) -> None:
-    # Пивот плеча — 4.8; геометрия руки чуть внутрь, чтобы плечи были ~9.6 u.
-    sx = 3.92 * (1 if right else -1)
+    sx = ARM_X * (1 if right else -1)
     tag = "R" if right else "L"
     part = upper
 
-    # скруглённое плечо куртки
-    s = Solid("deltoid_" + tag)
-    sphere(s, sx, 23.10, 0.0, 0.92, "navy", n=8, squash=1.05)
-    part.add(s)
+    def R(y, rx, rz, n=8, p=0.88, ph=PH8):
+        return ring(arm_x(sx, y), y, 0.02, rx, rz, n, p, ph)
 
-    # плечо → бицепс → локоть
+    # Плечо-рукав: купол дельтовидной мышцы; рукав накрывает локоть.
     s = Solid("upper_arm_" + tag)
     loft(s, [
-        ring(sx, 23.05, 0.0, 0.84, 0.88, 8, 0.78),
-        ring(sx, 21.70, 0.0, 0.82, 0.86, 8, 0.78),
-        ring(sx, 20.25, 0.0, 0.74, 0.78, 8, 0.78),
-        ring(sx, 19.15, 0.0, 0.68, 0.72, 8, 0.78),
-    ], lambda k, j: "navy" if k == 0 and j in (0, 3, 4, 7) else "orange",
-        cap_region="orange")
-    part.add(s)
-
-    s = Solid("elbow_" + tag)
-    sphere(s, sx, 19.03, 0.0, 0.70, "orange", n=6)
-    part.add(s)
-
-    # предплечье и кисть — в дочерней группе Elbow, иначе локоть не сгибается
-    part = lower
-
-    # манжет рукава на локте
-    s = Solid("sleeve_cuff_" + tag)
-    loft(s, [
-        ring(sx, 19.55, 0.0, 0.80, 0.84, 8, 0.80),
-        ring(sx, 19.25, 0.0, 0.83, 0.87, 8, 0.80),
-        ring(sx, 19.00, 0.0, 0.77, 0.81, 8, 0.80),
-    ], "navy", cap_region="navy")
-    part.add(s)
-
-    # предплечье → запястье
-    s = Solid("forearm_" + tag)
-    loft(s, [
-        ring(sx, 19.10, 0.0, 0.70, 0.74, 8, 0.78),
-        ring(sx, 17.40, 0.02, 0.68, 0.72, 8, 0.78),
-        ring(sx, 15.80, 0.02, 0.56, 0.60, 8, 0.78),
-        ring(sx, 15.00, 0.02, 0.48, 0.52, 8, 0.78),
+        R(23.98, 0.40, 0.44),
+        R(23.76, 0.82, 0.86),
+        R(23.42, 1.04, 1.06),
+        R(22.90, 1.05, 1.07),
+        R(22.20, 0.96, 0.98),
+        R(21.10, 0.86, 0.88),
+        R(20.00, 0.79, 0.81),
+        R(19.30, 0.74, 0.76),
+        R(18.55, 0.73, 0.75),
     ], "orange", cap_region="orange")
     part.add(s)
 
-    # обмотка запястья
-    s = Solid("wrist_wrap_" + tag)
+    part = lower
+
+    # Предплечье: верх спрятан в рукаве, видимый стык — ниже локтя.
+    s = Solid("forearm_" + tag)
     loft(s, [
-        ring(sx, 15.15, 0.02, 0.53, 0.57, 6, 0.80),
-        ring(sx, 14.70, 0.02, 0.58, 0.62, 6, 0.80),
-        ring(sx, 14.25, 0.02, 0.50, 0.54, 6, 0.80),
-    ], "cream", cap_region="cream")
+        R(19.46, 0.64, 0.66, p=0.82),
+        R(19.06, 0.72, 0.74, p=0.82),
+        R(18.62, 0.73, 0.75, p=0.82),
+        R(17.70, 0.69, 0.71, p=0.82),
+        R(16.50, 0.63, 0.65, p=0.82),
+        R(15.02, 0.52, 0.54, p=0.82),
+    ], "orange", cap_region="orange")
     part.add(s)
 
-    # кисть: ладонь, два блока пальцев, большой палец
+    # Манжет рукава (толщина ткани) и обмотка запястья.
+    s = Solid("sleeve_cuff_" + tag)
+    loft(s, [
+        R(15.22, 0.61, 0.63, p=0.84),
+        R(14.96, 0.65, 0.67, p=0.84),
+        R(14.74, 0.60, 0.62, p=0.84),
+    ], "navy", cap_region="navy")
+    part.add(s)
+
+    s = Solid("wrist_wrap_" + tag)
+    loft(s, [
+        R(14.84, 0.57, 0.59, n=6, p=0.86, ph=math.radians(30)),
+        R(14.58, 0.61, 0.63, n=6, p=0.86, ph=math.radians(30)),
+        R(14.34, 0.56, 0.58, n=6, p=0.86, ph=math.radians(30)),
+    ], lambda k, j: "cream" if k == 0 else "mask", cap_region="cream")
+    part.add(s)
+
+    # Кисть: ладонь + три пальца + большой палец.
+    hx = arm_x(sx, 13.9)
     s = Solid("hand_" + tag)
-    rbox(s, sx - 0.46, sx + 0.46, 13.45, 14.45, -0.18, 0.56, "skin", bevel=0.16, n=6)
+    rbox(s, hx - 0.48, hx + 0.48, 13.36, 14.44, -0.16, 0.60, "skin", bevel=0.17, n=6)
     part.add(s)
-    s = Solid("fingers_a_" + tag)
-    slab(s, sx - 0.42, sx - 0.04, 12.72, 13.50, -0.14, 0.40, "skin", n=4)
-    slab(s, sx + 0.02, sx + 0.42, 12.80, 13.50, -0.14, 0.38, "skin", n=4)
+
+    s = Solid("fingers_" + tag)
+    for i, off in enumerate((-0.28, 0.0, 0.28)):
+        tipz = 0.30 + (0.05 if i == 1 else 0.0)
+        bar(s, (hx + off, 13.48, 0.24), (hx + off * 1.04, 12.84, tipz),
+            0.20, 0.34, "skin")
     part.add(s)
+
     s = Solid("thumb_" + tag)
-    tx = sx - 0.56 if right else sx + 0.20
-    slab(s, tx, tx + 0.36, 13.55, 14.18, 0.40, 0.78, "skin", n=5)
+    thumb_x = hx - 0.56 if right else hx + 0.56
+    bar(s, (thumb_x, 14.10, 0.34), (thumb_x - 0.06 * (1 if right else -1), 13.42, 0.72),
+        0.20, 0.24, "skin")
     part.add(s)
+
+
+def leg_x(sx: float, y: float) -> float:
+    """Лёгкая постановка ног: стопы чуть шире бёдер."""
+    return sx + max(0.0, 14.4 - y) * 0.018 * (1.0 if sx > 0 else -1.0)
 
 
 def build_leg(thigh_part: "Part", shin_part: "Part", foot_part: "Part", right: bool) -> None:
     sx = HIP_X * (1 if right else -1)
     tag = "R" if right else "L"
+    side_j = 7 if right else 4
     part = thigh_part
 
-    s = Solid("hip_" + tag)
-    sphere(s, sx, 14.20, 0.0, 1.04, "orange", n=8)
+    def R(y, rx, rz, n=8, p=0.90, ph=PH8, z=0.02):
+        return ring(leg_x(sx, y), y, z, rx, rz, n, p, ph)
 
-    part.add(s)
-
-    # бедро: 4 кольца, лёгкая мышца и сужение к колену
+    # Бедро: непрерывный объём, штанина с боковой оранжевой полосой.
     s = Solid("thigh_" + tag)
-
-    def thigh_reg(k, j):
-        outer = j == 0 if right else j == 4
-        if outer and k < 2:
-            return "navy"
-        return "orange"
-
     loft(s, [
-        ring(sx, 14.45, 0.0, 1.14, 1.18, 8, 0.72),
-        ring(sx, 12.30, 0.0, 1.08, 1.12, 8, 0.72),
-        ring(sx, 10.00, 0.02, 0.96, 1.00, 8, 0.72),
-        ring(sx, 8.60, 0.02, 0.86, 0.90, 8, 0.72),
-    ], thigh_reg, cap_region="orange")
+        R(15.20, 1.10, 1.14),
+        R(14.30, 1.18, 1.22),
+        R(13.10, 1.20, 1.24),
+        R(11.75, 1.13, 1.17),
+        R(10.40, 1.03, 1.07),
+        R(9.20, 0.95, 0.99),
+        R(8.30, 0.91, 0.95),
+    ], lambda k, j: "orange" if j == side_j else "navy", cap_region="navy")
     part.add(s)
 
-    # манжет штанов над коленом
-    s = Solid("knee_band_" + tag)
+    # Мягкий наколенник-манжет: кольцо вокруг колена, а не наклейка.
+    s = Solid("knee_cuff_" + tag)
     loft(s, [
-        ring(sx, 8.55, 0.02, 0.92, 0.96, 8, 0.80),
-        ring(sx, 8.85, 0.02, 0.97, 1.01, 8, 0.80),
-        ring(sx, 9.15, 0.02, 0.91, 0.95, 8, 0.80),
-    ], "navy", cap_region="navy")
-    part.add(s)
-
-    # голень — в дочерней группе Knee
-    part = shin_part
-
-    s = Solid("knee_" + tag)
-    sphere(s, sx, 8.05, 0.10, 0.79, "orange_dk", n=6)
-    part.add(s)
-
-    # голень: икра → щиколотка
-    s = Solid("shin_" + tag)
-    loft(s, [
-        ring(sx, 8.05, 0.02, 0.84, 0.88, 8, 0.80),
-        ring(sx, 6.50, 0.02, 0.88, 0.94, 8, 0.80),
-        ring(sx, 4.80, 0.02, 0.76, 0.82, 8, 0.80),
-        ring(sx, 2.40, 0.02, 0.56, 0.62, 8, 0.80),
+        R(8.05, 1.00, 1.04),
+        R(8.48, 1.02, 1.06),
+        R(8.90, 0.97, 1.01),
     ], "orange", cap_region="orange")
     part.add(s)
 
-    # обмотки голени
+    part = shin_part
+
+    # Голень: верх прячется в бедре, икра и сужение к щиколотке.
+    s = Solid("shin_" + tag)
+    loft(s, [
+        R(8.52, 0.84, 0.88),
+        R(8.06, 0.94, 0.98),
+        R(7.20, 0.99, 1.03),
+        R(6.10, 0.98, 1.02),
+        R(4.90, 0.87, 0.91),
+        R(3.75, 0.74, 0.78),
+        R(2.80, 0.65, 0.69),
+        R(2.20, 0.59, 0.63),
+    ], lambda k, j: "orange" if j == side_j else "navy", cap_region="navy")
+    part.add(s)
+
+    # Обмотки голени — светлая ткань полосами.
     s = Solid("leg_wrap_" + tag)
     loft(s, [
-        ring(sx, 5.00, 0.02, 0.84, 0.90, 6, 0.82),
-        ring(sx, 4.20, 0.02, 0.79, 0.85, 6, 0.82),
-        ring(sx, 3.40, 0.02, 0.72, 0.78, 6, 0.82),
-        ring(sx, 2.55, 0.02, 0.66, 0.72, 6, 0.82),
-    ], "cream", cap_region="cream")
+        R(5.10, 0.91, 0.95, n=6, p=0.82, ph=math.radians(30)),
+        R(4.35, 0.84, 0.88, n=6, p=0.82, ph=math.radians(30)),
+        R(3.55, 0.74, 0.78, n=6, p=0.82, ph=math.radians(30)),
+        R(2.85, 0.67, 0.71, n=6, p=0.82, ph=math.radians(30)),
+        R(2.28, 0.63, 0.67, n=6, p=0.82, ph=math.radians(30)),
+    ], lambda k, j: "mask" if k in (1, 3) else "cream", cap_region="cream")
     part.add(s)
 
-    # ступня — в дочерней группе Foot
     part = foot_part
 
-    # сандалии: подошва, стопа, ремни, пальцы
+    fx = leg_x(sx, 1.2)
+    # Сандалии: подошва, стопа, пальцы, ремни.
     s = Solid("sole_" + tag)
-    rbox(s, sx - 0.90, sx + 0.90, 0.04, 0.48, -0.98, 2.18, "navy_dk", bevel=0.20, n=6)
-    part.add(s)
+    rbox(s, fx - 0.86, fx + 0.86, 0.03, 0.33, -0.96, 2.12, "leather", bevel=0.18, n=6)
+    part.add(s, smooth=False)
+
     s = Solid("foot_" + tag)
-    rbox(s, sx - 0.84, sx + 0.84, 0.38, 1.50, -0.80, 2.12, "skin", bevel=0.30, n=6)
+    loft(s, [
+        R(0.20, 0.72, 0.90, p=0.86, z=0.52),
+        R(0.60, 0.84, 1.10, p=0.86, z=0.48),
+        R(1.05, 0.80, 1.26, p=0.86, z=0.38),
+        R(1.48, 0.70, 1.12, p=0.86, z=0.28),
+        R(1.74, 0.60, 0.86, p=0.86, z=0.18),
+    ], "skin", cap_region="skin")
     part.add(s)
+
     s = Solid("toes_" + tag)
-    slab(s, sx - 0.34, sx + 0.34, 0.62, 1.05, 2.00, 2.18, "skin", n=4)
+    for i, off in enumerate((-0.40, -0.02, 0.36)):
+        bar(s, (fx + off, 0.36, 1.92), (fx + off, 0.60, 2.24), 0.26, 0.22, "skin")
     part.add(s)
+
     s = Solid("sandal_strap_" + tag)
-    slab(s, sx - 0.88, sx + 0.88, 1.16, 1.42, 0.42, 0.90, "navy", n=6)
-    slab(s, sx - 0.86, sx + 0.86, 1.08, 1.34, -0.38, 0.06, "navy", n=6)
-    part.add(s)
+    bar(s, (fx - 0.80, 1.24, 0.58), (fx + 0.80, 1.24, 0.58), 0.24, 0.08, "navy")
+    bar(s, (fx - 0.74, 0.80, 1.42), (fx + 0.74, 0.80, 1.42), 0.20, 0.075, "navy")
+    part.add(s, smooth=False)
+
     s = Solid("ankle_wrap_" + tag)
     loft(s, [
-        ring(sx, 1.45, 0.02, 0.58, 0.64, 6, 0.82),
-        ring(sx, 1.85, 0.02, 0.62, 0.68, 6, 0.82),
-        ring(sx, 2.35, 0.02, 0.58, 0.64, 6, 0.82),
-    ], "cream", cap_region="cream")
+        R(1.98, 0.62, 0.66, p=0.84, z=0.18),
+        R(2.34, 0.66, 0.70, p=0.84, z=0.18),
+        R(2.72, 0.61, 0.65, p=0.84, z=0.18),
+    ], lambda k, j: "cream" if k == 0 else "mask", cap_region="cream")
     part.add(s)
 
 
 def build_cloak(part: "Part") -> None:
-    # Короткий плащ-накидка до пояса: объём у плеч, тело не закрывает.
-    def cape_ring(y, half_w, z0, depth, thick=0.30, n=7):
-        outer = []
-        for i in range(n):
-            t = -1.12 + 2.24 * i / (n - 1)
-            x = half_w * math.sin(t)
-            z = z0 - depth * (0.5 + 0.5 * math.cos(t))
-            outer.append((x, y, z))
-        inner = [(x, y, z + thick) for (x, y, z) in reversed(outer)]
-        return outer + inner
-
+    # Короткая накидка/пола куртки только по спине: не закрывает грудь.
     s = Solid("cloak")
-    rings = [
-        cape_ring(23.25, 2.30, -1.20, 0.50, thick=0.40),
-        cape_ring(21.40, 2.55, -1.22, 0.65, thick=0.40),
-        cape_ring(18.60, 2.75, -1.22, 0.72, thick=0.40),
-        cape_ring(15.20, 2.90, -1.18, 0.68, thick=0.40),
-    ]
-    n = len(rings[0])
-
-    def cape_reg(k, j):
-        return "orange_dk" if j < n // 2 else "navy_dk"
-
-    loft(s, rings, cape_reg, cap_region="navy_dk")
+    band(s, [
+        (23.00, 206, 334, 2.18, 0.52, -2.22),
+        (21.20, 204, 336, 2.32, 0.56, -2.24),
+        (18.40, 202, 338, 2.48, 0.60, -2.27),
+        (15.05, 200, 340, 2.46, 0.58, -2.30),
+    ], lambda k, j: "navy_dk" if j == 0 else "navy",
+        n=8, p=0.78, thick=0.30, inner="orange_dk", rim="navy_dk")
     part.add(s)
 
-    # капюшон, опущенный на спину
-    s = Solid("hood")
-    loft(s, [
-        ring(0, 23.05, -1.82, 1.34, 0.48, 6, 0.80),
-        ring(0, 24.00, -1.90, 1.50, 0.62, 6, 0.80),
-        ring(0, 24.95, -1.82, 1.18, 0.44, 6, 0.80),
-    ], "navy", cap_region="navy_dk")
+    s = Solid("cloak_hem")
+    band(s, [
+        (15.12, 200, 340, 2.48, 0.59, -2.30),
+        (15.62, 200, 340, 2.50, 0.60, -2.29),
+    ], "cream", n=8, p=0.78, thick=0.32, rim="cream")
     part.add(s)
 
-    # завязка у горловины
     s = Solid("cloak_tie")
-    slab(s, -0.52, 0.52, 22.35, 23.05, -2.28, -1.98, "red", n=6)
-    part.add(s)
+    bar(s, (-0.56, 23.02, -1.70), (0.56, 23.02, -1.70), 0.16, 0.12, "red")
+    part.add(s, smooth=False)
 
 
 def build_kunai() -> Solid:
     s = Solid("kunai")
-    # кольцо
     torus(s, 0, 1.92, 0, 0.30, 0.11, "steel", seg=5, tube=3)
-    # рукоять
     loft(s, [
         ring(0, 1.52, 0, 0.15, 0.15, 5, 1.0),
         ring(0, 0.62, 0, 0.15, 0.15, 5, 1.0),
     ], "leather", cap_region="leather")
-    # гарда
     loft(s, [
         ring(0, 0.56, 0, 0.15, 0.15, 5, 1.0),
         ring(0, 0.44, 0, 0.27, 0.13, 5, 1.0),
     ], "dark", cap_region="dark")
-    # клинок — ромбовидный, гранёный
     loft(s, [
         ring(0, 0.46, 0, 0.16, 0.07, 4, 1.0, phase=math.pi / 4),
         ring(0, -0.10, 0, 0.30, 0.09, 4, 1.0, phase=math.pi / 4),
         ring(0, -0.95, 0, 0.17, 0.06, 4, 1.0, phase=math.pi / 4),
         ring(0, -1.45, 0, 0.02, 0.02, 4, 1.0, phase=math.pi / 4),
     ], "steel", cap_region="steel")
+    s.smooth = False
     return s
 
 
 def build_weapon(part: "Part", right: bool) -> None:
-    sx = 3.92 * (1 if right else -1)
+    sx = ARM_X * (1 if right else -1)
     if not right:
         return
     k = build_kunai()
     # рукоять в ладони, кольцо над кистью, клинок вниз и чуть вперёд
-    part.add(k.place(rot=(-12, 0, 0), trans=(sx + 0.04, 12.96, 0.86), scale=1.10))
-
-
-def build_belt_kunai(part: "Part") -> None:
-    k = build_kunai()
-    part.add(k.place(rot=(8, 0, -18), trans=(-2.25, 13.55, 0.60), scale=0.70))
-    k2 = build_kunai()
-    part.add(k2.place(rot=(-6, 0, 14), trans=(2.22, 13.30, -0.95), scale=0.66))
+    part.add(k.place(rot=(-12, 0, 0),
+                     trans=(arm_x(sx, 13.0) + 0.02, 12.98, 0.92), scale=1.05),
+             smooth=False)
 
 
 # --------------------------------------------------------------------------
@@ -840,12 +1160,14 @@ def build_belt_kunai(part: "Part") -> None:
 class Part:
     def __init__(self, name: str):
         self.name = name
-        self.solids: list[Solid] = []
+        self.soft: list[Solid] = []
+        self.hard: list[Solid] = []
         self.stats: list[dict] = []
 
-    def add(self, solid: Solid) -> None:
+    def add(self, solid: Solid, smooth: bool = True) -> None:
+        solid.smooth = smooth
         self.stats.append(finalize(solid))
-        self.solids.append(solid)
+        (self.soft if smooth else self.hard).append(solid)
 
     def tris(self) -> int:
         return sum(s["tris"] for s in self.stats)
@@ -900,7 +1222,6 @@ def new_face_id() -> str:
 
 def face_uv(points, region: str) -> list[tuple[float, float]]:
     col, row, _base, _style = REGIONS[region]
-    # доминирующая ось нормали → выбор плоскости проекции
     nx = ny = nz = 0.0
     n = len(points)
     for i in range(n):
@@ -923,7 +1244,7 @@ def face_uv(points, region: str) -> list[tuple[float, float]]:
     du = max(umax - umin, 1e-4)
     dv = max(vmax - vmin, 1e-4)
 
-    inset = 0.07 * CELL
+    inset = 0.048 * CELL
     u0 = col * CELL + inset
     v0 = row * CELL + inset
     span = CELL - 2.0 * inset
@@ -931,15 +1252,19 @@ def face_uv(points, region: str) -> list[tuple[float, float]]:
     out = []
     for p in points:
         tu = (p[ua] - umin) / du
-        tv = (vmax - p[va]) / dv  # верх → верх ячейки
+        tv = (vmax - p[va]) / dv
         out.append((round(u0 + tu * span, 2), round(v0 + tv * span, 2)))
     return out
 
 
-def part_element(name: str, part: Part) -> dict:
+def element_name(group: str, smooth: bool) -> str:
+    return group.lower() + ("_mesh" if smooth else "_hard")
+
+
+def part_element(name: str, solids: list[Solid], smooth: bool) -> dict:
     verts: dict[str, list[float]] = {}
     faces: dict[str, dict] = {}
-    for solid in part.solids:
+    for solid in solids:
         keys = []
         for p in solid.v:
             k = new_key()
@@ -965,7 +1290,8 @@ def part_element(name: str, part: Part) -> dict:
         "type": "mesh",
         "vertices": verts,
         "faces": faces,
-        "shading": False,
+        "shading": smooth,
+        "smooth": smooth,
         "locked": False,
         "render_order": 0,
         "allow_mirror_modeling": True,
@@ -975,7 +1301,6 @@ def part_element(name: str, part: Part) -> dict:
 def build_model():
     body = Part("torso")
     build_torso(body)
-    build_belt_kunai(body)
 
     head = Part("head")
     build_head(head)
@@ -1015,6 +1340,7 @@ def build_model():
 
     groups = []
     elements = []
+    element_uuids: dict[str, list[str]] = {}
     for name, origin, _children in _flatten(HIERARCHY[0]):
         groups.append({
             "uuid": str(uuid.uuid5(uuid.NAMESPACE_OID, "lis-group-" + name)),
@@ -1031,9 +1357,15 @@ def build_model():
             "locked": False,
         })
         part = parts[name]
-        if part and part.solids:
-            el = part_element(name.lower() + "_mesh", part)
-            elements.append(el)
+        element_uuids[name] = []
+        if part is not None:
+            for solids, smooth in ((part.soft, True), (part.hard, False)):
+                if not solids:
+                    continue
+                ename = element_name(name, smooth)
+                el = part_element(ename, solids, smooth)
+                elements.append(el)
+                element_uuids[name].append(el["uuid"])
 
     def outliner_node(name, origin, children):
         node = {
@@ -1041,12 +1373,9 @@ def build_model():
             "isOpen": name in ("BodyPivot", "Head"),
             "children": [],
         }
-        part = parts[name]
-        if part and part.solids:
-            node["children"].append(str(uuid.uuid5(uuid.NAMESPACE_OID, "lis-element-" + name.lower() + "_mesh")))
+        node["children"].extend(element_uuids.get(name, []))
         for cname, corigin, cchildren in children:
             node["children"].append(outliner_node(cname, corigin, cchildren))
-        # пустые группы-концы (WeaponL, FootL) — оставляем в outliner пустыми
         return node
 
     outliner = [outliner_node(HIERARCHY[0][0], HIERARCHY[0][1], HIERARCHY[0][2])]
@@ -1103,7 +1432,8 @@ def main() -> int:
             print("%-12s solids=%2d tris=%4d" % (name, len(p.stats), p.tris()))
             total += p.tris()
     size = os.path.getsize(MODEL_PATH)
-    print("TOTAL tris=%d  elements=%d  file=%.0f KB" % (total, len(data["elements"]), size / 1024.0))
+    print("TOTAL tris=%d  elements=%d  groups=%d  file=%.0f KB"
+          % (total, len(data["elements"]), len(data["groups"]), size / 1024.0))
     print("OK", os.path.relpath(MODEL_PATH, ROOT), "+", os.path.relpath(ATLAS_PATH, ROOT))
     return 0
 

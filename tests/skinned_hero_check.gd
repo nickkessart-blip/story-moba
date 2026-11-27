@@ -68,6 +68,7 @@ var out_dir := ""
 var src_arrays: Array
 var skinned_material: Material
 var baked: MeshInstance3D
+var cloth_rules: Array = []
 
 
 func _ready() -> void:
@@ -94,6 +95,7 @@ func _ready() -> void:
 		return
 	var src_mesh := source.mesh as ArrayMesh
 	_build_skeleton()
+	_load_cloth_rules()
 	var skinned := _skin_mesh(src_mesh)
 	mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "KentaSkinned"
@@ -188,7 +190,9 @@ func _build_skeleton() -> void:
 			segments.append({"bone": bone_index[name], "a": pos, "b": LEAF_TIP.get(name, pos)})
 		else:
 			for kid in kids:
-				segments.append({"bone": bone_index[name], "a": pos, "b": rest_global[kid]})
+				# ключица принадлежит плечу, иначе дельта не поднимается вместе с рукой
+				var owner: int = bone_index[kid] if str(kid).begins_with("Shoulder") else bone_index[name]
+				segments.append({"bone": owner, "a": pos, "b": rest_global[kid]})
 	for i in BONES.size():
 		adjacency.append({})
 	for row in BONES:
@@ -249,9 +253,12 @@ func _compute_weights(src_verts: PackedVector3Array) -> Array:
 			out[vi] = [[bone_index[RIGID_WEAPON_BONE], 1.0]]
 			rigid_count += 1
 			continue
+		var allow := _allowed_for(v)
 		var best_bone := -1
 		var best_d := 1e9
 		for seg in segments:
+			if not allow.is_empty() and not allow.has(int(seg["bone"])):
+				continue
 			var d := _dist_to_segment(v, seg["a"], seg["b"])
 			if d < best_d:
 				best_d = d
@@ -261,6 +268,8 @@ func _compute_weights(src_verts: PackedVector3Array) -> Array:
 		for seg in segments:
 			var b := int(seg["bone"])
 			if b == best_bone or not adjacency[best_bone].has(b):
+				continue
+			if not allow.is_empty() and not allow.has(b):
 				continue
 			var d := _dist_to_segment(v, seg["a"], seg["b"])
 			if d < second_d:
@@ -274,6 +283,74 @@ func _compute_weights(src_verts: PackedVector3Array) -> Array:
 		var total := w1 + w2
 		out[vi] = [[best_bone, w1 / total], [second_bone, w2 / total]]
 	return out
+
+
+## Одежда не должна тянуться за рукой: для каждого элемента bbmodel задан свой
+## список костей (маленькие AABB проверяются первыми, тело — по всем костям).
+func _allowed_for(v: Vector3) -> Dictionary:
+	for rule in cloth_rules:
+		if (rule["aabb"] as AABB).has_point(v):
+			return rule["bones"]
+	return {}
+
+
+func _bone_set(names: Array) -> Dictionary:
+	var out := {}
+	for n in names:
+		if bone_index.has(n):
+			out[bone_index[n]] = true
+	return out
+
+
+func _load_cloth_rules() -> void:
+	var text := FileAccess.get_file_as_string(MODEL_PATH)
+	var data = JSON.parse_string(text)
+	if not (data is Dictionary):
+		return
+	var groups := {
+		"Jacket": ["Hips", "Spine", "Chest", "Neck"],
+		"Collar": ["Chest", "Neck"],
+		"LapelR": ["Spine", "Chest"], "LapelL": ["Spine", "Chest"],
+		"Mantle": ["Spine", "Chest", "Neck"],
+		"Belt": ["Hips", "Spine"], "BeltTail": ["Hips"], "Buckle": ["Hips", "Spine"],
+		"PantsHip": ["Hips", "Spine"],
+		"PantsR": ["Hips", "HipR", "KneeR"], "PantsL": ["Hips", "HipL", "KneeL"],
+		"WrapShinR": ["KneeR", "AnkleR"], "WrapShinL": ["KneeL", "AnkleL"],
+		"WrapForeR": ["ElbowR", "HandR"], "WrapForeL": ["ElbowL", "HandL"],
+		"SleeveR": ["Chest", "ShoulderR", "ElbowR"],
+		"SleeveL": ["Chest", "ShoulderL", "ElbowL"],
+		"HandR": ["HandR", "ElbowR"], "HandL": ["HandL", "ElbowL"],
+		"FootR": ["AnkleR"], "FootL": ["AnkleL"],
+		"Mask": ["Head"], "Hair": ["Head"], "Ponytail": ["Head"],
+		"EyeR": ["Head"], "EyeL": ["Head"], "BrowR": ["Head"], "BrowL": ["Head"],
+		"Sheath": ["Chest"], "Hilt": ["Chest"], "Tsuba": ["Chest"],
+	}
+	for el in data.get("elements", []):
+		var ename := str(el.get("name", ""))
+		var key := ""
+		if groups.has(ename):
+			key = ename
+		elif ename.begins_with("MantleTatter"):
+			key = "Mantle"
+		elif ename.begins_with("HairTuft"):
+			key = "Hair"
+		if key == "":
+			continue
+		var verts: Dictionary = el.get("vertices", {})
+		if verts.is_empty():
+			continue
+		var box := AABB()
+		var first := true
+		for k in verts.keys():
+			var q = verts[k]
+			var p := Vector3(float(q[0]), float(q[1]), float(q[2])) / 16.0
+			if first:
+				box = AABB(p, Vector3.ZERO)
+				first = false
+			else:
+				box = box.expand(p)
+		cloth_rules.append({"aabb": box.grow(0.005), "bones": _bone_set(groups[key]), "name": ename})
+	cloth_rules.sort_custom(func(a, b): return (a["aabb"] as AABB).get_volume() < (b["aabb"] as AABB).get_volume())
 
 
 func _is_weapon_vertex(v: Vector3) -> bool:
@@ -317,18 +394,18 @@ func _pose_apose() -> void:
 
 func _pose_slash() -> void:
 	_reset_pose()
-	_rot("Spine", Vector3(0.0, -12.0, 0.0))
-	_rot("Chest", Vector3(-6.0, -16.0, 0.0))
+	_rot("Spine", Vector3(0.0, -10.0, 0.0))
+	_rot("Chest", Vector3(-8.0, -14.0, 0.0))
 	_rot("Head", Vector3(4.0, 12.0, 0.0))
-	_rot("ShoulderR", Vector3(-104.0, 8.0, -12.0))
-	_rot("ElbowR", Vector3(-58.0, 0.0, 0.0))
-	_rot("HandR", Vector3(-14.0, 0.0, 18.0))
-	_rot("ShoulderL", Vector3(14.0, 0.0, 10.0))
-	_rot("ElbowL", Vector3(-26.0, 0.0, 0.0))
-	_rot("HipR", Vector3(-12.0, 0.0, 0.0))
-	_rot("KneeR", Vector3(18.0, 0.0, 0.0))
-	_rot("HipL", Vector3(10.0, 0.0, 0.0))
-	_rot("KneeL", Vector3(12.0, 0.0, 0.0))
+	_rot("ShoulderR", Vector3(-42.0, 10.0, -10.0))
+	_rot("ElbowR", Vector3(-78.0, 0.0, 0.0))
+	_rot("HandR", Vector3(-10.0, 0.0, 20.0))
+	_rot("ShoulderL", Vector3(12.0, 0.0, 8.0))
+	_rot("ElbowL", Vector3(-22.0, 0.0, 0.0))
+	_rot("HipR", Vector3(-10.0, 0.0, 0.0))
+	_rot("KneeR", Vector3(16.0, 0.0, 0.0))
+	_rot("HipL", Vector3(8.0, 0.0, 0.0))
+	_rot("KneeL", Vector3(10.0, 0.0, 0.0))
 
 
 func _pose_step() -> void:
@@ -337,16 +414,16 @@ func _pose_step() -> void:
 	_rot("Spine", Vector3(4.0, 4.0, 0.0))
 	_rot("Chest", Vector3(0.0, 6.0, 0.0))
 	_rot("Head", Vector3(-2.0, -6.0, 0.0))
-	_rot("HipL", Vector3(-34.0, 0.0, 0.0))
-	_rot("KneeL", Vector3(48.0, 0.0, 0.0))
-	_rot("AnkleL", Vector3(-16.0, 0.0, 0.0))
-	_rot("HipR", Vector3(24.0, 0.0, 0.0))
-	_rot("KneeR", Vector3(14.0, 0.0, 0.0))
-	_rot("AnkleR", Vector3(22.0, 0.0, 0.0))
-	_rot("ShoulderL", Vector3(-28.0, 0.0, 0.0))
-	_rot("ElbowL", Vector3(-18.0, 0.0, 0.0))
-	_rot("ShoulderR", Vector3(20.0, 0.0, 0.0))
-	_rot("ElbowR", Vector3(-10.0, 0.0, 0.0))
+	_rot("HipL", Vector3(-26.0, 0.0, 0.0))
+	_rot("KneeL", Vector3(38.0, 0.0, 0.0))
+	_rot("AnkleL", Vector3(-12.0, 0.0, 0.0))
+	_rot("HipR", Vector3(18.0, 0.0, 0.0))
+	_rot("KneeR", Vector3(10.0, 0.0, 0.0))
+	_rot("AnkleR", Vector3(16.0, 0.0, 0.0))
+	_rot("ShoulderL", Vector3(-22.0, 0.0, 0.0))
+	_rot("ElbowL", Vector3(-14.0, 0.0, 0.0))
+	_rot("ShoulderR", Vector3(16.0, 0.0, 0.0))
+	_rot("ElbowR", Vector3(-8.0, 0.0, 0.0))
 
 
 func _reset_pose() -> void:
@@ -362,31 +439,29 @@ func _rot(bone: String, degrees: Vector3) -> void:
 
 func _capture_all() -> void:
 	var views := [
-		["front", Vector3(0.0, 1.0, 4.05)],
-		["side", Vector3(4.05, 1.0, 0.0)],
-		["three_quarter", Vector3(2.55, 1.30, 3.05)],
+		["front", Vector3(0.0, 1.0, 4.6), Vector3(0.0, 0.9, 0.0), 26.0],
+		["side", Vector3(4.6, 1.0, 0.0), Vector3(0.0, 0.9, 0.0), 26.0],
+		["three_quarter", Vector3(2.75, 1.32, 3.65), Vector3(0.0, 0.9, 0.0), 26.0],
 	]
 	for v in views:
-		_camera(v[1])
+		_camera(v[1], v[2], v[3])
 		await _shot("rest_%s" % v[0])
 	var poses := [
-		["apose", Callable(self, "_pose_apose"), Vector3(0.0, 1.0, 4.05)],
-		["slash", Callable(self, "_pose_slash"), Vector3(1.55, 1.30, 3.60)],
-		["step", Callable(self, "_pose_step"), Vector3(2.20, 1.10, 3.40)],
+		["apose", Callable(self, "_pose_apose"), Vector3(0.0, 1.0, 4.6), Vector3(0.0, 0.9, 0.0), 26.0],
+		["slash", Callable(self, "_pose_slash"), Vector3(1.9, 1.30, 3.9), Vector3(0.0, 1.0, 0.0), 30.0],
+		["step", Callable(self, "_pose_step"), Vector3(2.8, 1.05, 3.5), Vector3(0.0, 0.85, 0.0), 28.0],
 	]
 	for i in poses.size():
 		(poses[i][1] as Callable).call()
 		skeleton.force_update_all_bone_transforms()
-		_camera(poses[i][2])
+		_camera(poses[i][2], poses[i][3], poses[i][4])
 		await _shot("pose_%d_%s" % [i, poses[i][0]])
 
 
-func _camera(pos: Vector3) -> void:
+func _camera(pos: Vector3, target := Vector3(0.0, 0.94, 0.0), fov := 26.0) -> void:
+	cam.fov = fov
 	cam.position = pos
-	cam.look_at(Vector3(0.0, 0.94, 0.0), Vector3.UP)
-	print("CAM pos=%s fov=%.1f keep=%d vp=%s feet=%s head=%s" % [
-		cam.position, cam.fov, cam.keep_aspect, get_viewport().get_visible_rect().size,
-		cam.unproject_position(Vector3(0, 0, 0)), cam.unproject_position(Vector3(0, 1.8, 0))])
+	cam.look_at(target, Vector3.UP)
 
 
 func _shot(name: String) -> void:
