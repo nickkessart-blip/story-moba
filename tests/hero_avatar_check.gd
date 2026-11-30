@@ -46,8 +46,11 @@ func _ready() -> void:
 	world.add_child(cam)
 	cam.current = true
 
+	var hero_id := OS.get_environment("AVATAR_HERO")
+	if hero_id == "":
+		hero_id = "kenta"
 	hero = Hero.new()
-	hero.hero_def = Catalog.kenta()
+	hero.hero_def = Catalog.hero_by_id(hero_id)
 	hero.team = 0
 	hero.is_player = false
 	hero.spawn_point = Vector3.ZERO
@@ -71,17 +74,17 @@ func _ready() -> void:
 				var idx := sk.find_bone(bn)
 				print("AVATARCHECK bone %s idx=%d pos=%s" % [bn, idx, sk.get_bone_global_pose(idx).origin if idx >= 0 else Vector3.ZERO])
 
-	await _shot("avatar_hero.png", Vector3(1.9, 1.45, 2.7), Vector3(0.0, 0.95, 0.0), 34.0, Vector2i(900, 1120))
-	await _shot("avatar_3q.png", Vector3(2.6, 1.7, 2.6), Vector3(0.0, 1.0, 0.0), 40.0, Vector2i(900, 1000))
-	await _shot("avatar_back.png", Vector3(0.0, 1.5, -3.0), Vector3(0.0, 1.0, 0.0), 40.0, Vector2i(900, 1000))
-	await _shot("avatar_top.png", Vector3(0.9, 4.0, 1.1), Vector3(0.0, 0.9, 0.0), 38.0, Vector2i(900, 900))
-	await _shot("avatar_face.png", Vector3(0.35, 1.72, 0.95), Vector3(0.0, 1.62, 0.0), 28.0, Vector2i(900, 900))
+	await _shot(hero_id + "_hero.png", Vector3(1.9, 1.45, 2.7), Vector3(0.0, 0.95, 0.0), 34.0, Vector2i(900, 1120))
+	await _shot(hero_id + "_3q.png", Vector3(2.6, 1.7, 2.6), Vector3(0.0, 1.0, 0.0), 40.0, Vector2i(900, 1000))
+	await _shot(hero_id + "_back.png", Vector3(0.0, 1.5, -3.0), Vector3(0.0, 1.0, 0.0), 40.0, Vector2i(900, 1000))
+	await _shot(hero_id + "_top.png", Vector3(0.9, 4.0, 1.1), Vector3(0.0, 0.9, 0.0), 38.0, Vector2i(900, 900))
+	await _shot(hero_id + "_face.png", Vector3(0.35, 1.72, 0.95), Vector3(0.0, 1.62, 0.0), 28.0, Vector2i(900, 900))
 
 	# force a melee swing on the avatar
 	if avatar != null and avatar.ap != null:
-		avatar._play_oneshot("Sword_Attack", 0.5)
+		avatar._play_oneshot(String(avatar.cfg.get("attack", "Sword_Attack")), 0.5)
 		await get_tree().create_timer(0.22).timeout
-		await _shot("avatar_swing.png", Vector3(2.2, 1.6, 3.0), Vector3(0.0, 1.0, 0.0), 36.0, Vector2i(900, 1120))
+		await _shot(hero_id + "_swing.png", Vector3(2.2, 1.6, 3.0), Vector3(0.0, 1.0, 0.0), 36.0, Vector2i(900, 1120))
 
 	print("AVATARCHECK shots=%s" % out_dir)
 

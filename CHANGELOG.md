@@ -11,10 +11,11 @@
   mark/blink/cone/execute, line/place/leap/snipe, zone-heal/shield/cleanse, boomerang/leap/
   chain, line/decoy/parry/blink. Общий исполнитель в `hero.gd`, данные в `AbilityDef`
   (`behavior`, `shape`, радиусы, длительности). Таблица — `docs/ABILITIES.md`.
-- **30.11.2026 — Кэнта на CC0-базе.** Скелетный glTF Quaternius Male_Ranger (65 костей,
-  UE-риг, 26 982 tri) + UAL1 без ретаргета + KayKit-катана + наша перекраска атласа,
-  cel-материалы и контур. `HeroAvatar`, `CC0_OFF=1` для сравнения. Отчёт —
-  `docs/models/HERO_CC0.md`; ассеты — `assets_src/thirdparty/`.
+- **30.11.2026 — CC0-герои (5 из 6).** Скелетная Quaternius-база (65 костей, UE-риг) +
+  UAL1 без ретаргета + KayKit-оружие + наши палитры. Кэнта/Тень 19 022 tri / 3 surfaces,
+  Рин/Мира 15 704 / 2, Гром 15 030 / 3; меши слиты по материалу и запечены в
+  `*_body/_rig/_skin.res`, сборка 55–90 мс. `HeroAvatar`, `CC0_OFF=1` для сравнения.
+  Отчёт — `docs/models/HERO_CC0.md`, ростер — `cc0_roster.png`.
 - **30.11.2026 — ассет-библиотека.** `docs/ASSET_LIBRARY.md`: 49 паков, лицензии
   (46 CC0, 2 QAL, 1 без лицензии — Pirate Kit нельзя), маппинг на нужды проекта.
 - **30.11.2026 — P0-фиксы.** Башни спавнятся по стадии TOWER (пролог, осада) и снимают

@@ -1,91 +1,395 @@
 class_name HeroAvatar
 extends Node3D
-## Skinned CC0-герой (Quaternius Universal rig) вместо Node3D-манекена.
-## Меш/одежда — Quaternius (CC0), анимации — Universal Animation Library (CC0),
-## оружие — KayKit (CC0). Материалы переводятся на общий cel-шейдер проекта.
+## Скелетный CC0-герой (Quaternius Universal rig) вместо Node3D-манекена.
 ##
-## Узел сам читает состояние родительского Unit (скорость, атака) и держит
-## AnimationPlayer. Unit продолжает двигать/поворачивать AnimRoot как раньше.
+## Одежда собирается из нескольких Quaternius-аутфитов: меши сливаются по
+## материалу в один ArrayMesh, поэтому 3 материала = 3 draw call вместо 10.
+## Анимации — UAL1 (CC0) без ретаргета, оружие — KayKit (CC0), материалы —
+## общий cel-шейдер проекта. Узел сам читает состояние Unit.
 
 const UAL1 := preload("res://assets_src/thirdparty/quaternius/anim/ual1.glb")
-const ATLAS := preload("res://assets_src/textures/heroes/kenta_ranger_atlas.png")
-const SKIN := preload("res://assets_src/textures/heroes/kenta_skin.png")
-const SWORD_PATH := "res://assets_src/thirdparty/kaykit/weapons/sword_E.gltf"
+const RANGER_M := "res://assets_src/thirdparty/quaternius/outfits/Male_Ranger.gltf"
+const PEASANT_M := "res://assets_src/thirdparty/quaternius/outfits/Male_Peasant.gltf"
+const PEASANT_F := "res://assets_src/thirdparty/quaternius/outfits/Female_Peasant.gltf"
+const TEX := "res://assets_src/textures/heroes/"
 
-const OUTFITS := {
-	"kenta": "res://assets_src/thirdparty/quaternius/outfits/kenta_body.gltf",
-}
-const WEAPONS := {
-	"kenta": SWORD_PATH,
-}
-const ATLASES := {
-	"kenta": ATLAS,
+const KENTA_SKIN := preload("res://assets_src/textures/heroes/kenta_skin.png")
+const FEMALE_SKIN := preload("res://assets_src/textures/heroes/female_skin.png")
+
+const SWORD_E := "res://assets_src/thirdparty/kaykit/weapons/sword_E.gltf"
+const SWORD_B := "res://assets_src/thirdparty/kaykit/weapons/sword_B.gltf"
+const BOW := "res://assets_src/thirdparty/kaykit/weapons/bow_A_withString.gltf"
+const STAFF := "res://assets_src/thirdparty/kaykit/weapons/staff_A.gltf"
+const HAMMER := "res://assets_src/thirdparty/kaykit/weapons/hammer_A.gltf"
+
+const RANGER_PARTS := ["Male_Ranger_Body", "Male_Ranger_Body_Belt_1", "Male_Ranger_Body_Belt_2",
+	"Male_Ranger_Legs", "Male_Ranger_Arms", "Male_Ranger_Arms_Bracer", "Male_Ranger_Head_Hood"]
+const RANGER_PARTS_OPEN := RANGER_PARTS
+const HOOD_M := ["Male_Ranger_Head_Hood"]
+const HOOD_F := ["Female_Ranger_Head_Hood"]
+const PEASANT_M_PARTS := ["Male_Peasant_Arms", "Male_Peasant_Body", "Male_Peasant_Feet", "Male_Peasant_Legs"]
+const PEASANT_F_PARTS := ["Female_Peasant_Arms", "Female_Peasant_Body", "Female_Peasant_Feet", "Female_Peasant_Legs"]
+
+## parts: список файлов и имён мешей (объединяются в один скин).
+## atlases: имя материала -> наша painted-текстура.
+## weapon_scale/rot: подгонка KayKit-оружия под hand_r.
+const CONFIGS := {
+	"kenta": {
+		"parts": [
+			{"file": RANGER_M, "meshes": RANGER_PARTS},
+			{"file": PEASANT_M, "meshes": ["Male_Peasant_Feet"]},
+		],
+		"atlases": {"MI_Ranger": TEX + "kenta_ranger_atlas.png", "MI_Peasant": TEX + "kenta_peasant_atlas.png"},
+		"skin": KENTA_SKIN,
+		"weapon": SWORD_E, "weapon_scale": 0.30, "weapon_rot": Vector3(90, 0, 0),
+		"attack": "Sword_Attack",
+		"scarf": Color(0.34, 0.22, 0.55), "eyes": true, "mask": "hood",
+		"scale": 0.97,
+	},
+	"ten": {
+		"parts": [
+			{"file": RANGER_M, "meshes": RANGER_PARTS},
+			{"file": PEASANT_M, "meshes": ["Male_Peasant_Feet"]},
+		],
+		"atlases": {"MI_Ranger": TEX + "ten_ranger_atlas.png", "MI_Peasant": TEX + "ten_peasant_atlas.png"},
+		"skin": KENTA_SKIN,
+		"weapon": SWORD_B, "weapon_scale": 0.45, "weapon_rot": Vector3(90, 0, 0),
+		"attack": "Sword_Attack",
+		"scarf": Color(0.24, 0.10, 0.16), "eyes": true, "mask": "hood",
+		"eye_color": Color(1.0, 0.28, 0.22),
+		"tint": Color(0.78, 0.76, 0.95),
+		"scale": 0.97,
+	},
+	"rin": {
+		"parts": [
+			{"file": PEASANT_F, "meshes": PEASANT_F_PARTS},
+			{"file": "res://assets_src/thirdparty/quaternius/outfits/Female_Ranger.gltf", "meshes": HOOD_F},
+		],
+		"atlases": {"MI_Peasant": TEX + "rin_peasant_atlas.png", "MI_Ranger": TEX + "rin_ranger_atlas.png"},
+		"skin": FEMALE_SKIN,
+		"weapon": BOW, "weapon_scale": 0.55, "weapon_rot": Vector3(0, 0, 90), "weapon_pos": Vector3(0, 0, 0.16),
+		"attack": "Spell_Simple_Shoot",
+		"scarf": Color(0.55, 0.12, 0.12), "eyes": false, "mask": "none",
+		"tint": Color(1.0, 0.74, 0.74),
+		"scale": 0.97,
+	},
+	"mira": {
+		"parts": [
+			{"file": PEASANT_F, "meshes": PEASANT_F_PARTS},
+			{"file": "res://assets_src/thirdparty/quaternius/outfits/Female_Ranger.gltf", "meshes": HOOD_F},
+		],
+		"atlases": {"MI_Peasant": TEX + "mira_peasant_atlas.png", "MI_Ranger": TEX + "mira_ranger_atlas.png"},
+		"skin": FEMALE_SKIN,
+		"weapon": STAFF, "weapon_scale": 0.60, "weapon_rot": Vector3(0, 0, 0), "weapon_pos": Vector3(0, 0, 0.14),
+		"attack": "Spell_Simple_Shoot",
+		"scarf": Color(0.62, 0.58, 0.72), "eyes": false, "mask": "none",
+		"tint": Color(1.12, 1.06, 1.02),
+		"scale": 0.97,
+	},
+	"grom": {
+		"parts": [
+			{"file": PEASANT_M, "meshes": PEASANT_M_PARTS},
+			{"file": RANGER_M, "meshes": HOOD_M},
+		],
+		"atlases": {"MI_Peasant": TEX + "grom_peasant_atlas.png", "MI_Ranger": TEX + "grom_ranger_atlas.png"},
+		"skin": KENTA_SKIN,
+		"weapon": HAMMER, "weapon_scale": 0.50, "weapon_rot": Vector3(90, 0, 0), "weapon_pos": Vector3(0, 0, 0.06),
+		"attack": "Sword_Attack",
+		"scarf": Color(0.30, 0.18, 0.12), "eyes": false, "mask": "none",
+		"tint": Color(0.90, 0.92, 0.95),
+		"scale": 1.05,
+	},
 }
 
-const TARGET_HEIGHT := 1.8
 const FADE := 0.16
+const BAKED := "res://assets_src/models/heroes/%s_body.res"
+const RIGGED := "res://assets_src/models/heroes/%s_rig.res"
+const SKINNED := "res://assets_src/models/heroes/%s_skin.res"
 
 var unit: Unit
 var model: Node3D
 var skeleton: Skeleton3D
 var ap: AnimationPlayer
 var weapon: Node3D
+var cfg: Dictionary = {}
 
 var _state := "idle"
-var _oneshot := ""
+var _attack_anim := "Sword_Attack"
 var _oneshot_left := 0.0
 var _attack_was := false
-var _cast_was := false
 var _sway := 0.0
 var _scarf: MeshInstance3D
 
 
 func build(hero_id: String) -> bool:
 	var t0 := Time.get_ticks_usec()
-	var outfit: String = OUTFITS.get(hero_id, "")
-	if outfit == "":
+	cfg = CONFIGS.get(hero_id, {})
+	if cfg.is_empty():
 		return false
-	var ps: PackedScene = load(outfit)
-	if ps == null:
-		return false
-	model = ps.instantiate()
-	add_child(model)
-	_fit_height()
-	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
-	if skeleton == null:
-		push_warning("HeroAvatar: no Skeleton3D in %s" % outfit)
+	var parts: Array = cfg["parts"]
+	if parts.is_empty():
 		return false
 
+	var bake := OS.get_environment("BAKE_AVATARS") != ""
+	var baked_path := BAKED % hero_id
+	var rig_path := RIGGED % hero_id
+	var skin_path := SKINNED % hero_id
+	var use_baked := not bake and ResourceLoader.exists(baked_path) \
+			and ResourceLoader.exists(rig_path) and ResourceLoader.exists(skin_path)
+
+	var am: ArrayMesh = null
+	var skin_res: Skin = null
+	var skel_path := NodePath("..")
+	var group_names: Array = []
+	if use_baked:
+		model = (load(rig_path) as PackedScene).instantiate()
+		add_child(model)
+		skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
+		if skeleton == null:
+			push_warning("HeroAvatar: no Skeleton3D in baked rig for %s" % hero_id)
+			return false
+		skin_res = load(skin_path) as Skin
+		am = load(baked_path) as ArrayMesh
+	else:
+		model = (load(String(parts[0]["file"])) as PackedScene).instantiate()
+		add_child(model)
+		skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
+		if skeleton == null:
+			push_warning("HeroAvatar: no Skeleton3D for %s" % hero_id)
+			return false
+		var first_mi := _find_mesh(model, String(parts[0]["meshes"][0]))
+		if first_mi == null:
+			push_warning("HeroAvatar: no source mesh for %s" % hero_id)
+			return false
+		skin_res = first_mi.skin
+		skel_path = first_mi.skeleton
+		if skin_res == null:
+			push_warning("HeroAvatar: no skin on source mesh for %s" % hero_id)
+		# --- merge all selected meshes by material
+		var groups := {}
+		for part in parts:
+			var root: Node3D = model
+			if String(part["file"]) != String(parts[0]["file"]):
+				root = (load(String(part["file"])) as PackedScene).instantiate()
+				add_child(root)
+			for mesh_name in part["meshes"]:
+				var mi := _find_mesh(root, String(mesh_name))
+				if mi != null:
+					_accumulate(groups, mi)
+			if root != model:
+				root.queue_free()
+		group_names = groups.keys()
+		am = ArrayMesh.new()
+		for gname in group_names:
+			_add_group_surface(am, groups[gname])
+		_strip_meshes(model)
+		if bake:
+			_bake_rig(model, rig_path, skin_res, skin_path)
+
+	var merged := MeshInstance3D.new()
+	merged.name = "MergedBody"
+	merged.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	merged.skin = skin_res
+	merged.skeleton = skel_path
+	merged.set_meta("keep_mat", true)
+	merged.mesh = am
+	skeleton.add_child(merged)
+	if group_names.size() == am.get_surface_count():
+		for i in group_names.size():
+			merged.set_surface_override_material(i, _make_material(String(group_names[i])))
+		if bake:
+			# Запекаем материалы в меш, чтобы рантайм не создавал их каждый раз.
+			for i in am.get_surface_count():
+				am.surface_set_material(i, merged.get_surface_override_material(i))
+			ResourceSaver.save(am, baked_path)
+			print("AVATAR baked %s" % baked_path)
+
+	scale = Vector3.ONE * float(cfg.get("scale", 0.97))
+	_attack_anim = String(cfg.get("attack", "Sword_Attack"))
+	_build_rig()
+	_attach_weapon()
+	_build_scarf()
+	_build_mask(hero_id)
+	ap.play("Idle", 0.0)
+	if OS.get_environment("AVATAR_DEBUG") != "":
+		print("AVATAR build_ms=%.1f surfaces=%d baked=%s" % [
+			(Time.get_ticks_usec() - t0) / 1000.0, am.get_surface_count(), ResourceLoader.exists(baked_path)])
+	return true
+
+
+# ---------------------------------------------------------------- merge
+
+func _bake_rig(model: Node3D, rig_path: String, skin_res: Skin, skin_path: String) -> void:
+	var packed := PackedScene.new()
+	var err := packed.pack(model)
+	if err == OK:
+		var e2 := ResourceSaver.save(packed, rig_path)
+		print("AVATAR rig %s err=%s" % [rig_path, e2])
+	else:
+		push_warning("HeroAvatar: pack rig failed %s" % err)
+	if skin_res != null:
+		ResourceSaver.save(skin_res, skin_path)
+
+
+func _find_mesh(root: Node, mesh_name: String) -> MeshInstance3D:
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and n.name == mesh_name:
+			return n as MeshInstance3D
+		for c in n.get_children():
+			stack.append(c)
+	return null
+
+
+func _strip_meshes(root: Node) -> void:
+	var to_free: Array[Node] = []
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			to_free.append(n)
+		for c in n.get_children():
+			stack.append(c)
+	for n in to_free:
+		n.get_parent().remove_child(n)
+		n.queue_free()
+
+
+func _new_group() -> Dictionary:
+	return {
+		"verts": [], "normals": [], "tangents": [], "uvs": [], "uv2s": [],
+		"colors": [], "bones": [], "weights": [], "indices": [],
+	}
+
+
+func _accumulate(groups: Dictionary, mi: MeshInstance3D) -> void:
+	var mesh := mi.mesh
+	if mesh == null:
+		return
+	var xf := mi.transform
+	var basis := xf.basis
+	var nrm_basis := basis.inverse().transposed()
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		if arrays.is_empty():
+			continue
+		var verts = arrays[Mesh.ARRAY_VERTEX]
+		if not verts is PackedVector3Array or verts.is_empty():
+			continue
+		var key := _material_name(mesh.surface_get_material(s), mi)
+		if not groups.has(key):
+			groups[key] = _new_group()
+		var g: Dictionary = groups[key]
+		var base: int = g["verts"].size()
+		var normals = arrays[Mesh.ARRAY_NORMAL]
+		var tangents = arrays[Mesh.ARRAY_TANGENT]
+		var uvs = arrays[Mesh.ARRAY_TEX_UV]
+		var uv2s = arrays[Mesh.ARRAY_TEX_UV2]
+		var colors = arrays[Mesh.ARRAY_COLOR]
+		var bones = arrays[Mesh.ARRAY_BONES]
+		var weights = arrays[Mesh.ARRAY_WEIGHTS]
+		for i in verts.size():
+			g["verts"].append(basis * verts[i] + xf.origin)
+			if normals is PackedVector3Array and i < normals.size():
+				g["normals"].append((nrm_basis * normals[i]).normalized())
+			else:
+				g["normals"].append(Vector3.UP)
+			if tangents is PackedFloat32Array and i * 4 + 3 < tangents.size():
+				var t := Vector3(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2])
+				g["tangents"].append_array([t.x, t.y, t.z, tangents[i * 4 + 3]])
+			else:
+				g["tangents"].append_array([1.0, 0.0, 0.0, 1.0])
+			if uvs is PackedVector2Array and i < uvs.size():
+				g["uvs"].append(uvs[i])
+			else:
+				g["uvs"].append(Vector2.ZERO)
+			if uv2s is PackedVector2Array and i < uv2s.size():
+				g["uv2s"].append(uv2s[i])
+			else:
+				g["uv2s"].append(Vector2.ZERO)
+			if colors is PackedColorArray and i < colors.size():
+				g["colors"].append(colors[i])
+			else:
+				g["colors"].append(Color.WHITE)
+			if bones is PackedInt32Array and i * 4 + 3 < bones.size() and \
+					weights is PackedFloat32Array and i * 4 + 3 < weights.size():
+				g["bones"].append_array([bones[i * 4], bones[i * 4 + 1], bones[i * 4 + 2], bones[i * 4 + 3]])
+				g["weights"].append_array([weights[i * 4], weights[i * 4 + 1], weights[i * 4 + 2], weights[i * 4 + 3]])
+			else:
+				g["bones"].append_array([0, 0, 0, 0])
+				g["weights"].append_array([1.0, 0.0, 0.0, 0.0])
+		var idx = arrays[Mesh.ARRAY_INDEX]
+		if idx is PackedInt32Array and not idx.is_empty():
+			for v in idx:
+				g["indices"].append(int(v) + base)
+		else:
+			for i in verts.size():
+				g["indices"].append(base + i)
+
+
+func _add_group_surface(am: ArrayMesh, g: Dictionary) -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(g["verts"])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(g["normals"])
+	arrays[Mesh.ARRAY_TANGENT] = PackedFloat32Array(g["tangents"])
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(g["uvs"])
+	arrays[Mesh.ARRAY_TEX_UV2] = PackedVector2Array(g["uv2s"])
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray(g["colors"])
+	arrays[Mesh.ARRAY_BONES] = PackedInt32Array(g["bones"])
+	arrays[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array(g["weights"])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(g["indices"])
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+func _material_name(mat: Material, mi: MeshInstance3D) -> String:
+	if mat is BaseMaterial3D:
+		var n := String((mat as BaseMaterial3D).resource_name)
+		if n != "":
+			return n
+	return mi.name
+
+
+func _make_material(mat_name: String) -> ShaderMaterial:
+	var tex: Texture2D = null
+	if mat_name.contains("Regular") or mat_name.contains("Skin"):
+		tex = cfg.get("skin", KENTA_SKIN)
+	else:
+		var atlases: Dictionary = cfg.get("atlases", {})
+		var path := String(atlases.get(mat_name, ""))
+		if path != "":
+			tex = load(path)
+	var tint: Color = cfg.get("tint", Color(0.86, 0.88, 0.92))
+	var base := Cel.material("paint", tint, 1.0, 1.0, true, 3.0, 0.18, false)
+	var m := base.duplicate() as ShaderMaterial
+	m.resource_name = mat_name
+	m.set_shader_parameter("use_texture", tex != null)
+	if tex != null:
+		m.set_shader_parameter("albedo_tex", tex)
+	m.set_shader_parameter("texture_strength", 0.92)
+	m.set_shader_parameter("rim_color", Color(0.55, 0.62, 0.95))
+	m.set_shader_parameter("rim_strength", 0.32)
+	var outlined := Cel.outlined(m, Color(0.015, 0.022, 0.040), 0.013)
+	outlined.resource_name = mat_name
+	return outlined
+
+
+# ---------------------------------------------------------------- rig / animations
+
+func _build_rig() -> void:
 	var ual_root := UAL1.instantiate()
 	var ual_ap := _find_ap(ual_root)
 	if ual_ap == null:
 		ual_root.free()
 		push_warning("HeroAvatar: no AnimationPlayer in UAL1")
-		return false
+		return
 	ual_ap.owner = null
 	ual_ap.get_parent().remove_child(ual_ap)
 	model.add_child(ual_ap)
 	ual_ap.root_node = NodePath("..")
 	ap = ual_ap
 	ual_root.free()
-
-	_apply_materials(hero_id)
-	_hide_parts(hero_id)
-	_attach_weapon(hero_id)
-	_build_scarf()
-	_build_mask(hero_id)
-	ap.play("Idle", 0.0)
-	if OS.get_environment("AVATAR_DEBUG") != "":
-		print("AVATAR build_ms=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	return true
-
-
-func _fit_height() -> void:
-	var box := _model_aabb_local(model)
-	if OS.get_environment("AVATAR_DEBUG") != "":
-		print("AVATAR fit aabb_local=%s" % box)
-	if box.size.y > 0.01:
-		scale = Vector3.ONE * (TARGET_HEIGHT / box.size.y)
 
 
 func _process(delta: float) -> void:
@@ -102,16 +406,15 @@ func _process(delta: float) -> void:
 		_state = "idle"
 
 	if OS.get_environment("AVATAR_DEBUG") != "" and Engine.get_process_frames() % 60 == 0:
-		print("AVATAR alive=%s anim=%s t=%.2f state=%s rot=%s scale=%s pos=%s" % [
+		print("AVATAR alive=%s anim=%s t=%.2f state=%s rot=%s pos=%s" % [
 			unit.alive, ap.current_animation, ap.current_animation_position, _state,
-			global_rotation_degrees, scale, global_position])
+			global_rotation_degrees, global_position])
 
 	_tick_scarf(delta)
 	_tick_oneshot(delta)
 
-	# Атака/каст: короткий one-shot поверх локомоции.
 	if unit._attack_active and not _attack_was:
-		_play_oneshot("Sword_Attack", 0.34)
+		_play_oneshot(_attack_anim, 0.34)
 	_attack_was = unit._attack_active
 
 	if _oneshot_left > 0.0:
@@ -149,7 +452,6 @@ func _play_oneshot(anim: String, duration: float) -> void:
 	var a := ap.get_animation(anim)
 	var speed := a.length / maxf(duration, 0.05)
 	_oneshot_left = duration
-	_oneshot = anim
 	ap.speed_scale = clampf(speed, 0.6, 2.6)
 	ap.play(anim, 0.06)
 
@@ -168,54 +470,10 @@ func _play_locomotion_now() -> void:
 	ap.play(next, FADE)
 
 
-func _apply_materials(hero_id: String) -> void:
-	var atlas: Texture2D = ATLASES.get(hero_id, null)
-	var stack: Array[Node] = [model]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		if n is MeshInstance3D:
-			var mi := n as MeshInstance3D
-			mi.set_meta("keep_mat", true)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			var mesh := mi.mesh
-			if mesh == null:
-				continue
-			for s in mesh.get_surface_count():
-				var src := mesh.surface_get_material(s)
-				var albedo: Texture2D = null
-				var mat_name := ""
-				if src is BaseMaterial3D:
-					var bm := src as BaseMaterial3D
-					albedo = bm.albedo_texture
-					mat_name = bm.resource_name
-				if mat_name.contains("Ranger") and atlas != null:
-					albedo = atlas
-				elif mat_name.contains("Regular") and SKIN != null:
-					albedo = SKIN
-				var m := Cel.material("paint", Color(0.86, 0.88, 0.92), 1.0, 1.0, true, 3.0, 0.18, false)
-				m.resource_name = mat_name
-				m.set_shader_parameter("use_texture", albedo != null)
-				if albedo != null:
-					m.set_shader_parameter("albedo_tex", albedo)
-				m.set_shader_parameter("texture_strength", 0.92)
-				m.set_shader_parameter("rim_color", Color(0.55, 0.62, 0.95))
-				m.set_shader_parameter("rim_strength", 0.34)
-				var outlined := Cel.outlined(m, Color(0.015, 0.022, 0.040), 0.013)
-				outlined.resource_name = mat_name
-				mi.set_surface_override_material(s, outlined)
-		for c in n.get_children():
-			stack.append(c)
+# ---------------------------------------------------------------- weapon / cloth / mask
 
-
-func _hide_parts(hero_id: String) -> void:
-	if hero_id == "kenta":
-		# Лёгкий синоби без рыцарского наплечника.
-		for n in model.find_children("*Pauldron*", "MeshInstance3D", true, false):
-			(n as Node3D).visible = false
-
-
-func _attach_weapon(hero_id: String) -> void:
-	var path: String = WEAPONS.get(hero_id, "")
+func _attach_weapon() -> void:
+	var path := String(cfg.get("weapon", ""))
 	if path == "" or skeleton == null:
 		return
 	var ps: PackedScene = load(path)
@@ -228,9 +486,9 @@ func _attach_weapon(hero_id: String) -> void:
 	skeleton.add_child(attach)
 	weapon = ps.instantiate() as Node3D
 	attach.add_child(weapon)
-	# KayKit-клинок: 1.79 м по +Y, рукоять ниже нуля; 0.55 → ~1 м.
-	weapon.scale = Vector3.ONE * 0.40
-	weapon.rotation_degrees = Vector3(90, 0, 0)
+	weapon.scale = Vector3.ONE * float(cfg.get("weapon_scale", 0.4))
+	weapon.rotation_degrees = cfg.get("weapon_rot", Vector3(90, 0, 0))
+	weapon.position = cfg.get("weapon_pos", Vector3.ZERO)
 	_apply_weapon_materials(weapon)
 
 
@@ -250,7 +508,8 @@ func _apply_weapon_materials(root: Node) -> void:
 				var albedo: Texture2D = null
 				if src is BaseMaterial3D:
 					albedo = (src as BaseMaterial3D).albedo_texture
-				var m := Cel.material("paint", Color(0.94, 0.96, 1.0), 1.0, 1.0, false, 3.0, 0.35, false)
+				var base := Cel.material("paint", Color(0.94, 0.96, 1.0), 1.0, 1.0, false, 3.0, 0.35, false)
+				var m := base.duplicate() as ShaderMaterial
 				m.set_shader_parameter("use_texture", albedo != null)
 				if albedo != null:
 					m.set_shader_parameter("albedo_tex", albedo)
@@ -261,6 +520,9 @@ func _apply_weapon_materials(root: Node) -> void:
 
 
 func _build_scarf() -> void:
+	var col: Color = cfg.get("scarf", Color.TRANSPARENT)
+	if col.a <= 0.01 or skeleton == null:
+		return
 	_scarf = MeshInstance3D.new()
 	_scarf.name = "Scarf"
 	_scarf.mesh = _scarf_mesh(0.15, 0.55, _state)
@@ -272,40 +534,9 @@ func _build_scarf() -> void:
 	_scarf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_scarf.set_meta("keep_mat", true)
 	add_child(_scarf)
-	# Крепление у шеи в пространстве модели, ткань уходит назад (−Z) и вниз.
 	_scarf.position = Vector3(0.0, 1.50, -0.24)
 	_scarf.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
-
-
-func _build_mask(hero_id: String) -> void:
-	if hero_id != "kenta" or skeleton == null:
-		return
-	var idx := skeleton.find_bone("Head")
-	if idx < 0:
-		idx = skeleton.find_bone("head")
-	if idx < 0:
-		return
-	var attach := BoneAttachment3D.new()
-	attach.name = "MaskBone"
-	attach.bone_name = skeleton.get_bone_name(idx)
-	skeleton.add_child(attach)
-	var rest := skeleton.get_bone_global_rest(idx)
-	attach.transform = rest.affine_inverse() * Transform3D(Basis(), Vector3(0.0, 1.64, 0.085))
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.84, 0.36)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for i in 2:
-		var q := MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = Vector2(0.044, 0.012)
-		q.mesh = quad
-		q.material_override = mat
-		q.position = Vector3(-0.046 if i == 0 else 0.046, 0.0, 0.002)
-		q.rotation_degrees.z = -9.0 if i == 0 else 9.0
-		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		q.set_meta("keep_mat", true)
-		attach.add_child(q)
+	_scarf.set_meta("scarf_color", col)
 
 
 func _tick_scarf(delta: float) -> void:
@@ -316,7 +547,8 @@ func _tick_scarf(delta: float) -> void:
 	_scarf.rotation_degrees = Vector3(-12.0 + wind * 14.0, wind * 10.0, wind * 6.0)
 
 
-func _scarf_mesh(width: float, length: float, wave: String) -> ArrayMesh:
+func _scarf_mesh(width: float, length: float, _state_name: String) -> ArrayMesh:
+	var col: Color = cfg.get("scarf", Color(0.4, 0.2, 0.6))
 	var segs := 6
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -332,7 +564,7 @@ func _scarf_mesh(width: float, length: float, wave: String) -> ArrayMesh:
 		verts.append(Vector3(x + w * 0.5, y, z))
 		normals.append(Vector3.FORWARD)
 		normals.append(Vector3.FORWARD)
-		var c := Color(0.30, 0.18, 0.50).lerp(Color(0.55, 0.36, 0.85), t)
+		var c := col.darkened(0.25).lerp(col.lightened(0.15), t)
 		colors.append(c)
 		colors.append(c)
 	for i in segs:
@@ -348,6 +580,57 @@ func _scarf_mesh(width: float, length: float, wave: String) -> ArrayMesh:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
+
+func _build_mask(hero_id: String) -> void:
+	if skeleton == null:
+		return
+	var mask_kind := String(cfg.get("mask", "none"))
+	if mask_kind == "none":
+		return
+	var idx := skeleton.find_bone("Head")
+	if idx < 0:
+		idx = skeleton.find_bone("head")
+	if idx < 0:
+		return
+	var attach := BoneAttachment3D.new()
+	attach.name = "MaskBone"
+	attach.bone_name = skeleton.get_bone_name(idx)
+	skeleton.add_child(attach)
+	var rest := skeleton.get_bone_global_rest(idx)
+	attach.transform = rest.affine_inverse() * Transform3D(Basis(), Vector3(0.0, 1.64, 0.085))
+	if mask_kind == "cloth":
+		attach.transform = rest.affine_inverse() * Transform3D(Basis(), Vector3(0.0, 1.58, 0.075))
+		var cloth := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.19, 0.11)
+		cloth.mesh = quad
+		var cm := StandardMaterial3D.new()
+		cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cm.albedo_color = Color(0.10, 0.10, 0.13)
+		cm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		cloth.material_override = cm
+		cloth.set_meta("keep_mat", true)
+		cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		attach.add_child(cloth)
+	if bool(cfg.get("eyes", false)):
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.84, 0.36) if not cfg.has("eye_color") else cfg["eye_color"]
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for i in 2:
+			var q := MeshInstance3D.new()
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.044, 0.012)
+			q.mesh = quad
+			q.material_override = mat
+			q.position = Vector3(-0.046 if i == 0 else 0.046, 0.0, 0.002)
+			q.rotation_degrees.z = -9.0 if i == 0 else 9.0
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			q.set_meta("keep_mat", true)
+			attach.add_child(q)
+
+
+# ---------------------------------------------------------------- utils
 
 func _find_ap(n: Node) -> AnimationPlayer:
 	if n is AnimationPlayer:
@@ -366,38 +649,3 @@ func _find_unit() -> Unit:
 			return n as Unit
 		n = n.get_parent()
 	return null
-
-
-func _model_aabb_local(root: Node) -> AABB:
-	var box := AABB()
-	var first := true
-	var inv: Transform3D = (root as Node3D).global_transform.affine_inverse()
-	var stack: Array[Node] = [root]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		if n is MeshInstance3D:
-			var mi := n as MeshInstance3D
-			if mi.mesh != null:
-				var b: AABB = (inv * mi.global_transform) * mi.get_aabb()
-				box = b if first else box.merge(b)
-				first = false
-		for c in n.get_children():
-			stack.append(c)
-	return box
-
-
-func _model_aabb(root: Node) -> AABB:
-	var box := AABB()
-	var first := true
-	var stack: Array[Node] = [root]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		if n is MeshInstance3D:
-			var mi := n as MeshInstance3D
-			if mi.mesh != null:
-				var b: AABB = mi.global_transform * mi.get_aabb()
-				box = b if first else box.merge(b)
-				first = false
-		for c in n.get_children():
-			stack.append(c)
-	return box

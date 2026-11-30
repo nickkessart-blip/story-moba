@@ -1,104 +1,116 @@
-# Кэнта на CC0-базе: результат пилота
+# CC0-герои: пилот и раскатка
 
-Дата: 30.11.2026. Проверено в движке, не «на глаз по рендеру»: `tests/hero_avatar_check.tscn`
-и реальная миссия `prologue` (`CAPTURE`, 1280×720).
+Дата: 30.11.2026. Проверено в движке: `tests/hero_avatar_check.tscn` (близкие
+ракурсы), реальные миссии `prologue` (`CAPTURE`, 1280×720), стресс-бенч 51 юнит.
 
 ## Вердикт
 
-**Лучше пилота.** CC0-вариант читается человеком: капюшон, куртка, ремни, браслеты, сапоги,
-плащ-шарф, катана, скелетная анимация. Пилот `kenta_parts.bbmodel` — набор сегментов
-с прямоугольными руками/ногами и «PS1-лицом».
+**CC0 лучше пилота.** Вместо сегментированного манекена — скелетный человек в
+капюшоне, с ремнями, наручами, сапогами, шарфом и оружием; анимации UAL1 без
+ретаргета. На стандартном скине переведены **5 из 6** основных героев: Кэнта,
+Рин, Мира, Гром, Тень. Атлас остаётся големом (исключение по лору).
 
-Цена: **26 982 tri / 10 surfaces** против 4 400 tri / 14 draw у пилота и **−5 fps**
-в стресс-тесте 51 юнит (42.3 против 47.5). Для 2 героев это приемлемо на текущем этапе,
-но перед раскаткой на 6+ героев нужна оптимизация.
+Цена после оптимизации: **15–19k tri, 2–3 surfaces, 7–9 draw** на героя
+(с контуром/шарфом) против 4.4k/14 у пилота. В стресс-тесте 51 юнит — на уровне
+пилота по FPS, при меньшем числе draw call; см. замеры.
 
-Скриншоты: `kenta_cc0_hero.png`, `kenta_cc0_sheet.png`, `kenta_cc0_game.png`,
+Скриншоты: `cc0_roster.png` (пять героев), `kenta_cc0_hero.png`,
+`kenta_cc0_sheet.png`, `kenta_cc0_game.png`,
 сравнение `compare/kenta_cc0_vs_pilot.png`.
 
-## Что взято
+## Кто на CC0
 
-| Слой | Источник | Лицензия | Файл в проекте |
-|---|---|---|---|
-| Тело/одежда | Quaternius Modular Character Outfits — Male_Ranger | CC0 1.0 | `assets_src/thirdparty/quaternius/outfits/kenta_body.gltf` + `Male_Ranger.bin` |
-| Риг | Quaternius Universal (UE-имена, 65 костей) | CC0 1.0 | внутри glTF |
-| Анимации | Quaternius Universal Animation Library 1 | CC0 1.0 | `assets_src/thirdparty/quaternius/anim/ual1.glb` |
-| Оружие | KayKit Fantasy Weapons Bits — sword_E | CC0 1.0 | `assets_src/thirdparty/kaykit/weapons/sword_E.gltf` |
-| Палитра | наша перекраска атласа | — | `assets_src/textures/heroes/kenta_ranger_atlas.png` |
-| Кожа | Quaternius Regular Male, downscale | CC0 1.0 | `assets_src/textures/heroes/kenta_skin.png` |
-| Шарф, глаза | процедурные меши `hero_avatar.gd` | — | код |
+| Герой | База | Оружие | Палитра | Tri / surfaces |
+|---|---|---|---:|---:|
+| Кэнта | Ranger body/legs/arms/belts/hood + Peasant feet | sword_E | графит-синий | 19 022 / 3 |
+| Тень | то же | sword_B | чёрно-фиолетовый, красные глаза | 19 022 / 3 |
+| Рин | Female Peasant + Female Ranger hood | bow_A_withString | алый/графит | 15 704 / 2 |
+| Мира | Female Peasant + Female Ranger hood | staff_A | белый/песочный | 15 704 / 2 |
+| Гром | Male Peasant + Male Ranger hood | hammer_A | сталь/серый, шире (scale 1.05) | 15 030 / 3 |
+| Атлас | — | — | — | остаётся големом |
 
-Атрибуция: `docs/models/REFERENCES.md`, обзор паков — `docs/ASSET_LIBRARY.md`.
+Скины 1/2 всех героев пока на старом parts-пайплайне; `CC0_OFF=1` принудительно
+возвращает старый путь для сравнения.
 
-## Пайплайн
+## Источники и лицензии
 
-1. `tools/quaternius/strip_gltf_textures.py` — копия `Male_Ranger.gltf` без 4K normal/ORM/basecolor.
-   Геометрия, скин и имена материалов сохраняются; текстуры заменяются нашими.
-2. `tools/quaternius/repaint_ranger.py` — перекраска атласа: зелёная ткань → графит с
-   фиолетовым оттенком, кожаные ремни → тёмно-коричневый, сталь → холодная; 1024×1024.
-   Кожа — 512×512.
-3. `HeroAvatar` (`scripts/units/hero_avatar.gd`):
-   - инстанс glTF, масштаб по AABB до 1.8 м (локальный AABB, не мировой);
-   - `AnimationPlayer` из UAL1 пересаживается в корень модели, `root_node = ".."`,
-     имена клипов: `Idle`, `Walk`, `Jog_Fwd`, `Sword_Attack`, `Death01`;
-   - материалы → `Cel.material(...)` + `Cel.outlined(...)`, альбедо из нашего атласа/кожи;
-   - катана — `BoneAttachment3D` на `hand_r`, шарф — в пространстве модели, глаза — на кость `Head`;
-   - состояние читается из `Unit`: скорость → Idle/Walk/Jog, `_attack_active` → Sword_Attack,
-     смерть → Death01.
-4. `unit_silhouette.build_hero` для `skin_index == 0` и героя из `HeroAvatar.OUTFITS`
-   возвращает аватар; иначе работает старый parts/BB-пайплайн. `CC0_OFF=1` принудительно
-   включает старый путь для сравнения.
+| Слой | Источник | Лицензия |
+|---|---|---|
+| Тела/одежда | Quaternius Modular Character Outfits (Ranger/Peasant, M/F) | CC0 1.0 |
+| Риг | Quaternius Universal, 65 костей, UE-имена | CC0 1.0 |
+| Анимации | Quaternius Universal Animation Library 1, 43 клипа | CC0 1.0 |
+| Оружие | KayKit Fantasy Weapons Bits | CC0 1.0 |
+| Палитры | наша перекраска атласов | — |
+| Шарф/глаза/маска | процедурные меши `hero_avatar.gd` | — |
+
+Атрибуция — `docs/models/REFERENCES.md`, полный аудит паков — `docs/ASSET_LIBRARY.md`.
+
+## Пайплайн (запекание)
+
+Рантайм не мержит меши каждый раз — это стоило ~1.2 с на героя. Сейчас:
+
+1. `tools/quaternius/repaint_outfits.py` — перекраска атласов под палитры
+   (cloth/leather/steel, без плоской заливки).
+2. `tools/quaternius/strip_textures.py` — копии glTF без 4K normal/ORM/basecolor,
+   чтобы не грузить лишние текстуры.
+3. `tests/bake_avatars.tscn` (`BAKE_AVATARS=1`) собирает из нескольких аутфитов
+   один Skinned ArrayMesh, сливает поверхности по материалу и сохраняет:
+   - `assets_src/models/heroes/<id>_body.res` — меш + материалы;
+   - `<id>_rig.res` — Armature/Skeleton3D без мешей;
+   - `<id>_skin.res` — Skin (bind poses).
+4. Рантайм `HeroAvatar` грузит эти три ресурса (~55–90 мс), добавляет
+   `AnimationPlayer` из UAL1 и играет `Idle/Walk/Jog_Fwd/Sword_Attack` или
+   `Spell_Simple_Shoot`; оружие — `BoneAttachment3D` на `hand_r`.
+5. Материалы — `Cel.material` + `Cel.outlined`, но **каждый surface получает
+   duplicate** (иначе кэш `Cel.material` отдаёт один материал на все поверхности
+   и текстуры перепутываются).
+
+Исходные паки CC0 лежат вне репозитория; в проект добавлены только нужные
+glTF/бинари, наши атласы и запечённые `.res`.
 
 ## Замеры
 
-| Метрика | Пилот parts | CC0 Kenta |
+| Метрика | Пилот parts | CC0 Кэнта |
 |---|---:|---:|
-| Tris | 4 400 | 26 982 |
-| Surfaces / draw | 14 | 10 (+10 outline, +1 шарф, +2 глаза) |
+| Tris | 4 400 | 19 022 |
+| Surfaces / draw | 14 | 3 (+3 outline, +1 шарф, +2 глаза) |
 | Кости | Node3D-пивоты | 65 (UE-риг) |
-| Рост | 1.84 м | 1.87 → 1.80 м (scale 0.963) |
-| Холодная сборка | 0.55–0.73 с | 42 мс в тестовом процессе (stripped, 1K текстуры; `AVATAR_DEBUG=1`) |
-| Анимации | процедурные пивоты | UAL1: 43 клипа, без ретаргета |
-| 51 юнит, High, 1280×720 | 47.5 fps, DC 332, prim 107k | 42.3 fps, DC 356, prim 147k |
+| Рост | 1.84 м | 1.80 м (scale 0.97) |
+| Сборка | 0.55–0.73 с | 55–90 мс (запечённые ресурсы) |
+| Анимации | процедурные | UAL1, 43 клипа |
+| 51 юнит, High | 39.6 fps / DC 338 / prim 108k | 38.9 fps / DC 327 / prim 172k |
 
-Стресс-тест: `BENCH_UNITS=40 BENCH_SECONDS=8 BENCH_WARMUP=3 HERO=kenta`, один и тот же
-билд, разница только `CC0_OFF=1`. В обычной миссии (11 юнитов) — 63 fps, DC 142.
+Стресс: `BENCH_UNITS=40 BENCH_SECONDS=8 BENCH_WARMUP=3 HERO=kenta`, один билд,
+разница только `CC0_OFF=1`. В обычной миссии (11 юнитов, `prologue`) — 66 fps /
+DC 149 / prim 99k. Primitives выше из-за контура (он рисует меш вторым проходом);
+DC ниже, FPS в пределах шума. Если понадобится запас — первым делом убрать/ограничить контур.
 
 ## Что ещё не готово
 
-- **Трисы/дрова.** 27k на героя и 10 surfaces — много для 6 героев. Нужно слить меши по
-  материалам (2 материала → ~2 draw) и/или decimate; цель ≤15k tri и ≤6 draw на героя.
-- **Лицо.** Под капюшоном тёмное пятно и две жёлтые плашки-глаза; крупным планом это
-  схематично. Для игры на 720p читается, для портретов — нет.
-- **Шарф.** Процедурная плоская лента, без физики; в бою не реагирует на скорость.
-- **Оружие.** Катана висит в `hand_r` в позе Idle остриём вперёд; для удара/бега нужен
-  отдельный оффсет или клип с оружием.
-- **Скины 1/2** Кэнты по-прежнему на старом пайплайне.
-- **Портреты/UI** используют процедурную модель; для меню нужен рендер нового аватара.
-- **Сеть/кооп**: аватар — визуальный слой, `Unit`/Net не менялись.
+- **Одинаковые капюшоны.** Пять героев читаются как одна фракция; силуэты
+  различаются шириной и оружием, но не головой/плечами. Нужны шлем Грома,
+  капюшон/маска Рин, венец Миры и т.п. — следующий визуальный проход.
+- **Скины 1/2** — старый пайплайн; портреты/магазин тоже.
+- **Оружие** держится в `hand_r` без отдельных клипов; лук/посох/молот
+  подогнаны вручную (scale/rot/pos), в бою могут пересекать тело.
+- **Лица** закрыты капюшоном; отдельной геометрии маски нет (кроме глаз Кэнты/Тени).
+- **Атлас** не переведён (по лору — голем).
+- **Сеть/кооп** не менялись: аватар — визуальный слой.
 
-## Раскатка (предложение)
+## Следующие шаги
 
-1. **Кэнта** — сделано (стандартный скин). Добить оффсет катаны и портрет.
-2. **Рин** — Female_Ranger + лук KayKit (или будущая винтовка), палитра алый/графит.
-3. **Мира** — Female_Peasant + посох/камертон, светлая палитра.
-4. **Гром** — Male_Peasant + молот KayKit, тяжёлая фигура (scale X 1.1).
-5. **Тень** — Male_Ranger без капюшона/с другим шарфом + шпага.
-6. **Атлас** — остаётся големом; CC0 не нужен.
-
-Перед раскаткой: слить меши по материалам и сделать общий `HeroAvatarConfig` (outfit,
-atlas, weapon, palette, mask/scarf), чтобы 6 героев не копировали код.
+1. Уникальные головы/плечи: шлем Грома, капюшон-маска Рин, венец Миры, плащ Тени.
+2. Скины 1/2 на CC0-базе (палитры/детали, без новых мешей).
+3. Портреты героев из новых аватаров для меню/магазина.
+4. Опционально: decimate до ≤15k и убрать контур у дальних LOD.
 
 ## Воспроизведение
 
 ```powershell
 $G='C:\Users\user\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 & $G --headless --import --path .
+$env:BAKE_AVATARS='1'; & $G --headless --path . res://tests/bake_avatars.tscn
+Remove-Item Env:BAKE_AVATARS
 & $G --audio-driver Dummy --path . res://tests/hero_avatar_check.tscn
-$env:MISSION='prologue'; $env:HERO='kenta'; $env:NO_INTRO='1'; $env:CAPTURE='...png'
-& $G --audio-driver Dummy --path . res://main.tscn
+$env:AVATAR_HERO='rin'   # kenta / ten / rin / mira / grom
 ```
-
-Исходные паки (CC0) лежат вне репозитория: `Downloads\Universal Base Characters[Standard].zip`,
-`Modular Character Outfits - Fantasy[Standard].zip`, `Universal Animation Library[Standard].zip`,
-`Desktop\assets\KayKit_FantasyWeaponsBits_1.0_FREE`. В репо — только нужные файлы.

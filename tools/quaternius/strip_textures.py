@@ -1,12 +1,7 @@
-"""Copy a glTF without external textures.
-
-The project overrides Quaternius materials with its own cel shader + painted
-atlas, so 4K normal/ORM/basecolor maps would only waste VRAM. Geometry, skin and
-material names are preserved.
-"""
+"""Strip external textures from a glTF (keep geometry/skin/material names)."""
 import json
-import os
 import sys
+import os
 
 
 def strip(src, dst):
@@ -22,14 +17,10 @@ def strip(src, dst):
         m.pop("normalTexture", None)
         m.pop("occlusionTexture", None)
         m.pop("emissiveTexture", None)
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(j, f, separators=(",", ":"))
-    print("stripped", src, "->", dst, "materials:", [m.get("name") for m in j.get("materials", [])])
+    print("stripped", os.path.basename(src), "->", os.path.basename(dst))
 
 
 if __name__ == "__main__":
-    strip(
-        r"assets_src/thirdparty/quaternius/outfits/Male_Ranger.gltf",
-        r"assets_src/thirdparty/quaternius/outfits/kenta_body.gltf",
-    )
+    strip(sys.argv[1], sys.argv[2])
