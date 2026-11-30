@@ -73,7 +73,9 @@ func _on_body_entered(body: Node3D) -> void:
 	var u := body as Unit
 	if u == owner_unit or u.team == team or not u.alive:
 		return
-	u.take_damage(damage, owner_unit)
+	# Владелец мог умереть/быть освобождён, пока снаряд летел.
+	var src: Node = owner_unit if is_instance_valid(owner_unit) else null
+	u.take_damage(damage, src)
 	Sfx.play("hit")
 	Fx.hit_flash(get_parent(), global_position, fx_color.lerp(Fx.HIT_WARM, 0.3))
 	queue_free()

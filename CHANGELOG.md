@@ -6,6 +6,21 @@
 
 ### Added
 
+- **30.11.2026 — уникальные наборы способностей.** У шести основных героев (Атлас, Кэнта,
+  Рин, Мира, Гром, Тень) разные механические профили Q/W/E/R: taunt/shield/push/zone,
+  mark/blink/cone/execute, line/place/leap/snipe, zone-heal/shield/cleanse, boomerang/leap/
+  chain, line/decoy/parry/blink. Общий исполнитель в `hero.gd`, данные в `AbilityDef`
+  (`behavior`, `shape`, радиусы, длительности). Таблица — `docs/ABILITIES.md`.
+- **30.11.2026 — Кэнта на CC0-базе.** Скелетный glTF Quaternius Male_Ranger (65 костей,
+  UE-риг, 26 982 tri) + UAL1 без ретаргета + KayKit-катана + наша перекраска атласа,
+  cel-материалы и контур. `HeroAvatar`, `CC0_OFF=1` для сравнения. Отчёт —
+  `docs/models/HERO_CC0.md`; ассеты — `assets_src/thirdparty/`.
+- **30.11.2026 — ассет-библиотека.** `docs/ASSET_LIBRARY.md`: 49 паков, лицензии
+  (46 CC0, 2 QAL, 1 без лицензии — Pirate Kit нельзя), маппинг на нужды проекта.
+- **30.11.2026 — P0-фиксы.** Башни спавнятся по стадии TOWER (пролог, осада) и снимают
+  неуязвимость; stage guard по `encounter_id`/`stage_id` (поздняя смерть не закрывает
+  этап); Space — универсальный блинк 4.5 м / КД 8 с. Тесты:
+  `tests/encounter_guard_check.tscn`, `tests/blink_check.tscn`.
 - Графический стиль v2 «каменный голем»: общий cel-шейдер `assets/shaders/cel.gdshader`
   (2–3 полосы света, тёплый ключевой/холодные тени, rim, трипланарные или UV-текстуры,
   ручной туман и точечный свет костра/алтаря) и хелпер `Cel.material()`.

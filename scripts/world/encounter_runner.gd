@@ -9,6 +9,16 @@ var towers: Array[Tower] = []
 
 var _remaining := 0
 var _marker: MeshInstance3D
+## Stage guard: у каждого юнита — encounter_id/stage_id, чтобы поздняя смерть
+## не закрывала следующий этап и не уводила счётчик в минус.
+var _encounter_id := 0
+var _stage_id := 0
+static var _next_encounter_id := 0
+
+
+func _ready() -> void:
+	_next_encounter_id += 1
+	_encounter_id = _next_encounter_id
 
 
 func start(from_stage := 0) -> void:
@@ -22,6 +32,8 @@ func start(from_stage := 0) -> void:
 		if not is_inside_tree():
 			return
 		var stage := encounter.stages[i]
+		_stage_id += 1
+		_remaining = 0
 		EventBus.encounter_stage.emit(i, encounter.stages.size(), stage.title)
 		if stage.hint != "":
 			EventBus.encounter_hint.emit(stage.hint)
@@ -36,12 +48,7 @@ func start(from_stage := 0) -> void:
 
 		match stage.kind:
 			EncounterStage.Kind.TOWER:
-				for t in towers:
-					if t == null:
-						continue
-					t.invulnerable = false
-					if t.alive:
-						await t.died
+				await _run_towers()
 			EncounterStage.Kind.HOLD:
 				await _run_hold(stage)
 			EncounterStage.Kind.ESCORT:
@@ -92,6 +99,8 @@ func _spawn_group(stage: EncounterStage) -> int:
 		for n in s.count:
 			var u := _make(s)
 			add_child(u)
+			u.set_meta("encounter_id", _encounter_id)
+			u.set_meta("stage_id", _stage_id)
 			var offset := Vector3(Game.rng.randf_range(-s.spread, s.spread), 0.0, Game.rng.randf_range(-s.spread, s.spread))
 			u.global_position = s.at + offset
 			var tier := 1.0
@@ -128,10 +137,35 @@ func _run_hold(stage: EncounterStage) -> void:
 		next_wave -= 0.5
 
 
-func _on_died(_u: Unit) -> void:
+func _on_died(u: Unit) -> void:
+	# Поздняя смерть юнита прошлого этапа не должна закрывать текущий.
+	if int(u.get_meta("encounter_id", -1)) != _encounter_id:
+		return
+	if int(u.get_meta("stage_id", -1)) != _stage_id:
+		return
 	_remaining -= 1
 	if _remaining <= 0:
 		stage_cleared.emit()
+
+
+## Финал осады: башни становятся уязвимыми и этап держится, пока жива
+## хотя бы одна. Пустой/мёртвый список не должен мгновенно закрывать этап.
+func _run_towers() -> void:
+	for t in towers:
+		if t != null and is_instance_valid(t):
+			t.invulnerable = false
+	if _alive_towers() <= 0:
+		return
+	while is_inside_tree() and _alive_towers() > 0:
+		await get_tree().create_timer(0.2).timeout
+
+
+func _alive_towers() -> int:
+	var count := 0
+	for t in towers:
+		if t != null and is_instance_valid(t) and t.alive:
+			count += 1
+	return count
 
 
 ## Эскорт: союзный объект идёт по точкам, враги нападают волнами.

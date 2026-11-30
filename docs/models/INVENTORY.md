@@ -10,6 +10,8 @@
 | Объект | Вариантов | Где | Как сделано | Текстуры | Статус |
 |---|---|---|---|---|---|
 | Герои (16) | 48 (3 скина) | `unit_silhouette.build_hero` | процедурные меши + пивоты | `cel_paint` + `skin_*` | v2: фасочные, ~5k tri |
+| Кэнта, скин 0 | 1 | `HeroAvatar` + `kenta_body.gltf` | скелетный glTF + UAL1 | наш атлас 1024 + кожа 512 | **CC0-пилот:** 26 982 tri, 10 surfaces |
+| Кэнта, скины 1/2 | 2 | `unit_silhouette` | процедурные меши + пивоты | `cel_paint` + `skin_*` | старый пайплайн |
 | Оружие героев | ~48 | `unit_silhouette` | код; Атлас 1/2 → BB | Атлас: CC0 + skin | Атлас v3 обновлён |
 | Крипы | 3 тира | `build_minion` | процедурные меши (фасочные) | `cel_*` | v2: шлемы, оружие, 3 тира |
 | Башни | 1 × 2 тинта | `build_tower` | процедурные меши (фасочные) | `cel_*` | v2: гранёный ствол, кристалл |
@@ -39,6 +41,15 @@
 |---|---|---|---|
 | 64 иконки способностей, 16 портретов, скиллы, рамки | `assets/ui/` | `tools/gen_ui.py`, `gen_icons.py` | обновлено ранее |
 | 3D-портреты героев в магазине | `SkinShop` | рендер из юнит-моделей | зависит от моделей героев |
+
+## Внешние CC0 (пилот)
+
+| Ассет | Где | Лицензия | Статус |
+|---|---|---|---|
+| Quaternius Male_Ranger / `kenta_body.gltf` | `assets_src/thirdparty/quaternius/outfits/` | CC0 1.0 | в игре (Кэнта, скин 0) |
+| Quaternius UAL1 (`ual1.glb`) | `assets_src/thirdparty/quaternius/anim/` | CC0 1.0 | Idle/Walk/Jog/Sword/Death |
+| KayKit sword_E | `assets_src/thirdparty/kaykit/weapons/` | CC0 1.0 | в руке Кэнты |
+| Наш атлас/кожа | `assets_src/textures/heroes/` | — | перекраска Ranger |
 
 ## Правило обновления
 

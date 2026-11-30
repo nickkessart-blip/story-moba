@@ -22,9 +22,30 @@ var _target_ring: MeshInstance3D
 var _echo_t := 0.0
 var _clone_t := 0.0
 var _dash_buff_t := 0.0
+var blink_cd := 0.0
 var _skin_accent := Color.WHITE
 var _skin_vfx := Color.WHITE
 var _skin_ring: MeshInstance3D
+
+# --- Общий исполнитель поведений способностей ---------------------------------
+var _base_move_speed := 4.0
+var _behavior_time := 0.0
+var _shield := 0.0
+var _shield_t := 0.0
+var _parry_t := 0.0
+var _parry_damage := 0.0
+var _parry_radius := 2.2
+var _speed_buff_t := 0.0
+var _speed_buff_mult := 1.0
+var _rage := 0.0
+var _max_rage := 100.0
+var _grom_charges := 0
+var _active_zones: Array = []
+var _places: Array = []
+var _boomerangs: Array = []
+var _decoys: Array = []
+var _taunts: Array = []
+var _slows: Array = []
 
 var level := 1
 var xp := 0.0
@@ -47,6 +68,8 @@ var skill_cooldown := 1.0
 
 const MANA_REGEN := 10.0
 const MAX_LEVEL := 15
+const BLINK_CD := 8.0
+const BLINK_RANGE := 4.5
 const VISUAL := preload("res://scenes/units/hero_body.tscn")
 const Silhouette := preload("res://scripts/units/unit_silhouette.gd")
 const ARENA_LIMIT := Vector3(19.0, 0.0, 11.0)
@@ -75,6 +98,7 @@ func _ready() -> void:
 	visual_scene = VISUAL
 	super._ready()
 	xp_reward = 100.0
+	_base_move_speed = move_speed
 
 	var hero_id := "atlas"
 	if hero_def != null:
@@ -172,6 +196,8 @@ func _tick_ai(delta: float) -> void:
 	_echo_t = maxf(_echo_t - delta, 0.0)
 	_clone_t = maxf(_clone_t - delta, 0.0)
 	_dash_buff_t = maxf(_dash_buff_t - delta, 0.0)
+	blink_cd = maxf(blink_cd - delta, 0.0)
+	_tick_behavior_state(delta)
 	mana = minf(mana + MANA_REGEN * delta, max_mana)
 	for a in abilities:
 		a.tick(delta)
@@ -347,6 +373,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					velocity = Vector3.ZERO
 					Net.broadcast_action("stop", [])
 				return
+			KEY_SPACE:
+				if event.pressed:
+					var bpoint := _clamp_point(_aim_point(), BLINK_RANGE)
+					if _try_blink(bpoint):
+						Net.broadcast_action("blink", [bpoint])
+				return
 			KEY_F4:
 				if event.pressed:
 					_cycle_skin()
@@ -366,6 +398,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			_preview_index = -1
 			if _preview:
 				_preview.clear_shapes()
+
+
+func _try_blink(point: Vector3) -> bool:
+	if not alive or stun_t > 0.0 or blink_cd > 0.0:
+		return false
+	var from := global_position
+	global_position = _clamp_point(point, BLINK_RANGE)
+	blink_cd = BLINK_CD
+	velocity = Vector3.ZERO
+	has_move_target = false
+	Fx.ring(get_parent(), from, 0.7, _vfx_color(Color(0.65, 0.8, 1.0)), 0.25)
+	Fx.ring(get_parent(), global_position, 0.9, _vfx_color(Color(0.8, 0.65, 1.0)), 0.3)
+	Sfx.play("cast")
+	return true
 
 
 func _right_click(screen_pos: Vector2) -> void:
@@ -445,6 +491,20 @@ func _update_preview() -> void:
 	var point := _clamp_point(_aim_point(), def.cast_range)
 	_preview.clear_shapes()
 
+	# Новые поведения: прицел рисуем по геометрии, а не только по cast_type.
+	match def.behavior:
+		AbilityDef.Behavior.ZONE, AbilityDef.Behavior.PLACE:
+			var center := global_position if def.cast_type == AbilityDef.CastType.SELF else point
+			_preview.set_circle(center, maxf(def.radius, 0.5), def.color)
+			return
+		AbilityDef.Behavior.SHIELD, AbilityDef.Behavior.PARRY, AbilityDef.Behavior.DECOY, AbilityDef.Behavior.CLEANSE, AbilityDef.Behavior.TAUNT:
+			_preview.set_circle(global_position, maxf(def.radius, 1.2), def.color)
+			return
+		AbilityDef.Behavior.LINE, AbilityDef.Behavior.CONE, AbilityDef.Behavior.LEAP, AbilityDef.Behavior.BLINK, AbilityDef.Behavior.BOOMERANG, AbilityDef.Behavior.CHAIN, AbilityDef.Behavior.MARK, AbilityDef.Behavior.PUSH:
+			_preview.set_line(global_position + Vector3(0.0, 0.1, 0.0), point, def.color)
+			_preview.set_circle(point, maxf(def.radius, 0.65), def.color)
+			return
+
 	match def.cast_type:
 		AbilityDef.CastType.PROJECTILE:
 			_preview.set_line(global_position + Vector3(0.0, 0.1, 0.0), point, def.color)
@@ -471,27 +531,30 @@ func cast_ability(index: int, aim: Vector3) -> void:
 
 	var def := rt.def
 	var point := _clamp_point(aim, def.cast_range)
-	var power := def.damage * ability_power()
+	var power := def.damage * ability_power() * _passive_power_multiplier(index, def)
 
-	match def.cast_type:
-		AbilityDef.CastType.PROJECTILE:
-			_fire_projectile(point, def, power)
-		AbilityDef.CastType.GROUND_AOE:
-			_ground_aoe(point, def, power)
-		AbilityDef.CastType.DASH:
-			global_position = point
-			if dash_damage > 0.0:
-				for n in get_tree().get_nodes_in_group("units"):
-					if n is Unit:
-						var u := n as Unit
-						if u.alive and u.team != team and u.global_position.distance_to(point) <= 3.0:
-							u.take_damage(dash_damage, self)
-				Fx.ring(get_parent(), point, 3.0, _vfx_color(Color(0.7, 0.85, 1.0)), 0.35)
-		AbilityDef.CastType.SELF:
-			_self_cast(def, power)
-		AbilityDef.CastType.TEAM_HEAL:
-			_team_heal(def, power)
+	var handled := _execute_behavior(index, def, point, power)
+	if not handled:
+		match def.cast_type:
+			AbilityDef.CastType.PROJECTILE:
+				_fire_projectile(point, def, power)
+			AbilityDef.CastType.GROUND_AOE:
+				_ground_aoe(point, def, power)
+			AbilityDef.CastType.DASH:
+				global_position = point
+				if dash_damage > 0.0:
+					for n in get_tree().get_nodes_in_group("units"):
+						if n is Unit:
+							var u := n as Unit
+							if u.alive and u.team != team and u.global_position.distance_to(point) <= 3.0:
+								u.take_damage(dash_damage, self)
+					Fx.ring(get_parent(), point, 3.0, _vfx_color(Color(0.7, 0.85, 1.0)), 0.35)
+			AbilityDef.CastType.SELF:
+				_self_cast(def, power)
+			AbilityDef.CastType.TEAM_HEAL:
+				_team_heal(def, power)
 
+	_consume_passive_after_cast(index, def)
 	_hero_after_cast(index, def, point, power)
 	# Лис: теневое эхо повторяет следующую способность в полсилы.
 	if hero_def != null and hero_def.id == &"lis" and _clone_t > 0.0 and index != 2:
@@ -505,6 +568,627 @@ func cast_ability(index: int, aim: Vector3) -> void:
 	Sfx.play("heal" if def.cast_type == AbilityDef.CastType.SELF else "cast")
 	EventBus.ability_cast.emit(self, def.id)
 	_play_attack_anim()
+
+
+# ---------------------------------------------------------------- поведения способностей
+
+## Общий исполнитель: один код на все новые типы, без копипасты по героям.
+## Возвращает false только для NONE — тогда работает старый путь по cast_type.
+func _execute_behavior(_index: int, def: AbilityDef, point: Vector3, power: float) -> bool:
+	match def.behavior:
+		AbilityDef.Behavior.NONE:
+			return false
+		AbilityDef.Behavior.LINE:
+			_cast_line(def, point, power)
+		AbilityDef.Behavior.CONE:
+			_cast_cone(def, point, power)
+		AbilityDef.Behavior.ZONE:
+			_cast_zone(def, point, power)
+		AbilityDef.Behavior.PLACE:
+			_cast_place(def, point, power)
+		AbilityDef.Behavior.LEAP:
+			_cast_leap(def, point, power)
+		AbilityDef.Behavior.BLINK:
+			_cast_blink(def, point, power)
+		AbilityDef.Behavior.BOOMERANG:
+			_cast_boomerang(def, point, power)
+		AbilityDef.Behavior.CHAIN:
+			_cast_chain(def, point, power)
+		AbilityDef.Behavior.TAUNT:
+			_cast_taunt(def, point, power)
+		AbilityDef.Behavior.SHIELD:
+			_cast_shield(def, point, power)
+		AbilityDef.Behavior.PARRY:
+			_cast_parry(def, point, power)
+		AbilityDef.Behavior.DECOY:
+			_cast_decoy(def, point, power)
+		AbilityDef.Behavior.SUMMON:
+			_cast_decoy(def, point, power)
+		AbilityDef.Behavior.CLEANSE:
+			_cast_cleanse(def, point, power)
+		AbilityDef.Behavior.PULL:
+			_cast_pull(def, point, power)
+		AbilityDef.Behavior.EXECUTE:
+			_cast_execute(def, point, power)
+		AbilityDef.Behavior.MARK:
+			_cast_mark(def, point, power)
+		AbilityDef.Behavior.HEAL:
+			_cast_heal(def, point, power)
+		AbilityDef.Behavior.PUSH:
+			_cast_push(def, point, power)
+		_:
+			return false
+	return true
+
+
+func _passive_power_multiplier(_index: int, _def: AbilityDef) -> float:
+	if hero_def == null:
+		return 1.0
+	match String(hero_def.id):
+		"atlas":
+			return 1.0 + 0.30 * clampf(_rage / _max_rage, 0.0, 1.0)
+		"grom":
+			return 1.0 + 0.05 * float(_grom_charges)
+		_:
+			return 1.0
+
+
+func _consume_passive_after_cast(index: int, _def: AbilityDef) -> void:
+	if hero_def == null:
+		return
+	match String(hero_def.id):
+		"atlas":
+			if index == 3:
+				_rage = 0.0
+		"grom":
+			_grom_charges = 0
+
+
+func _cast_line(def: AbilityDef, point: Vector3, power: float) -> void:
+	var width := maxf(def.radius, 0.45)
+	for u in _enemies_in_line(global_position, point, width):
+		var dmg := power
+		if def.isolated_bonus > 0.0 and _is_isolated(u, maxf(def.radius * 2.5, 3.0)):
+			dmg *= 1.0 + def.isolated_bonus
+		_damage_unit(u, dmg, def)
+	Fx.ring(get_parent(), point, width, _vfx_color(def.color), 0.25)
+	Fx.flash(get_parent(), point + Vector3(0.0, 0.6, 0.0), _vfx_color(def.color))
+
+
+func _cast_cone(def: AbilityDef, point: Vector3, power: float) -> void:
+	var dir := point - global_position
+	dir.y = 0.0
+	if dir.length() < 0.1:
+		dir = Vector3.FORWARD
+	dir = dir.normalized()
+	for u in _enemies_in_cone(global_position, dir, maxf(def.cast_range, def.radius), def.angle):
+		_damage_unit(u, power, def)
+	Fx.ring(get_parent(), global_position + dir * maxf(def.radius, 1.0), maxf(def.radius, 1.0), _vfx_color(def.color), 0.4)
+
+
+func _cast_zone(def: AbilityDef, point: Vector3, power: float) -> void:
+	var center := global_position if def.cast_type == AbilityDef.CastType.SELF else point
+	if power > 0.0:
+		for u in _enemies_in_radius(center, def.radius):
+			_damage_unit(u, power, def)
+	var heal_amount := def.heal * heal_mult * item_heal
+	if heal_amount > 0.0:
+		_heal_area(center, def.radius, heal_amount)
+	if def.shield > 0.0:
+		add_shield(def.shield * (1.0 + 0.3 * clampf(_rage / _max_rage, 0.0, 1.0)), maxf(def.duration, 3.0))
+	if def.duration > 0.0 and def.tick_interval > 0.0:
+		_active_zones.append({
+			"pos": center, "radius": def.radius, "damage": power * 0.18,
+			"heal": heal_amount * 0.25, "tick": maxf(def.tick_interval, 0.2),
+			"t": 0.0, "until": _behavior_time + def.duration, "follow": def.follow_self,
+			"color": _vfx_color(def.color), "def": def,
+		})
+	Fx.ring(get_parent(), center, def.radius, _vfx_color(def.color), 0.45)
+
+
+func _cast_place(def: AbilityDef, point: Vector3, power: float) -> void:
+	_places.append({
+		"pos": point, "radius": def.radius, "damage": power,
+		"slow": def.slow_amount, "slow_duration": def.slow_duration,
+		"arm": 0.45, "t": 0.0, "until": _behavior_time + maxf(def.duration, 3.0),
+		"color": _vfx_color(def.color), "def": def,
+	})
+	Fx.ring(get_parent(), point, def.radius, _vfx_color(def.color), 0.35)
+
+
+func _cast_leap(def: AbilityDef, point: Vector3, power: float) -> void:
+	global_position = _clamp_point(point, 0.0)
+	for u in _enemies_in_radius(global_position, def.radius):
+		_damage_unit(u, power, def)
+	if def.heal > 0.0:
+		_heal_area(global_position, def.radius, def.heal * heal_mult * item_heal)
+	Fx.impact_ring(get_parent(), global_position, def.radius, _vfx_color(def.color), 0.35)
+
+
+func _cast_blink(def: AbilityDef, point: Vector3, power: float) -> void:
+	var dest := point
+	if def.behind_target:
+		var victim := _nearest_enemy_to(point, maxf(def.radius, 3.5))
+		if victim != null:
+			var fwd := Vector3(sin(victim._face_yaw), 0.0, cos(victim._face_yaw))
+			dest = victim.global_position - fwd * 1.35
+	global_position = _clamp_point(dest, 0.0)
+	if power > 0.0 or def.stun_duration > 0.0:
+		for u in _enemies_in_radius(global_position, def.radius):
+			_damage_unit(u, power, def)
+	Fx.ring(get_parent(), global_position, maxf(def.radius, 1.0), _vfx_color(def.color), 0.4)
+
+
+func _cast_boomerang(def: AbilityDef, point: Vector3, power: float) -> void:
+	_boomerangs.append({
+		"from": global_position, "target": point, "t": 0.0, "phase": 0,
+		"power": power, "def": def, "radius": maxf(def.radius, 1.0),
+	})
+	Fx.ring(get_parent(), point, maxf(def.radius, 1.0), _vfx_color(def.color), 0.3)
+
+
+func _cast_chain(def: AbilityDef, point: Vector3, power: float) -> void:
+	var targets := _chain_targets(point, def)
+	var dmg := power
+	for u in targets:
+		_damage_unit(u, dmg, def)
+		Fx.hit_flash(get_parent(), u.global_position + Vector3(0.0, 0.8, 0.0), _vfx_color(def.color))
+		dmg *= 0.75
+	Fx.ring(get_parent(), point, maxf(def.radius, 1.0), _vfx_color(def.color), 0.3)
+
+
+func _cast_taunt(def: AbilityDef, point: Vector3, power: float) -> void:
+	var center := global_position if def.cast_type == AbilityDef.CastType.SELF else point
+	for u in _enemies_in_radius(center, def.radius):
+		u.target = self
+		var remain := maxf(def.duration, 0.5)
+		if u.get("_retarget") != null:
+			u.set("_retarget", maxf(float(u.get("_retarget")), remain))
+		_taunts.append({"unit": u, "until": _behavior_time + remain})
+		_damage_unit(u, power, def)
+	if def.shield > 0.0:
+		add_shield(def.shield * (1.0 + 0.3 * clampf(_rage / _max_rage, 0.0, 1.0)), maxf(def.duration, 3.0))
+	Fx.ring(get_parent(), center, def.radius, _vfx_color(def.color), 0.4)
+
+
+func _cast_shield(_def: AbilityDef, point: Vector3, power: float) -> void:
+	var target: Hero = self
+	if _def.ally_target:
+		target = _best_ally_target(point, _def.cast_range)
+	if target == null or not target.alive:
+		return
+	var amount := _def.shield
+	if amount <= 0.0:
+		amount = power
+	amount *= 1.0 + 0.3 * clampf(_rage / _max_rage, 0.0, 1.0)
+	target.add_shield(amount, maxf(_def.duration, 3.0))
+	if _def.speed_bonus > 0.0:
+		target._apply_speed_buff(_def.speed_bonus, maxf(_def.duration, 1.0))
+	if _def.heal > 0.0:
+		_heal_unit(target, _def.heal * heal_mult * item_heal, true)
+	Fx.ring(get_parent(), target.global_position, 1.8, _vfx_color(_def.color), 0.4)
+
+
+func _cast_parry(def: AbilityDef, _point: Vector3, power: float) -> void:
+	_parry_t = maxf(def.duration, 0.3)
+	_parry_damage = power
+	_parry_radius = maxf(def.radius, 1.0)
+	Fx.ring(get_parent(), global_position, _parry_radius, _vfx_color(def.color), 0.35)
+
+
+func _cast_decoy(def: AbilityDef, point: Vector3, _power: float) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var decoy := Unit.new()
+	decoy.team = team
+	decoy.max_hp = 140.0
+	decoy.body_color = _vfx_color(def.color)
+	decoy.body_height = 1.6
+	decoy.body_radius = 0.42
+	parent.add_child(decoy)
+	decoy.global_position = _clamp_point(point, 0.0)
+	decoy.hp = decoy.max_hp
+	_decoys.append({"unit": decoy, "until": _behavior_time + maxf(def.duration, 1.0)})
+	Fx.ring(get_parent(), decoy.global_position, 1.6, _vfx_color(def.color), 0.4)
+
+
+func _cast_cleanse(def: AbilityDef, _point: Vector3, power: float) -> void:
+	var amount := def.heal if def.heal > 0.0 else power
+	amount *= heal_mult * item_heal
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Hero:
+			var ally := n as Hero
+			if not ally.alive or ally.team != team:
+				continue
+			if ally.global_position.distance_to(global_position) > def.radius:
+				continue
+			_heal_unit(ally, amount, true)
+			ally.stun_t = 0.0
+			_clear_slows_on(ally)
+	Fx.ring(get_parent(), global_position, def.radius, _vfx_color(def.color), 0.5)
+
+
+func _cast_pull(def: AbilityDef, point: Vector3, power: float) -> void:
+	for u in _enemies_in_radius(point, def.radius):
+		u.global_position = u.global_position.lerp(global_position, 0.45)
+		u.stun(0.25)
+		_damage_unit(u, power, def)
+	Fx.ring(get_parent(), point, def.radius, _vfx_color(def.color), 0.35)
+
+
+func _cast_execute(def: AbilityDef, _point: Vector3, power: float) -> void:
+	var targets := _enemies_in_radius(global_position, maxf(def.radius, 3.0))
+	targets.sort_custom(func(a: Unit, b: Unit) -> bool:
+		return global_position.distance_to(a.global_position) < global_position.distance_to(b.global_position)
+	)
+	var strikes := maxi(def.charges, 1)
+	for i in mini(strikes, targets.size()):
+		var u: Unit = targets[i]
+		var marked := u._mark_t > 0.0 and u._mark_source == self
+		var dmg := power * (1.0 if i == 0 else 0.72)
+		if marked:
+			dmg *= 1.5
+		if def.execute_threshold > 0.0 and u.hp / maxf(u.max_hp, 1.0) <= def.execute_threshold:
+			dmg += def.execute_bonus * ability_power()
+		_damage_unit(u, dmg, def)
+		Fx.hit_flash(get_parent(), u.global_position + Vector3(0.0, 1.0, 0.0), _vfx_color(def.color))
+	Fx.ring(get_parent(), global_position, maxf(def.radius, 1.0), _vfx_color(def.color), 0.4)
+
+
+func _cast_mark(def: AbilityDef, point: Vector3, power: float) -> void:
+	var victim := _nearest_enemy_to(point, maxf(def.radius, 3.5))
+	if victim == null:
+		victim = _nearest_enemy_to(global_position + (point - global_position).normalized() * maxf(def.cast_range, 1.0), 3.0)
+	if victim == null:
+		return
+	_damage_unit(victim, power, def)
+	victim.mark_by(self, maxf(def.mark_duration, 1.0), maxf(def.mark_bonus, 0.1))
+	Fx.hit_flash(get_parent(), victim.global_position + Vector3(0.0, 1.0, 0.0), _vfx_color(def.color))
+
+
+func _cast_heal(def: AbilityDef, point: Vector3, power: float) -> void:
+	var target := _best_ally_target(point, maxf(def.cast_range, 1.0))
+	var amount := def.heal if def.heal > 0.0 else power
+	if target != null:
+		_heal_unit(target, amount * heal_mult * item_heal, true)
+		Fx.ring(get_parent(), target.global_position, 1.8, _vfx_color(def.color), 0.4)
+
+
+func _cast_push(def: AbilityDef, point: Vector3, power: float) -> void:
+	global_position = _clamp_point(point, 0.0)
+	for u in _enemies_in_radius(global_position, def.radius):
+		_damage_unit(u, power, def)
+		var away: Vector3 = (u as Unit).global_position - global_position
+		away.y = 0.0
+		if away.length() < 0.1:
+			away = Vector3.FORWARD
+		u.global_position += away.normalized() * def.push_force
+	Fx.impact_ring(get_parent(), global_position, maxf(def.radius, 1.0), _vfx_color(def.color), 0.35)
+
+
+# ---------------------------------------------------------------- выбор целей и эффекты
+
+func _enemies_in_radius(center: Vector3, radius: float) -> Array:
+	var out: Array = []
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Unit:
+			var u := n as Unit
+			if u.alive and u.team != team and u.global_position.distance_to(center) <= radius:
+				out.append(u)
+	return out
+
+
+func _allies_in_radius(center: Vector3, radius: float) -> Array:
+	var out: Array = []
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Unit:
+			var u := n as Unit
+			if u.alive and u.team == team and u.global_position.distance_to(center) <= radius:
+				out.append(u)
+	return out
+
+
+func _enemies_in_cone(center: Vector3, dir: Vector3, radius: float, angle_deg: float) -> Array:
+	var out: Array = []
+	var half := cos(deg_to_rad(clampf(angle_deg, 1.0, 360.0) * 0.5))
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Unit:
+			var u := n as Unit
+			if not u.alive or u.team == team:
+				continue
+			var to := u.global_position - center
+			to.y = 0.0
+			if to.length() > radius or to.length() < 0.01:
+				continue
+			if dir.dot(to.normalized()) >= half:
+				out.append(u)
+	return out
+
+
+func _enemies_in_line(from: Vector3, to: Vector3, width: float) -> Array:
+	var out: Array = []
+	var ab := to - from
+	ab.y = 0.0
+	var len_sq := ab.length_squared()
+	if len_sq < 0.0001:
+		return _enemies_in_radius(from, width)
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Unit:
+			var u := n as Unit
+			if not u.alive or u.team == team:
+				continue
+			var p := u.global_position - from
+			p.y = 0.0
+			var t := clampf(p.dot(ab) / len_sq, 0.0, 1.0)
+			var closest := from + ab * t
+			if p.distance_to(closest - from) <= width + u.body_radius:
+				out.append(u)
+	return out
+
+
+func _nearest_enemy_to(point: Vector3, radius: float) -> Unit:
+	var best: Unit = null
+	var best_d := radius
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Unit:
+			var u := n as Unit
+			if not u.alive or u.team == team:
+				continue
+			var d := u.global_position.distance_to(point)
+			if d <= best_d:
+				best_d = d
+				best = u
+	return best
+
+
+func _best_ally_target(point: Vector3, cast_range: float) -> Hero:
+	var best: Hero = null
+	var best_ratio := 2.0
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Hero:
+			var ally := n as Hero
+			if not ally.alive or ally.team != team:
+				continue
+			if ally.global_position.distance_to(global_position) > cast_range:
+				continue
+			var ratio := ally.hp / maxf(ally.max_hp, 1.0)
+			if ratio < best_ratio:
+				best_ratio = ratio
+				best = ally
+	if best == null and point.distance_to(global_position) <= cast_range:
+		best = self
+	return best
+
+
+func _chain_targets(point: Vector3, def: AbilityDef) -> Array:
+	var out: Array = []
+	var current := _nearest_enemy_to(point, maxf(maxf(def.cast_range, def.chain_radius), 1.0))
+	if current == null:
+		return out
+	out.append(current)
+	var limit := maxi(def.chain_count, 1)
+	while out.size() < limit:
+		var next: Unit = null
+		var best_d := maxf(def.chain_radius, 1.0)
+		for n in get_tree().get_nodes_in_group("units"):
+			if n is Unit:
+				var u := n as Unit
+				if not u.alive or u.team == team or out.has(u):
+					continue
+				var d := u.global_position.distance_to(current.global_position)
+				if d <= best_d:
+					best_d = d
+					next = u
+		if next == null:
+			break
+		out.append(next)
+		current = next
+	return out
+
+
+func _is_isolated(u: Unit, radius: float) -> bool:
+	var count := 0
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Unit:
+			var other := n as Unit
+			if other.alive and other.team == u.team and other.global_position.distance_to(u.global_position) <= radius:
+				count += 1
+	return count <= 1
+
+
+func _damage_unit(u: Unit, dmg: float, def: AbilityDef) -> void:
+	if u == null or not u.alive or u.team == team:
+		return
+	u.take_damage(dmg, self)
+	if def != null:
+		if def.stun_duration > 0.0:
+			u.stun(def.stun_duration)
+		if def.slow_amount > 0.0:
+			_apply_slow(u, def.slow_amount, def.slow_duration)
+		if def.mark_duration > 0.0:
+			u.mark_by(self, def.mark_duration, def.mark_bonus)
+	# take_damage мог убить цель — не трогаем мёртвую.
+	if u.alive:
+		Fx.hit_flash(get_parent(), u.global_position + Vector3(0.0, 0.7, 0.0), _vfx_color(def.color if def != null else Color.WHITE))
+
+
+func _heal_area(center: Vector3, radius: float, amount: float) -> void:
+	for u in _allies_in_radius(center, radius):
+		_heal_unit(u, amount, true)
+
+
+## Лечение с пассивкой Миры: избыток уходит в щит цели.
+func _heal_unit(target: Unit, amount: float, overheal_shield: bool) -> void:
+	if target == null or not target.alive or amount <= 0.0:
+		return
+	var before := target.hp
+	target.set_hp(minf(target.hp + amount, target.max_hp))
+	var healed := target.hp - before
+	var excess := amount - healed
+	if excess > 0.0 and overheal_shield and target is Hero:
+		(target as Hero).add_shield(excess, 6.0)
+		Fx.ring(get_parent(), target.global_position, 1.3, Color(0.7, 1.0, 0.85, 0.6), 0.3)
+
+
+func add_shield(amount: float, duration: float) -> void:
+	if amount <= 0.0:
+		return
+	_shield += amount
+	_shield_t = maxf(_shield_t, duration)
+	Fx.ring(get_parent(), global_position, 1.6, Color(0.75, 0.95, 1.0, 0.7), 0.35)
+
+
+func _apply_speed_buff(mult: float, duration: float) -> void:
+	if mult <= 0.0 or duration <= 0.0:
+		return
+	_speed_buff_mult = maxf(_speed_buff_mult, 1.0 + mult)
+	_speed_buff_t = maxf(_speed_buff_t, duration)
+	move_speed = _base_move_speed * _speed_buff_mult
+
+
+func _apply_slow(u: Unit, amount: float, duration: float) -> void:
+	if u == null or not u.alive or amount <= 0.0 or duration <= 0.0:
+		return
+	var mult := clampf(1.0 - amount, 0.1, 1.0)
+	for entry in _slows:
+		if entry.get("unit") == u:
+			entry["until"] = maxf(float(entry.get("until", 0.0)), _behavior_time + duration)
+			entry["mult"] = minf(float(entry.get("mult", 1.0)), mult)
+			u.move_speed = float(entry.get("base", u.move_speed)) * float(entry["mult"])
+			return
+	var base := u.move_speed
+	_slows.append({"unit": u, "base": base, "until": _behavior_time + duration, "mult": mult})
+	u.move_speed = base * mult
+
+
+func _clear_slows_on(u: Unit) -> void:
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Hero:
+			var h := n as Hero
+			for i in range(h._slows.size() - 1, -1, -1):
+				if h._slows[i].get("unit") == u:
+					u.move_speed = float(h._slows[i].get("base", u.move_speed))
+					h._slows.remove_at(i)
+
+
+func _is_behind(victim: Unit) -> bool:
+	if victim == null:
+		return false
+	var to_attacker := global_position - victim.global_position
+	to_attacker.y = 0.0
+	if to_attacker.length() < 0.01:
+		return false
+	var fwd := Vector3(sin(victim._face_yaw), 0.0, cos(victim._face_yaw))
+	return fwd.dot(to_attacker.normalized()) < -0.25
+
+
+# ---------------------------------------------------------------- тик зон, мин, приманок
+
+func _tick_behavior_state(delta: float) -> void:
+	_behavior_time += delta
+	if _shield_t > 0.0:
+		_shield_t = maxf(_shield_t - delta, 0.0)
+		if _shield_t <= 0.0:
+			_shield = 0.0
+	if _parry_t > 0.0:
+		_parry_t = maxf(_parry_t - delta, 0.0)
+	if _speed_buff_t > 0.0:
+		_speed_buff_t = maxf(_speed_buff_t - delta, 0.0)
+		if _speed_buff_t <= 0.0:
+			_speed_buff_mult = 1.0
+			move_speed = _base_move_speed
+
+	for i in range(_taunts.size() - 1, -1, -1):
+		var entry: Dictionary = _taunts[i]
+		var u = entry.get("unit") as Unit
+		if u == null or not is_instance_valid(u) or not u.alive or float(entry.get("until", 0.0)) <= _behavior_time:
+			_taunts.remove_at(i)
+			continue
+		if u.team != team:
+			u.target = self
+			# Не даём крипу/боссу перецелиться на ближайшего, пока действует насмешка.
+			var remaining := float(entry.get("until", 0.0)) - _behavior_time
+			if u.get("_retarget") != null:
+				u.set("_retarget", maxf(float(u.get("_retarget")), remaining))
+
+	for i in range(_slows.size() - 1, -1, -1):
+		var entry: Dictionary = _slows[i]
+		var u = entry.get("unit") as Unit
+		if u == null or not is_instance_valid(u) or not u.alive or float(entry.get("until", 0.0)) <= _behavior_time:
+			if u != null and is_instance_valid(u):
+				u.move_speed = float(entry.get("base", u.move_speed))
+			_slows.remove_at(i)
+
+	for i in range(_active_zones.size() - 1, -1, -1):
+		var entry: Dictionary = _active_zones[i]
+		if float(entry.get("until", 0.0)) <= _behavior_time:
+			_active_zones.remove_at(i)
+			continue
+		if bool(entry.get("follow", false)):
+			entry["pos"] = global_position
+		var tick := float(entry.get("tick", 0.5))
+		entry["t"] = float(entry.get("t", 0.0)) + delta
+		if float(entry["t"]) < tick:
+			continue
+		entry["t"] = 0.0
+		var center: Vector3 = entry.get("pos", global_position)
+		var def = entry.get("def") as AbilityDef
+		var dmg := float(entry.get("damage", 0.0))
+		if dmg > 0.0:
+			for u in _enemies_in_radius(center, float(entry.get("radius", 1.0))):
+				u.take_damage(dmg, self)
+				if def != null and def.slow_amount > 0.0:
+					_apply_slow(u, def.slow_amount, def.slow_duration)
+		var heal := float(entry.get("heal", 0.0))
+		if heal > 0.0:
+			_heal_area(center, float(entry.get("radius", 1.0)), heal)
+		Fx.ring(get_parent(), center, float(entry.get("radius", 1.0)), entry.get("color", Color.WHITE), tick)
+
+	for i in range(_places.size() - 1, -1, -1):
+		var entry: Dictionary = _places[i]
+		entry["t"] = float(entry.get("t", 0.0)) + delta
+		if float(entry.get("until", 0.0)) <= _behavior_time:
+			_places.remove_at(i)
+			continue
+		if float(entry["t"]) < float(entry.get("arm", 0.5)):
+			continue
+		var victim = _nearest_enemy_to(entry.get("pos", global_position), float(entry.get("radius", 2.0)))
+		if victim == null:
+			continue
+		var def = entry.get("def") as AbilityDef
+		for u in _enemies_in_radius(entry.get("pos", global_position), float(entry.get("radius", 2.0))):
+			_damage_unit(u, float(entry.get("damage", 0.0)), def)
+			if float(entry.get("slow", 0.0)) > 0.0:
+				_apply_slow(u, float(entry.get("slow", 0.0)), float(entry.get("slow_duration", 1.0)))
+		Fx.impact_ring(get_parent(), entry.get("pos", global_position), float(entry.get("radius", 2.0)), entry.get("color", Color.WHITE), 0.35)
+		_places.remove_at(i)
+
+	for i in range(_boomerangs.size() - 1, -1, -1):
+		var entry: Dictionary = _boomerangs[i]
+		entry["t"] = float(entry.get("t", 0.0)) + delta
+		var def = entry.get("def") as AbilityDef
+		var phase := int(entry.get("phase", 0))
+		if phase == 0 and float(entry["t"]) >= 0.22:
+			var target: Vector3 = entry.get("target", global_position)
+			for u in _enemies_in_radius(target, float(entry.get("radius", 1.0))):
+				_damage_unit(u, float(entry.get("power", 0.0)), def)
+			Fx.ring(get_parent(), target, float(entry.get("radius", 1.0)), _vfx_color(def.color if def != null else Color.WHITE), 0.3)
+			entry["phase"] = 1
+			entry["t"] = 0.0
+		elif phase == 1 and float(entry["t"]) >= 0.28:
+			for u in _enemies_in_radius(global_position, float(entry.get("radius", 1.0))):
+				_damage_unit(u, float(entry.get("power", 0.0)) * 0.5, def)
+			Fx.ring(get_parent(), global_position, float(entry.get("radius", 1.0)), _vfx_color(def.color if def != null else Color.WHITE), 0.3)
+			_boomerangs.remove_at(i)
+
+	for i in range(_decoys.size() - 1, -1, -1):
+		var entry: Dictionary = _decoys[i]
+		var node = entry.get("unit")
+		if node == null or not is_instance_valid(node) or float(entry.get("until", 0.0)) <= _behavior_time:
+			if node != null and is_instance_valid(node):
+				node.queue_free()
+			_decoys.remove_at(i)
 
 
 func _fire_projectile(point: Vector3, def: AbilityDef, dmg: float) -> void:
@@ -662,6 +1346,41 @@ func _execute_nearby(radius: float, threshold: float, bonus: float) -> bool:
 	return true
 
 
+## Щит и парирование перехватывают урон до базовой логики Unit.
+func take_damage(amount: float, source: Node = null) -> void:
+	if Game.net_mode == "client":
+		return
+	if not alive or invulnerable:
+		return
+	if _parry_t > 0.0:
+		_parry_t = 0.0
+		_counter_parry(source)
+		return
+	var incoming := amount
+	if _shield > 0.0:
+		var absorbed := minf(_shield, incoming)
+		_shield -= absorbed
+		incoming -= absorbed
+		if _shield <= 0.0:
+			_shield = 0.0
+			_shield_t = 0.0
+		Fx.ring(get_parent(), global_position + Vector3(0.0, 1.0, 0.0), 1.2, Color(0.75, 0.95, 1.0, 0.55), 0.25)
+	if incoming <= 0.0:
+		return
+	super.take_damage(incoming, source)
+	if hero_def != null and hero_def.id == &"atlas" and alive:
+		_rage = minf(_rage + incoming * 0.6, _max_rage)
+
+
+func _counter_parry(source: Node) -> void:
+	var attacker = source as Unit
+	if attacker != null and is_instance_valid(attacker) and attacker.alive and attacker.team != team:
+		attacker.take_damage(_parry_damage, self)
+		Fx.impact_ring(get_parent(), attacker.global_position, _parry_radius, _vfx_color(Color(0.55, 0.65, 1.0)), 0.3)
+	else:
+		Fx.ring(get_parent(), global_position, _parry_radius, _vfx_color(Color(0.55, 0.65, 1.0)), 0.3)
+
+
 func _perform_attack(victim: Unit) -> void:
 	var damage := attack_damage * ability_power()
 	if hero_def != null:
@@ -670,7 +1389,7 @@ func _perform_attack(victim: Unit) -> void:
 				if global_position.distance_to(victim.global_position) > 6.0:
 					damage *= 1.25
 			"ten":
-				if victim.hp / maxf(victim.max_hp, 1.0) < 0.30:
+				if _is_behind(victim):
 					damage *= 1.30
 			"varg":
 				if hp / maxf(max_hp, 1.0) < 0.40:
@@ -682,6 +1401,9 @@ func _perform_attack(victim: Unit) -> void:
 				if _dash_buff_t > 0.0:
 					damage *= 1.50
 					_dash_buff_t = 0.0
+		if hero_def.id == &"grom":
+			# Пассивка Грома: заряды от атак усиливают следующую способность.
+			_grom_charges = mini(_grom_charges + 1, 5)
 
 	if hero_def != null and not hero_def.ranged:
 		victim.take_damage(damage, self)
@@ -736,6 +1458,9 @@ func apply_net_action(action: String, data: Array) -> void:
 		"stop":
 			has_move_target = false
 			velocity = Vector3.ZERO
+		"blink":
+			if data.size() >= 1:
+				_try_blink(data[0])
 
 
 func _team_heal(def: AbilityDef, dmg: float) -> void:
@@ -821,6 +1546,11 @@ func _die(killer: Node) -> void:
 	if _target_ring:
 		_target_ring.visible = false
 	velocity = Vector3.ZERO
+	_shield = 0.0
+	_shield_t = 0.0
+	_parry_t = 0.0
+	_rage = 0.0
+	_grom_charges = 0
 	EventBus.unit_died.emit(self, killer)
 	died.emit(self)
 	Sfx.play("death")
@@ -847,6 +1577,9 @@ func _respawn_later() -> void:
 	mana = max_mana
 	alive = true
 	visible = true
+	_speed_buff_t = 0.0
+	_speed_buff_mult = 1.0
+	move_speed = _base_move_speed
 	collision_layer = 1
 	global_position = spawn_point
 	_reset_visual_state()

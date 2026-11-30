@@ -182,12 +182,23 @@ func _spawn_heroes() -> void:
 
 
 func _spawn_towers() -> void:
-	if Game.selected_mission_id != "prologue":
+	# Башни нужны любой миссии, где есть стадия TOWER (пролог, осада), а не
+	# только прологу — иначе финальный этап закрывался мгновенно.
+	var enc := Catalog.mission_by_id(Game.selected_mission_id)
+	if enc == null:
+		return
+	var has_tower := false
+	for s in enc.stages:
+		if s.kind == EncounterStage.Kind.TOWER:
+			has_tower = true
+			break
+	if not has_tower:
 		return
 	enemy_outer = _spawn_tower(10.0, 1)
 	enemy_outer.invulnerable = true
 	enemy_inner = _spawn_tower(16.0, 1)
 	enemy_inner.invulnerable = true
+	print("TOWERS mission=%s spawned=2" % Game.selected_mission_id)
 
 
 func _spawn_tower(x: float, team: int) -> Tower:

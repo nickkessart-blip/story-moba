@@ -65,3 +65,55 @@
 
 Исходные 1K JPG лежат в `%TEMP%\opencode\extract_*` и не коммитятся.
 Скриншоты моделей: `docs/models/*_sheet.png`, `*_hero.png`.
+
+## Сторонние low-poly наборы: Quaternius, KayKit, Kenney
+
+Проверено 30.11.2026 по файлам `License*`/`Readme*` в
+`C:\Users\user\Desktop\assets` (49 паков). В проект ничего не копировалось;
+полная инвентаризация — `docs/ASSET_LIBRARY.md`.
+
+| Источник | Паки | Лицензия | Атрибуция | Коммерция | Примечание |
+|---|---|---|---|---|---|
+| [Quaternius](https://quaternius.com) | Universal Base Characters, Universal Animation Library 1/2, Modular Character Outfits - Fantasy, Fantasy Props MegaKit, Medieval Village MegaKit / Pack 2020, Stylized Nature MegaKit, Ultimate Stylized Nature, Ultimate Modular Men/Women, Ultimate Modular Ruins, Ultimate Fantasy RTS | **CC0 1.0** | не требуется | да | credit рекомендуется |
+| [Quaternius](https://quaternius.com) | Bestiary - Dungeon Monsters Kit, Characters - Fantasy Races Kit | **QAL v1.0** | не требуется | да, но нельзя перепродавать сырые ассеты | это **не CC0**; см. <https://quaternius.com/license.html> |
+| автор не указан | Pirate Kit - Nov 2023 | **не подтверждено** | — | **нельзя** | в паке нет License/Readme; не использовать до подтверждения |
+| [KayKit / Kay Lousberg](https://www.kaylousberg.com) | Dungeon Pack 1.1, Fantasy Weapons Bits 1.0, Resource Bits 1.0, RPG Tools Bits 1.0 | **CC0 1.0** | не требуется | да | credit рекомендуется |
+| [Kenney](https://www.kenney.nl) | все 29 паков (3D-киты, иконки, input prompts, звуки, спрайты) | **CC0 1.0** | не требуется | да | credit рекомендуется |
+
+Ссылки на лицензии:
+
+- CC0 1.0 — <https://creativecommons.org/publicdomain/zero/1.0/>
+- QAL v1.0 — <https://quaternius.com/license.html>
+- Universal Base Characters — <https://quaternius.itch.io/universal-base-characters>
+- KayKit — <https://www.kaylousberg.com>
+- Kenney — <https://www.kenney.nl>
+
+Рекомендуемая строка в Credits (CC0 не обязывает, но фиксируем авторов):
+
+```
+3D: Quaternius (quaternius.com), KayKit / Kay Lousberg (kaylousberg.com), Kenney (kenney.nl).
+```
+
+Измеренные факты для пайплайна героев:
+
+| Объект | Tris | Surfaces | Кости | Рост / клипы |
+|---|---:|---:|---:|---:|
+| `Modular Character Outfits.../Male_Ranger.gltf` | 26 982 | 10 | 65 | 1,865 м |
+| `Universal Base Characters.../Superhero_Male_FullBody.gltf` | 14 318 | 3 | 65 | 1,810 м |
+| `Male_Peasant.gltf` | 12 894 | 5 | 65 | — |
+| `UAL1_Standard.glb` / `UAL2_Standard.glb` | — | — | 65 | 43 + 43 клипа |
+
+Списки 65 костей у Male_Ranger, UBC, Fantasy Races и UAL1/2 идентичны —
+анимации UAL играют без ретаргета. `Male_Ranger` проверен с `Idle_Loop`,
+`Jog_Fwd_Loop`, `Sword_Attack`; скриншоты — `%TEMP%\cc0_ranger`.
+
+Важно: старые формулировки «Quaternius — CC0» в `docs/ART.md` и
+`docs/ASSETS.md` верны не для всех паков. `Bestiary` и `Characters - Fantasy
+Races` идут под QAL v1.0: коммерция разрешена, атрибуция не нужна, но сырые
+ассеты нельзя перепродавать/перераздавать как ассеты. В тексте QAL v1.0 нет
+пункта про AI — утверждение «AI явно запрещён» из `ART.md` этим файлом не
+подтверждается, проверять на сайте.
+
+`Ultimate Fantasy RTS` и `Ultimate Stylized Nature` содержат `License.txt` с
+заголовком «Ultimate Platformer Pack», но с явной CC0 1.0; название в файле
+не совпадает с паком — сверить на странице источника.

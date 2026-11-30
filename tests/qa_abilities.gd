@@ -18,6 +18,13 @@ func _ready() -> void:
 	await _test_milost()
 	await _test_pepel()
 	await _test_klinok()
+	await _test_atlas_kit()
+	await _test_kenta_kit()
+	await _test_rin_kit()
+	await _test_mira_kit()
+	await _test_grom_kit()
+	await _test_ten_kit()
+	await _test_unique_kits()
 	await _test_joints()
 	await _test_skins()
 
@@ -45,6 +52,12 @@ func _dummy() -> Minion:
 	m.global_position = Vector3(3.0, 0.0, 0.0)
 	m.max_hp = 1000.0
 	m.hp = 1000.0
+	return m
+
+
+func _dummy_at(pos: Vector3) -> Minion:
+	var m := _dummy()
+	m.global_position = pos
 	return m
 
 
@@ -160,11 +173,166 @@ func _test_klinok() -> void:
 	await get_tree().process_frame
 
 
+func _test_atlas_kit() -> void:
+	var h := _spawn("atlas")
+	var e := _dummy()
+	e.global_position = Vector3(3.0, 0.0, 0.0)
+	h.take_damage(50.0, e)
+	_check("atlas rage", h._rage > 0.0)
+	await _cast(h, 0, e.global_position)
+	_check("atlas taunt target", e.target == h)
+	_check("atlas taunt shield", h._shield > 0.0)
+	h._shield = 0.0
+	h._shield_t = 0.0
+	await _cast(h, 1, h.global_position)
+	_check("atlas shield", h._shield > 0.0)
+	var before_pos := e.global_position
+	await _cast(h, 2, e.global_position)
+	_check("atlas push", e.global_position.distance_to(before_pos) > 0.5)
+	await _cast(h, 3, e.global_position)
+	_check("atlas quake stun", e.stun_t > 0.0)
+	h.queue_free()
+	e.queue_free()
+	await get_tree().process_frame
+
+
+func _test_kenta_kit() -> void:
+	var h := _spawn("kenta")
+	var e := _dummy()
+	e.global_position = Vector3(3.0, 0.0, 0.0)
+	await _cast(h, 0, e.global_position)
+	_check("kenta mark", e._mark_t > 0.0)
+	e._face_yaw = 0.0
+	await _cast(h, 1, e.global_position)
+	_check("kenta blink behind", h.global_position.z < e.global_position.z - 0.4)
+	var e2 := _dummy_at(Vector3(-3.0, 0.0, 0.0))
+	var before := e.hp
+	await _cast(h, 2, e.global_position)
+	_check("kenta cone hit", e.hp < before)
+	_check("kenta cone misses back", e2.hp >= 995.0)
+	e.hp = 200.0
+	await _cast(h, 3, e.global_position)
+	_check("kenta execute marked", not e.alive or e.hp <= 0.0)
+	h.queue_free()
+	e.queue_free()
+	e2.queue_free()
+	await get_tree().process_frame
+
+
+func _test_rin_kit() -> void:
+	var h := _spawn("rin")
+	var e := _dummy()
+	e.global_position = Vector3(3.0, 0.0, 0.0)
+	await _cast(h, 0, e.global_position)
+	_check("rin line shot", e.hp < 1000.0)
+	var after_q := e.hp
+	var base_speed := e.move_speed
+	await _cast(h, 1, e.global_position)
+	await get_tree().create_timer(0.8).timeout
+	_check("rin trap damage", e.hp < after_q)
+	_check("rin trap slow", e.move_speed < base_speed)
+	await _cast(h, 2, Vector3(1.0, 0.0, 0.0))
+	_check("rin leap", h.global_position.distance_to(Vector3(1.0, 0.0, 0.0)) < 0.7)
+	h.queue_free()
+	e.queue_free()
+	await get_tree().process_frame
+
+
+func _test_mira_kit() -> void:
+	var h := _spawn("mira")
+	var ally := _spawn("mira")
+	ally.global_position = Vector3(3.0, 0.0, 0.0)
+	ally.hp = 100.0
+	await _cast(h, 1, ally.global_position)
+	await get_tree().create_timer(0.7).timeout
+	_check("mira heal zone", ally.hp > 100.0)
+	await _cast(h, 2, ally.global_position)
+	_check("mira shield ally", ally._shield > 0.0)
+	ally.stun_t = 1.5
+	ally.hp = 200.0
+	await _cast(h, 3, ally.global_position)
+	_check("mira cleanse", ally.stun_t == 0.0 and ally.hp > 200.0)
+	ally.hp = ally.max_hp
+	var before_shield := ally._shield
+	h._heal_unit(ally, 100.0, true)
+	_check("mira overheal shield", ally._shield > before_shield)
+	h.queue_free()
+	ally.queue_free()
+	await get_tree().process_frame
+
+
+func _test_grom_kit() -> void:
+	var h := _spawn("grom")
+	var e1 := _dummy_at(Vector3(3.0, 0.0, 0.0))
+	var e2 := _dummy_at(Vector3(4.0, 0.0, 0.0))
+	e1.move_speed = 0.0
+	e2.move_speed = 0.0
+	var before1 := e1.hp
+	var before2 := e2.hp
+	await _cast(h, 3, e1.global_position)
+	_check("grom chain first", e1.hp < before1)
+	_check("grom chain second", e2.hp < before2)
+	var before_q := e1.hp
+	await _cast(h, 0, e1.global_position)
+	await get_tree().create_timer(0.6).timeout
+	_check("grom boomerang", e1.hp < before_q)
+	h._grom_charges = 0
+	h._perform_attack(e1)
+	_check("grom charges", h._grom_charges > 0)
+	h.queue_free()
+	e1.queue_free()
+	e2.queue_free()
+	await get_tree().process_frame
+
+
+func _test_ten_kit() -> void:
+	var h := _spawn("ten")
+	var e := _dummy()
+	e.global_position = Vector3(3.0, 0.0, 0.0)
+	await _cast(h, 2, h.global_position)
+	var hp_before := h.hp
+	var ehp_before := e.hp
+	h.take_damage(100.0, e)
+	_check("ten parry block", h.hp >= hp_before - 0.01)
+	_check("ten parry counter", e.hp < ehp_before)
+	await _cast(h, 1, Vector3(2.0, 0.0, 0.0))
+	_check("ten decoy", h._decoys.size() > 0)
+	e.global_position = Vector3(0.0, 0.0, 3.0)
+	e._face_yaw = 0.0
+	h.global_position = Vector3(0.0, 0.0, -2.0)
+	_check("ten backstab", h._is_behind(e))
+	for entry in h._decoys:
+		var node = entry.get("unit")
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+	h.queue_free()
+	e.queue_free()
+	await get_tree().process_frame
+
+
+func _test_unique_kits() -> void:
+	var seen := {}
+	for id in ["atlas", "kenta", "rin", "mira", "grom", "ten"]:
+		var hd: HeroDef = Catalog.hero_by_id(id)
+		var combo: Array = []
+		for ability in hd.abilities:
+			combo.append(int(ability.behavior))
+		_check("%s four behaviors" % id, combo.size() == 4 and not combo.has(AbilityDef.Behavior.NONE))
+		var key := str(combo)
+		_check("%s unique qwer combo" % id, not seen.has(key))
+		seen[key] = true
+
+
 func _test_joints() -> void:
 	for id in Catalog.hero_list():
 		var h := _spawn(id)
 		await get_tree().process_frame
-		_check("%s rig" % id, h._arm_l != null and h._elbow_l != null and h._leg_l != null and h._knee_l != null and h._foot_l != null)
+		# Часть героев уже переведена на CC0-скелет (HeroAvatar): у неё нет
+		# процедурных ArmL/LegL, но есть Skeleton3D и AnimationPlayer.
+		var parts_rig := h._arm_l != null and h._elbow_l != null and h._leg_l != null and h._knee_l != null and h._foot_l != null
+		var avatar_rig := h.visual_root != null and h.visual_root.find_child("HeroAvatar", true, false) != null \
+			and h.visual_root.find_child("Skeleton3D", true, false) != null
+		_check("%s rig" % id, parts_rig or avatar_rig)
 		if h._knee_l != null:
 			var base: float = h._base_rot[h._knee_l].x
 			h._gait = 1.0
@@ -182,7 +350,8 @@ func _test_skins() -> void:
 			var h := _spawn(id)
 			await get_tree().process_frame
 			var sil := h.visual_root.find_child("Silhouette", true, false) if h.visual_root != null else null
-			_check("%s skin %d" % [id, skin], sil != null)
+			var avatar := h.visual_root.find_child("HeroAvatar", true, false) if h.visual_root != null else null
+			_check("%s skin %d" % [id, skin], sil != null or avatar != null)
 			h.queue_free()
 			await get_tree().process_frame
 	var h := _spawn("atlas")

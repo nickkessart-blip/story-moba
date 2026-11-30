@@ -30,33 +30,95 @@ static func _ability(
 	return a
 
 
-## Атлас: танк, ближний бой, AoE-контроль.
+## Атлас: танк-голем. Q — насмешка+щит, W — щит, E — рывок-толчок,
+## R — землетрясение+стан. Фирменное: ярость от полученного урона.
 static func atlas_kit() -> Array[AbilityDef]:
 	var out: Array[AbilityDef] = []
-	out.append(_ability(&"q", "Сотрясение", "Q", AbilityDef.CastType.GROUND_AOE, 5.0, 30.0, 45.0, 6.0, 2.6, Color(0.55, 0.75, 1.0)))
-	out.append(_ability(&"w", "Бастион", "W", AbilityDef.CastType.SELF, 12.0, 40.0, 80.0, 0.0, 0.0, Color(1.0, 0.85, 0.4)))
-	out.append(_ability(&"e", "Разгон", "E", AbilityDef.CastType.DASH, 9.0, 25.0, 0.0, 5.0, 0.0, Color(0.9, 0.95, 1.0)))
-	out.append(_ability(&"r", "Землетрясение", "R", AbilityDef.CastType.SELF, 24.0, 90.0, 90.0, 0.0, 4.5, Color(1.0, 0.6, 0.25), 6))
+	var q := _ability(&"q", "Насмешка", "Q", AbilityDef.CastType.GROUND_AOE, 5.0, 30.0, 35.0, 6.0, 3.4, Color(0.55, 0.75, 1.0))
+	q.behavior = AbilityDef.Behavior.TAUNT
+	q.shape = AbilityDef.Shape.CIRCLE
+	q.duration = 2.0
+	q.shield = 50.0
+	out.append(q)
+	var w := _ability(&"w", "Бастион", "W", AbilityDef.CastType.SELF, 12.0, 40.0, 0.0, 0.0, 0.0, Color(1.0, 0.85, 0.4))
+	w.behavior = AbilityDef.Behavior.SHIELD
+	w.shape = AbilityDef.Shape.CIRCLE
+	w.shield = 130.0
+	w.duration = 6.0
+	out.append(w)
+	var e := _ability(&"e", "Разгон", "E", AbilityDef.CastType.DASH, 9.0, 25.0, 25.0, 5.5, 2.6, Color(0.9, 0.95, 1.0))
+	e.behavior = AbilityDef.Behavior.PUSH
+	e.shape = AbilityDef.Shape.LINE
+	e.push_force = 2.2
+	out.append(e)
+	var r := _ability(&"r", "Землетрясение", "R", AbilityDef.CastType.SELF, 24.0, 90.0, 90.0, 0.0, 4.6, Color(1.0, 0.6, 0.25), 6)
+	r.behavior = AbilityDef.Behavior.ZONE
+	r.shape = AbilityDef.Shape.CIRCLE
+	r.duration = 2.0
+	r.tick_interval = 0.5
+	r.stun_duration = 1.0
+	out.append(r)
 	return out
 
 
-## Кэнта: убийца, мобильность и риск.
+## Кэнта: синоби. Q — метка кунаем, W — блинк за спину, E — конус клинков,
+## R — серия рывков-ударов по меткам и казнь помеченных.
 static func kenta_kit() -> Array[AbilityDef]:
 	var out: Array[AbilityDef] = []
-	out.append(_ability(&"q", "Кунаи", "Q", AbilityDef.CastType.PROJECTILE, 3.5, 20.0, 60.0, 9.0, 0.5, Color(0.75, 0.55, 1.0)))
-	out.append(_ability(&"w", "Шаг в тень", "W", AbilityDef.CastType.DASH, 10.0, 30.0, 0.0, 7.0, 0.0, Color(0.6, 0.4, 0.9)))
-	out.append(_ability(&"e", "Веер клинков", "E", AbilityDef.CastType.GROUND_AOE, 8.0, 35.0, 55.0, 6.0, 2.4, Color(0.9, 0.4, 1.0)))
-	out.append(_ability(&"r", "Танец теней", "R", AbilityDef.CastType.SELF, 22.0, 80.0, 80.0, 0.0, 3.5, Color(0.5, 0.2, 0.8), 6))
+	var q := _ability(&"q", "Кунай-метка", "Q", AbilityDef.CastType.PROJECTILE, 3.5, 20.0, 45.0, 9.0, 0.6, Color(0.75, 0.55, 1.0))
+	q.behavior = AbilityDef.Behavior.MARK
+	q.shape = AbilityDef.Shape.LINE
+	q.mark_duration = 4.0
+	q.mark_bonus = 0.25
+	out.append(q)
+	var w := _ability(&"w", "Шаг за спину", "W", AbilityDef.CastType.DASH, 10.0, 30.0, 15.0, 6.5, 1.4, Color(0.6, 0.4, 0.9))
+	w.behavior = AbilityDef.Behavior.BLINK
+	w.shape = AbilityDef.Shape.LINE
+	w.behind_target = true
+	out.append(w)
+	var e := _ability(&"e", "Веер клинков", "E", AbilityDef.CastType.GROUND_AOE, 8.0, 35.0, 55.0, 6.0, 2.4, Color(0.9, 0.4, 1.0))
+	e.behavior = AbilityDef.Behavior.CONE
+	e.shape = AbilityDef.Shape.CONE
+	e.angle = 100.0
+	e.slow_amount = 0.2
+	e.slow_duration = 1.2
+	out.append(e)
+	var r := _ability(&"r", "Танец теней", "R", AbilityDef.CastType.SELF, 22.0, 80.0, 70.0, 0.0, 5.0, Color(0.5, 0.2, 0.8), 6)
+	r.behavior = AbilityDef.Behavior.EXECUTE
+	r.shape = AbilityDef.Shape.CIRCLE
+	r.charges = 3
+	r.execute_threshold = 0.35
+	r.execute_bonus = 180.0
+	out.append(r)
 	return out
 
 
-## Рин: стрелок, дальний урон.
+## Рин: снайпер-пилот. Q — пробивающая линия, W — мина/зона контроля,
+## E — реактивный отскок с замедлением, R — дальний выстрел по изолированной цели.
 static func rin_kit() -> Array[AbilityDef]:
 	var out: Array[AbilityDef] = []
-	out.append(_ability(&"q", "Пронзающий выстрел", "Q", AbilityDef.CastType.PROJECTILE, 3.0, 20.0, 55.0, 10.0, 0.5, Color(0.5, 1.0, 0.7)))
-	out.append(_ability(&"w", "Дождь стрел", "W", AbilityDef.CastType.GROUND_AOE, 9.0, 40.0, 50.0, 9.0, 2.8, Color(0.4, 0.9, 0.6)))
-	out.append(_ability(&"e", "Отскок", "E", AbilityDef.CastType.DASH, 7.0, 20.0, 0.0, 5.0, 0.0, Color(0.85, 1.0, 0.9)))
-	out.append(_ability(&"r", "Снайперский выстрел", "R", AbilityDef.CastType.PROJECTILE, 25.0, 70.0, 180.0, 14.0, 0.6, Color(0.3, 1.0, 0.5), 6))
+	var q := _ability(&"q", "Пронзающий выстрел", "Q", AbilityDef.CastType.PROJECTILE, 3.0, 20.0, 55.0, 10.0, 0.7, Color(0.5, 1.0, 0.7))
+	q.behavior = AbilityDef.Behavior.LINE
+	q.shape = AbilityDef.Shape.LINE
+	out.append(q)
+	var w := _ability(&"w", "Мина-ловушка", "W", AbilityDef.CastType.GROUND_AOE, 9.0, 40.0, 90.0, 9.0, 2.6, Color(0.4, 0.9, 0.6))
+	w.behavior = AbilityDef.Behavior.PLACE
+	w.shape = AbilityDef.Shape.CIRCLE
+	w.duration = 8.0
+	w.slow_amount = 0.35
+	w.slow_duration = 2.0
+	out.append(w)
+	var e := _ability(&"e", "Реактивный отскок", "E", AbilityDef.CastType.DASH, 7.0, 20.0, 20.0, 5.0, 2.2, Color(0.85, 1.0, 0.9))
+	e.behavior = AbilityDef.Behavior.LEAP
+	e.shape = AbilityDef.Shape.CIRCLE
+	e.slow_amount = 0.3
+	e.slow_duration = 1.5
+	out.append(e)
+	var r := _ability(&"r", "Снайперский выстрел", "R", AbilityDef.CastType.PROJECTILE, 25.0, 70.0, 180.0, 14.0, 0.9, Color(0.3, 1.0, 0.5), 6)
+	r.behavior = AbilityDef.Behavior.LINE
+	r.shape = AbilityDef.Shape.LINE
+	r.isolated_bonus = 0.5
+	out.append(r)
 	return out
 
 
@@ -108,33 +170,89 @@ static func rin() -> HeroDef:
 	return h
 
 
-## Мира: поддержка, лечение союзников.
+## Мира: целитель-певица. Q — игла света, W — лечебная зона-аура,
+## E — щит/ускорение союзнику, R — хор: массовое лечение+очистка.
+## Пассивка: избыточное лечение превращается в щит.
 static func mira_kit() -> Array[AbilityDef]:
 	var out: Array[AbilityDef] = []
-	out.append(_ability(&"q", "Игла света", "Q", AbilityDef.CastType.PROJECTILE, 3.5, 20.0, 50.0, 9.0, 0.5, Color(0.55, 1.0, 0.75)))
-	out.append(_ability(&"w", "Оберег", "W", AbilityDef.CastType.SELF, 10.0, 35.0, 70.0, 0.0, 0.0, Color(0.7, 1.0, 0.8)))
-	out.append(_ability(&"e", "Светошаг", "E", AbilityDef.CastType.DASH, 8.0, 20.0, 0.0, 5.0, 0.0, Color(0.85, 1.0, 0.9)))
-	out.append(_ability(&"r", "Хор", "R", AbilityDef.CastType.TEAM_HEAL, 24.0, 80.0, 90.0, 0.0, 5.0, Color(0.5, 1.0, 0.7), 6))
+	var q := _ability(&"q", "Игла света", "Q", AbilityDef.CastType.PROJECTILE, 3.5, 20.0, 50.0, 9.0, 0.5, Color(0.55, 1.0, 0.75))
+	q.behavior = AbilityDef.Behavior.LINE
+	q.shape = AbilityDef.Shape.LINE
+	out.append(q)
+	var w := _ability(&"w", "Песнь исцеления", "W", AbilityDef.CastType.GROUND_AOE, 10.0, 35.0, 0.0, 7.0, 3.4, Color(0.7, 1.0, 0.8))
+	w.behavior = AbilityDef.Behavior.ZONE
+	w.shape = AbilityDef.Shape.CIRCLE
+	w.duration = 4.0
+	w.tick_interval = 0.5
+	w.heal = 45.0
+	out.append(w)
+	var e := _ability(&"e", "Оберег-аккорд", "E", AbilityDef.CastType.SELF, 10.0, 30.0, 0.0, 8.0, 0.0, Color(0.85, 1.0, 0.9))
+	e.behavior = AbilityDef.Behavior.SHIELD
+	e.shape = AbilityDef.Shape.RING
+	e.ally_target = true
+	e.shield = 100.0
+	e.duration = 4.0
+	e.speed_bonus = 0.25
+	out.append(e)
+	var r := _ability(&"r", "Хор", "R", AbilityDef.CastType.TEAM_HEAL, 24.0, 80.0, 90.0, 0.0, 5.5, Color(0.5, 1.0, 0.7), 6)
+	r.behavior = AbilityDef.Behavior.CLEANSE
+	r.shape = AbilityDef.Shape.CIRCLE
+	r.heal = 160.0
+	out.append(r)
 	return out
 
 
-## Гром: тяжёлый боец, много HP и AoE.
+## Гром: громовержец. Q — молот-бумеранг, W — прыжок-слэм,
+## E — статическое поле-аура, R — цепная молния. Пассивка: заряды от атак.
 static func grom_kit() -> Array[AbilityDef]:
 	var out: Array[AbilityDef] = []
-	out.append(_ability(&"q", "Дробящий удар", "Q", AbilityDef.CastType.GROUND_AOE, 4.0, 25.0, 55.0, 5.0, 2.5, Color(1.0, 0.7, 0.35)))
-	out.append(_ability(&"w", "Каменная кожа", "W", AbilityDef.CastType.SELF, 12.0, 40.0, 80.0, 0.0, 0.0, Color(0.8, 0.75, 0.6)))
-	out.append(_ability(&"e", "Рывок", "E", AbilityDef.CastType.DASH, 9.0, 25.0, 0.0, 5.5, 0.0, Color(1.0, 0.85, 0.7)))
-	out.append(_ability(&"r", "Обвал", "R", AbilityDef.CastType.SELF, 26.0, 90.0, 100.0, 0.0, 4.0, Color(1.0, 0.55, 0.25), 6))
+	var q := _ability(&"q", "Молот-бумеранг", "Q", AbilityDef.CastType.PROJECTILE, 4.0, 25.0, 55.0, 8.0, 2.0, Color(1.0, 0.7, 0.35))
+	q.behavior = AbilityDef.Behavior.BOOMERANG
+	q.shape = AbilityDef.Shape.LINE
+	out.append(q)
+	var w := _ability(&"w", "Прыжок-слэм", "W", AbilityDef.CastType.DASH, 9.0, 30.0, 70.0, 5.0, 2.8, Color(0.8, 0.75, 0.6))
+	w.behavior = AbilityDef.Behavior.LEAP
+	w.shape = AbilityDef.Shape.CIRCLE
+	w.stun_duration = 0.45
+	out.append(w)
+	var e := _ability(&"e", "Статическое поле", "E", AbilityDef.CastType.SELF, 12.0, 35.0, 18.0, 0.0, 3.0, Color(1.0, 0.85, 0.7))
+	e.behavior = AbilityDef.Behavior.ZONE
+	e.shape = AbilityDef.Shape.RING
+	e.duration = 5.0
+	e.tick_interval = 0.7
+	e.follow_self = true
+	out.append(e)
+	var r := _ability(&"r", "Цепная молния", "R", AbilityDef.CastType.PROJECTILE, 26.0, 90.0, 100.0, 9.0, 0.8, Color(1.0, 0.55, 0.25), 6)
+	r.behavior = AbilityDef.Behavior.CHAIN
+	r.shape = AbilityDef.Shape.LINE
+	r.chain_count = 4
+	r.chain_radius = 4.5
+	out.append(r)
 	return out
 
 
-## Тень: убийца, мобильность и добивание.
+## Тень: дуэлянт. Q — тень-удар, W — финт/приманка, E — стойка-парирование,
+## R — теневой домен/телепорт-удар. Пассивка: бонус со спины.
 static func ten_kit() -> Array[AbilityDef]:
 	var out: Array[AbilityDef] = []
-	out.append(_ability(&"q", "Метка тени", "Q", AbilityDef.CastType.PROJECTILE, 3.0, 20.0, 60.0, 9.0, 0.5, Color(0.6, 0.7, 1.0)))
-	out.append(_ability(&"w", "Шаг сквозь", "W", AbilityDef.CastType.DASH, 9.0, 30.0, 0.0, 7.0, 0.0, Color(0.45, 0.55, 0.9)))
-	out.append(_ability(&"e", "Веер", "E", AbilityDef.CastType.GROUND_AOE, 8.0, 35.0, 50.0, 6.0, 2.4, Color(0.55, 0.65, 1.0)))
-	out.append(_ability(&"r", "Казнь", "R", AbilityDef.CastType.SELF, 22.0, 80.0, 90.0, 0.0, 3.0, Color(0.4, 0.45, 0.85), 6))
+	var q := _ability(&"q", "Тень-удар", "Q", AbilityDef.CastType.PROJECTILE, 3.0, 20.0, 60.0, 8.0, 0.6, Color(0.6, 0.7, 1.0))
+	q.behavior = AbilityDef.Behavior.LINE
+	q.shape = AbilityDef.Shape.LINE
+	out.append(q)
+	var w := _ability(&"w", "Финт", "W", AbilityDef.CastType.SELF, 9.0, 30.0, 0.0, 5.0, 1.8, Color(0.45, 0.55, 0.9))
+	w.behavior = AbilityDef.Behavior.DECOY
+	w.shape = AbilityDef.Shape.CIRCLE
+	w.duration = 5.0
+	out.append(w)
+	var e := _ability(&"e", "Стойка-парирование", "E", AbilityDef.CastType.SELF, 11.0, 30.0, 70.0, 0.0, 2.2, Color(0.55, 0.65, 1.0))
+	e.behavior = AbilityDef.Behavior.PARRY
+	e.shape = AbilityDef.Shape.CIRCLE
+	e.duration = 1.2
+	out.append(e)
+	var r := _ability(&"r", "Теневой домен", "R", AbilityDef.CastType.DASH, 22.0, 80.0, 90.0, 7.0, 3.0, Color(0.4, 0.45, 0.85), 6)
+	r.behavior = AbilityDef.Behavior.BLINK
+	r.shape = AbilityDef.Shape.CIRCLE
+	out.append(r)
 	return out
 
 
