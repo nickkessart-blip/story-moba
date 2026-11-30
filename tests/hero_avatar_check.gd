@@ -84,6 +84,17 @@ func _ready() -> void:
 		await _shot("avatar_swing.png", Vector3(2.2, 1.6, 3.0), Vector3(0.0, 1.0, 0.0), 36.0, Vector2i(900, 1120))
 
 	print("AVATARCHECK shots=%s" % out_dir)
+
+	# skin switch: 0 (CC0) -> 1 (parts) -> 0 (CC0) must not duplicate avatars
+	Game.skin_index = 1
+	hero.refresh_skin()
+	await get_tree().process_frame
+	var after_parts := _count_avatars(hero.visual_root)
+	Game.skin_index = 0
+	hero.refresh_skin()
+	await get_tree().process_frame
+	var after_cc0 := _count_avatars(hero.visual_root)
+	print("AVATARCHECK skins avatars(parts)=%d avatars(cc0)=%d" % [after_parts, after_cc0])
 	get_tree().quit()
 
 
@@ -99,6 +110,18 @@ func _shot(file: String, pos: Vector3, target: Vector3, fov: float, size: Vector
 	var img := sub.get_texture().get_image()
 	img.save_png(out_dir.path_join(file))
 	print("AVATARCHECK shot %s" % file)
+
+
+func _count_avatars(root: Node) -> int:
+	var n := 0
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is HeroAvatar:
+			n += 1
+		for c in node.get_children():
+			stack.append(c)
+	return n
 
 
 func _aabb(root: Node) -> AABB:
