@@ -20,6 +20,8 @@ var _gate_pos := Vector3(0.0, 0.0, -11.0)
 var _prompt: Label
 var _status: Label
 var _prompt_panel: Panel
+var _hero_button: Button
+var _coop_label: Label
 
 
 func _ready() -> void:
@@ -38,6 +40,10 @@ func _ready() -> void:
 	Ambience.play_hub(region == "ruins")
 	if OS.get_environment("SHOW_UI") == "shop":
 		_open_shop.call_deferred()
+	elif OS.get_environment("SHOW_UI") == "missions":
+		_open_missions.call_deferred()
+	Net.connected.connect(_on_net_connected)
+	Net.connection_failed.connect(_on_net_connection_failed)
 
 	var capture := OS.get_environment("CAPTURE")
 	if capture != "":
@@ -75,7 +81,8 @@ func _spawn_player() -> void:
 
 	camera = CameraRig.new()
 	camera.target = player
-	camera.offset = Vector3(0.0, 15.5, 12.0)
+	camera.offset = Vector3(0.0, 14.0, 14.0)
+	camera.pitch = -42.0
 	add_child(camera)
 
 	for cover in ["Cover1", "Cover2", "Cover3", "Cover4"]:
@@ -309,6 +316,8 @@ func _build_ui() -> void:
 	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.65))
 	root.add_child(hint)
 
+	_build_hub_menu(root)
+
 	_prompt_panel = Panel.new()
 	_prompt_panel.position = Vector2(330, 630)
 	_prompt_panel.size = Vector2(620, 54)
@@ -338,6 +347,65 @@ func _build_ui() -> void:
 	root.add_child(_prompt)
 
 
+## Правая панель хаба: карта миссий, герой, кооп, магазин и выход в меню.
+## Пилоны в мире остаются основным способом входа в миссию.
+func _build_hub_menu(root: Control) -> void:
+	var panel := Panel.new()
+	panel.position = Vector2(1008, 10)
+	panel.size = Vector2(258, 292)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	UiStyle.apply_panel(panel, "menu")
+	root.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.position = Vector2(12, 12)
+	box.size = Vector2(234, 268)
+	box.add_theme_constant_override("separation", 5)
+	panel.add_child(box)
+
+	_hero_button = _hub_button("Герой: %s" % Catalog.hero_by_id(Game.selected_hero_id).display_name)
+	_hero_button.pressed.connect(_cycle_hero)
+	box.add_child(_hero_button)
+
+	var mission_button := _hub_button("Миссии / карта", true)
+	mission_button.pressed.connect(_open_missions)
+	box.add_child(mission_button)
+
+	var host_button := _hub_button("Кооп: хост")
+	host_button.pressed.connect(_on_coop_host)
+	box.add_child(host_button)
+
+	var join_button := _hub_button("Кооп: присоединиться")
+	join_button.pressed.connect(_on_coop_join)
+	box.add_child(join_button)
+
+	var shop_button := _hub_button("Магазин скинов")
+	shop_button.pressed.connect(_open_shop)
+	box.add_child(shop_button)
+
+	var menu_button := _hub_button("В главное меню")
+	menu_button.pressed.connect(_to_menu)
+	box.add_child(menu_button)
+
+	_coop_label = Label.new()
+	_coop_label.text = "соло · %s" % Catalog.mission_title(Game.selected_mission_id)
+	_coop_label.add_theme_font_size_override("font_size", 11)
+	_coop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.apply_label(_coop_label, "muted")
+	box.add_child(_coop_label)
+
+
+func _hub_button(text: String, primary := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 32)
+	b.add_theme_font_size_override("font_size", 14)
+	b.focus_mode = Control.FOCUS_ALL
+	UiStyle.apply_button(b, primary)
+	b.pressed.connect(func() -> void: Sfx.play("click"))
+	return b
+
+
 func _refresh_quest() -> void:
 	for pylon in _pylons:
 		var active: bool = pylon["id"] == Game.quest_mission
@@ -359,6 +427,92 @@ func _open_shop() -> void:
 	)
 
 
+func _open_missions() -> void:
+	var select := MissionSelectUI.new()
+	select.launch_on_select = true
+	select.preserve_continue = true
+	add_child(select)
+
+
+func _cycle_hero() -> void:
+	var ids := Catalog.hero_list()
+	var index := ids.find(Game.selected_hero_id)
+	index = (index + 1) % ids.size()
+	Game.selected_hero_id = ids[index]
+	Game.skin_index = Progress.skin_index(Game.selected_hero_id)
+	if _hero_button != null:
+		_hero_button.text = "Герой: %s" % Catalog.hero_by_id(Game.selected_hero_id).display_name
+	_replace_player()
+
+
+## Пересобрать героя в хабе при смене выбора (без входа в миссию).
+func _replace_player() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var pos := player.global_position
+	var old: Hero = player
+	if camera != null:
+		camera.target = null
+	player = Hero.new()
+	player.hero_def = Catalog.hero_by_id(Game.selected_hero_id)
+	player.team = 0
+	player.is_player = true
+	player.is_local = true
+	add_child(player)
+	player.global_position = pos
+	if camera != null:
+		camera.target = player
+	old.queue_free()
+
+
+func _start_mission(id: String) -> void:
+	Game.selected_mission_id = id
+	var data := SaveGame.read()
+	if data.is_empty() or str(data.get("mission", "")) != id:
+		Game.continue_from_save = false
+	Game.new_game_intro = false
+	Game.after_tutorial = false
+	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func _on_coop_host() -> void:
+	if Net.host_game() != OK:
+		if _coop_label != null:
+			_coop_label.text = "не удалось открыть хост"
+		return
+	Game.net_mode = "host"
+	Game.net_seed = randi()
+	Game.host_hero = Game.selected_hero_id
+	Game.client_hero = "rin" if Game.host_hero != "rin" else "atlas"
+	Game.net_epoch = Net.epoch
+	Game.continue_from_save = false
+	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func _on_coop_join() -> void:
+	if Net.join_game() != OK:
+		if _coop_label != null:
+			_coop_label.text = "не удалось подключиться"
+		return
+	if _coop_label != null:
+		_coop_label.text = "подключение к хосту…"
+
+
+func _on_net_connected() -> void:
+	if _coop_label != null:
+		_coop_label.text = "подключено · ждём старта хоста"
+
+
+func _on_net_connection_failed() -> void:
+	if _coop_label != null:
+		_coop_label.text = "хост недоступен"
+
+
+func _to_menu() -> void:
+	Net.leave()
+	get_tree().change_scene_to_file("res://menu.tscn")
+
+
 func _update_status() -> void:
 	var done := 0
 	for id in _missions:
@@ -367,6 +521,8 @@ func _update_status() -> void:
 	var text := "Пройдено миссий: %d / %d · всего %d · угли: %d" % [done, _missions.size(), Progress.completed_count(), Progress.embers()]
 	if Game.quest_mission != "":
 		text += " · задание: %s" % Catalog.mission_title(Game.quest_mission)
+	if Game.continue_from_save:
+		text += " · сохранение загружено"
 	_status.text = text
 
 
@@ -414,9 +570,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _near == "npc":
 				_talk()
 			elif _near != "" and _near != "gate":
-				Game.selected_mission_id = _near
-				get_tree().change_scene_to_file("res://main.tscn")
+				_start_mission(_near)
 		KEY_M:
-			get_tree().change_scene_to_file("res://menu.tscn")
+			_to_menu()
 		KEY_K:
 			_open_shop()

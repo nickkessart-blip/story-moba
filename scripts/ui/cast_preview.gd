@@ -30,6 +30,7 @@ func _ready() -> void:
 func clear_shapes() -> void:
 	_ring.visible = false
 	_line.visible = false
+	AimCursor.set_aiming(false)
 
 
 func set_circle(point: Vector3, radius: float, color: Color) -> void:
@@ -37,6 +38,7 @@ func set_circle(point: Vector3, radius: float, color: Color) -> void:
 	_ring_mat.albedo_color = Color(color.r, color.g, color.b, 0.55)
 	_ring.global_position = point + Vector3(0.0, 0.04, 0.0)
 	_ring.scale = Vector3(radius, 0.03, radius)
+	AimCursor.set_aiming(true)
 
 
 func set_line(from: Vector3, to: Vector3, color: Color) -> void:
@@ -51,3 +53,8 @@ func set_line(from: Vector3, to: Vector3, color: Color) -> void:
 	_line.global_position = (from + to) * 0.5 + Vector3(0.0, 0.06, 0.0)
 	_line.rotation = Vector3(0.0, atan2(d.x, d.z), 0.0)
 	_line.scale = Vector3(1.0, 1.0, length)
+	AimCursor.set_aiming(true)
+
+
+func _exit_tree() -> void:
+	AimCursor.reset()

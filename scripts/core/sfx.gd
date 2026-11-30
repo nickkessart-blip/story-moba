@@ -1,18 +1,52 @@
 extends Node
 ## Короткие SFX: клик, удар, каст, лечение, смерть, уровень.
-## Звуки сгенерированы tools/gen_sfx.py, сторонних лицензий нет.
+## Клик/удар/каст/смерть/шаг/лечение/уровень — Kenney CC0
+## (ui-audio, impact-sounds, rpg-audio, music-jingles); рёв остался
+## процедурным, аналога в паках нет. См. docs/RESOURCE_REPLACEMENT.md.
 ## Автолоад: Sfx. В headless плееры не создаются.
-## Загрузка runtime, а не preload: на чистом checkout WAV ещё не импортирован
+## Загрузка runtime, а не preload: на чистом checkout OGG/WAV ещё не импортирован
 ## в момент первого парсинга скрипта.
 
+## Значение — один путь или массив вариантов: вариант выбирается случайно
+## на каждый вызов, поэтому один и тот же удар не звучит механически.
 const PATHS := {
-	"click": "res://assets/audio/sfx/click.wav",
-	"hit": "res://assets/audio/sfx/hit.wav",
-	"cast": "res://assets/audio/sfx/cast.wav",
-	"heal": "res://assets/audio/sfx/heal.wav",
-	"death": "res://assets/audio/sfx/death.wav",
-	"level": "res://assets/audio/sfx/level.wav",
-	"step": "res://assets/audio/sfx/step.wav",
+	"click": [
+		"res://assets/audio/sfx/click_1.ogg",
+		"res://assets/audio/sfx/click_2.ogg",
+		"res://assets/audio/sfx/click_3.ogg",
+	],
+	"hit": [
+		"res://assets/audio/sfx/hit_1.ogg",
+		"res://assets/audio/sfx/hit_2.ogg",
+		"res://assets/audio/sfx/hit_3.ogg",
+		"res://assets/audio/sfx/hit_4.ogg",
+		"res://assets/audio/sfx/hit_5.ogg",
+	],
+	"cast": [
+		"res://assets/audio/sfx/cast_1.ogg",
+		"res://assets/audio/sfx/cast_2.ogg",
+		"res://assets/audio/sfx/cast_3.ogg",
+	],
+	"heal": [
+		"res://assets/audio/sfx/heal_1.ogg",
+		"res://assets/audio/sfx/heal_2.ogg",
+		"res://assets/audio/sfx/heal_3.ogg",
+	],
+	"death": [
+		"res://assets/audio/sfx/death_1.ogg",
+		"res://assets/audio/sfx/death_2.ogg",
+	],
+	"level": [
+		"res://assets/audio/sfx/level_1.ogg",
+		"res://assets/audio/sfx/level_2.ogg",
+	],
+	"step": [
+		"res://assets/audio/sfx/step_1.ogg",
+		"res://assets/audio/sfx/step_2.ogg",
+		"res://assets/audio/sfx/step_3.ogg",
+		"res://assets/audio/sfx/step_4.ogg",
+		"res://assets/audio/sfx/step_5.ogg",
+	],
 	"roar": "res://assets/audio/sfx/roar.wav",
 }
 
@@ -53,14 +87,22 @@ func play(sound: String) -> void:
 
 
 func _stream_for(sound: String) -> AudioStream:
-	if _cache.has(sound):
-		return _cache[sound]
-	var path: String = PATHS.get(sound, "")
+	var entry: Variant = PATHS.get(sound, "")
+	var path := ""
+	if entry is Array:
+		var variants: Array = entry
+		if variants.is_empty():
+			return null
+		path = String(variants[randi() % variants.size()])
+	else:
+		path = String(entry)
 	if path == "" or not ResourceLoader.exists(path):
 		return null
+	if _cache.has(path):
+		return _cache[path] as AudioStream
 	var res = load(path)
 	if res is AudioStream:
-		_cache[sound] = res
+		_cache[path] = res
 		return res
 	return null
 

@@ -238,6 +238,14 @@ func _load_checkpoint() -> void:
 		return
 	var data := SaveGame.read()
 	if data.is_empty():
+		Game.continue_from_save = false
+		return
+
+	var saved_mission := str(data.get("mission", ""))
+	if saved_mission != "" and saved_mission != Game.selected_mission_id:
+		# Продолжение относится к другой миссии — не подменяем выбор хаба.
+		Game.continue_from_save = false
+		start_stage = 0
 		return
 
 	Game.selected_mission_id = str(data.get("mission", Game.selected_mission_id))
@@ -262,6 +270,7 @@ func _on_stage_checkpoint(index: int, _total: int, title: String) -> void:
 	SaveGame.write({
 		"stage": index,
 		"mission": Game.selected_mission_id,
+		"hero": Game.selected_hero_id,
 		"player_pos": [player.global_position.x, player.global_position.z],
 		"hp": player.hp,
 		"mana": player.mana,
@@ -349,6 +358,10 @@ func _on_stage_reward(_index: int) -> void:
 func _on_match_ended_progress(winner: int) -> void:
 	if winner == 0 and Game.selected_mission_id == Game.quest_mission:
 		Game.quest_mission = ""
+	if winner == 0 and Game.selected_mission_id == "tutorial":
+		# Вводное обучение закрыто: экран итога и Enter ведут в лагерь.
+		Game.new_game_intro = false
+		Game.after_tutorial = true
 	if winner == 0:
 		Progress.add_embers(2 + int(player.level / 3.0))
 	Progress.record(
@@ -384,6 +397,7 @@ func _spawn_bench_units(count: int) -> void:
 
 
 func _exit_tree() -> void:
+	AimCursor.reset()
 	MatLib.clear_cache()
 	Fx.clear_cache()
 
@@ -396,6 +410,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ENTER:
 		if Game.state == Game.State.ENDED:
 			if Game.net_mode == "solo":
+				if Game.selected_mission_id == "tutorial":
+					Game.new_game_intro = false
+					if Game.winner_team == 0:
+						Game.after_tutorial = true
 				get_tree().change_scene_to_file("res://scenes/world/hub.tscn")
 			else:
 				Net.leave()

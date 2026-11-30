@@ -94,6 +94,31 @@
 3D: Quaternius (quaternius.com), KayKit / Kay Lousberg (kaylousberg.com), Kenney (kenney.nl).
 ```
 
+## Kenney: что реально скопировано в проект
+
+Проверено 01.12.2026 листингом `scripts/**/*.gd`. Все файлы — **CC0 1.0**;
+исходные лицензии лежат рядом с копиями.
+
+| Пак | Файлы в проекте | Назначение |
+|---|---|---|
+| `kenney_game-icons` | `assets/ui/kenney/*.png` (18) | системные кнопки, реликвии, fallback иконок типов способностей |
+| `kenney_crosshair-pack` | `assets/ui/cursors/crosshair_aim.png` | прицел при удержании способности |
+| `kenney_light-masks-1.0` | `assets/textures/light_masks/{campfire,shrine,lantern}.png` | пятна света/куки у костра, фонарей и алтаря |
+| `kenney_ui-audio` | `assets/audio/sfx/click_1..3.ogg` | клики UI |
+| `kenney_impact-sounds` | `assets/audio/sfx/{hit_1..5,step_1..5,death_1..2,heal_1..3}.ogg` | удары, шаги, смерть, лечение |
+| `kenney_rpg-audio` | `assets/audio/sfx/cast_1..3.ogg` | шорох ткани как whoosh каста |
+| `kenney_music-jingles` | `assets/audio/sfx/level_1..2.ogg` | короткий стингер уровня |
+| `kenney_light-masks-1.0` | `assets/textures/light_masks/*` | световые куки костра/алтаря/фонаря |
+
+3D-окружение:
+- **Quaternius Ultimate Fantasy RTS** — `assets_src/thirdparty/environment/rts/*`:
+  дома, ратуша, WatchTower (в т.ч. игровые башни), рынок, мельница, стена,
+  бочки/ящики/брёвна/камни. `AssetDecor` сливает меши, ставит по зонам.
+- **Quaternius Ultimate Stylized Nature** — `assets_src/thirdparty/environment/nature/*`:
+  берёза/клён/сухие деревья, кусты; листва/кора — 512 текстуры, alpha-cut.
+- 3D-киты Kenney (`castle-kit`, `fantasy-town-kit`, `graveyard-kit`, ...)
+  в проект пока не копировались — оставлены как запас для следующего батча.
+
 Измеренные факты для пайплайна героев:
 
 | Объект | Tris | Surfaces | Кости | Рост / клипы |

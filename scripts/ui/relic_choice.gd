@@ -86,15 +86,13 @@ func _make_card(relic: RelicDef, index: int) -> PanelContainer:
 	sigil.add_theme_stylebox_override("panel", UiStyle.slot_tint(accent))
 	head.add_child(sigil)
 
-	var glyph := Label.new()
-	glyph.text = _glyph(relic)
-	glyph.custom_minimum_size = Vector2(28, 28)
-	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	glyph.add_theme_font_size_override("font_size", 22)
-	UiStyle.apply_label(glyph, "body")
-	glyph.add_theme_color_override("font_color", accent)
-	sigil.add_child(glyph)
+	var icon := TextureRect.new()
+	icon.texture = UiStyle.icon(_icon_file(relic))
+	icon.custom_minimum_size = Vector2(28, 28)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.modulate = accent
+	sigil.add_child(icon)
 
 	var title := Label.new()
 	title.text = relic.title
@@ -151,18 +149,18 @@ func _accent(relic: RelicDef) -> Color:
 			return Color(0.86, 0.71, 0.40)
 
 
-func _glyph(relic: RelicDef) -> String:
+func _icon_file(relic: RelicDef) -> String:
 	match relic.kind:
 		RelicDef.Kind.DAMAGE:
-			return "⚔"
+			return "relic_damage.png"
 		RelicDef.Kind.COOLDOWN:
-			return "⏱"
+			return "relic_cooldown.png"
 		RelicDef.Kind.HEAL:
-			return "✚"
+			return "relic_heal.png"
 		RelicDef.Kind.DASH_DAMAGE:
-			return "»"
+			return "relic_dash_damage.png"
 		_:
-			return "◆"
+			return "relic_fallback.png"
 
 
 func _choose(relic: RelicDef) -> void:

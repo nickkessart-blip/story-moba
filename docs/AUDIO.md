@@ -17,7 +17,8 @@
 Стингеры `victory.wav` и `defeat.wav` синтезированы локально скриптом
 `tools/gen_stingers.py` (Python 3 + numpy, стандартный модуль `wave`, без ffmpeg).
 
-Сторонние сэмплы, библиотечная музыка и чужие ассеты не используются.
+Сторонние сэмплы в музыке и эмбиенте не используются: только собственный синтез.
+Короткие SFX с 01.12.2026 взяты из Kenney CC0 — см. раздел «SFX» ниже.
 
 ## Контекстные треки
 
@@ -79,6 +80,26 @@ WAV: 16-bit mono, 22.05 kHz, RMS ≈ −14 dBFS, пик −0.9 dBFS. Плейл�
 Оба файла — 12 с, 22.05 kHz, 16 бит, моно, петля через `AudioStreamWAV.LOOP_FORWARD`
 (длина считается из `get_length() * mix_rate`, чтобы работало и с QOA-импортом).
 Кроссфейд 1 с, два плеера; в headless автолоад `Ambience` не создаёт плееры.
+
+## SFX
+
+`scripts/core/sfx.gd` держит пул из 8 `AudioStreamPlayer` на шине `SFX` и API
+`Sfx.play(key)`. Ключи не менялись; значения — один путь или массив вариантов.
+
+| Ключ | Файлы | Источник (CC0 1.0) |
+|---|---|---|
+| `click` | `click_1..3.ogg` | kenney_ui-audio, click1–3 |
+| `hit` | `hit_1..5.ogg` | kenney_impact-sounds, impactPlate_medium_000–004 |
+| `step` | `step_1..5.ogg` | kenney_impact-sounds, footstep_concrete_000–004 |
+| `cast` | `cast_1..3.ogg` | kenney_rpg-audio, cloth1–3 |
+| `heal` | `heal_1..3.ogg` | kenney_impact-sounds, impactBell_heavy_000–002 |
+| `death` | `death_1..2.ogg` | kenney_impact-sounds, impactSoft_heavy_003–004 |
+| `level` | `level_1..2.ogg` | kenney_music-jingles, Pizzicato 00–01 (короткий стингер) |
+| `roar` | `roar.wav` | процедурный `tools/gen_sfx.py` — аналога в паках нет |
+
+Варианты выбираются случайно на вызов (`randi()`), кэш ресурсов — по пути,
+а не по ключу. В headless плееры не создаются. Полная инвентаризация —
+`docs/RESOURCE_REPLACEMENT.md`.
 
 ## Громкость
 

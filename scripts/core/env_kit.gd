@@ -1408,10 +1408,10 @@ static func _pond_reeds(profile: String, rng: RandomNumberGenerator, xforms: Arr
 		var rr := radius + rng.randf_range(0.15, 0.85)
 		xforms.append(_transform(
 			Vector3(center.x + cos(ang) * rr, 0.0, center.z + sin(ang) * rr),
-			rng.randf_range(0.0, TAU), rng.randf_range(1.35, 2.10)
+			rng.randf_range(0.0, TAU), rng.randf_range(0.9, 1.4)
 		))
-		var shade := rng.randf_range(0.85, 1.15)
-		colors.append(Color(shade * 0.96, shade * 1.20, shade * 0.76))
+		var shade := rng.randf_range(0.30, 0.50)
+		colors.append(Color(shade * 0.80, shade, shade * 0.55))
 
 
 static func _pond_stones(profile: String, rng: RandomNumberGenerator, xforms: Array, colors: Array, count := 7) -> void:
@@ -1490,11 +1490,11 @@ static func _ruin_dressing(root: Node3D, profile: String, rng: RandomNumberGener
 			))
 			var gc2 := rng.randf_range(0.10, 0.20)
 			plate_colors.append(Color(gc2, gc2, gc2 * 1.02))
-	_multi(root, "StonePlates", wall_plate_mesh(), plaza_material(profile), plates, plate_colors)
+	# Процедурные каменные плиты убраны: камни и обломки теперь CC0-ассеты.
 
 	var moss: Array = []
 	var moss_colors: Array = []
-	for i in 28:
+	for i in 12:
 		var ang := rng.randf_range(0.0, TAU)
 		var rr := plaza_radius + rng.randf_range(0.10, 3.20)
 		moss.append(Transform3D(
@@ -1503,9 +1503,9 @@ static func _ruin_dressing(root: Node3D, profile: String, rng: RandomNumberGener
 			Vector3(cos(ang) * rr, 0.035, sin(ang) * rr)
 		))
 		var c := rng.randf_range(0.55, 0.95)
-		moss_colors.append(Color(c * 0.55, c * 0.82, c * 0.42))
+		moss_colors.append(Color(c * 0.34, c * 0.50, c * 0.26))
 	if walls:
-		for i in 12:
+		for i in 6:
 			var x := rng.randf_range(-18.0, 18.0)
 			var sz := 1.0 if rng.randf() < 0.5 else -1.0
 			moss.append(Transform3D(
@@ -1514,8 +1514,8 @@ static func _ruin_dressing(root: Node3D, profile: String, rng: RandomNumberGener
 				Vector3(x, 0.030, sz * rng.randf_range(11.15, 11.55))
 			))
 			var c2 := rng.randf_range(0.50, 0.85)
-			moss_colors.append(Color(c2 * 0.55, c2 * 0.82, c2 * 0.42))
-	_multi(root, "Moss", sphere(1.0, 0.12, 6, 2), moss_material(profile), moss, moss_colors)
+			moss_colors.append(Color(c2 * 0.34, c2 * 0.50, c2 * 0.26))
+	# Мох убран: тёмные пятна дублировали ассетные кусты/траву.
 
 	var slabs: Array = []
 	var slab_colors: Array = []
@@ -1527,7 +1527,7 @@ static func _ruin_dressing(root: Node3D, profile: String, rng: RandomNumberGener
 		slabs.append(Transform3D(basis4, Vector3(cos(ang) * rr, 0.0, sin(ang) * rr)))
 		var g4 := rng.randf_range(0.56, 0.72)
 		slab_colors.append(Color(g4, g4 * 0.99, g4 * 0.96))
-	_multi(root, "RuneSlabs", rune_slab_mesh(), runed_stone_material(profile), slabs, slab_colors)
+	# Наклонные рунные плиты заменены ассетными камнями (AssetDecor).
 
 
 static func _add_sacks(root: Node3D, profile: String, rng: RandomNumberGenerator, spots: Array) -> void:
@@ -1677,6 +1677,7 @@ static func build_arena_decor(parent: Node3D, mission_id := "") -> void:
 	_arena_props(root, p, rng, rune)
 	_arena_backdrop(root, p, rng)
 	_arena_atmosphere(root, p, rng)
+	AssetDecor.build_arena(root)
 
 
 static func _arena_ground(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color) -> void:
@@ -1711,29 +1712,20 @@ static func _arena_ground(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 		crack_colors.append(Color(0.05, 0.05, 0.06, 0.55))
 	_multi(root, "Cracks", box(Vector3(1.7, 0.012, 0.075)), emissive(Color(0.04, 0.04, 0.05), 0.0, 0.55), cracks, crack_colors)
 
-	var pebbles: Array = []
-	var pebble_colors: Array = []
-	for i in 90:
-		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		var x := side * rng.randf_range(7.5, 19.2)
-		var z := rng.randf_range(-11.2, 11.2)
-		pebbles.append(_transform(Vector3(x, 0.03, z), rng.randf_range(0.0, TAU), rng.randf_range(0.06, 0.28)))
-		var g := rng.randf_range(0.28, 0.55)
-		pebble_colors.append(Color(g, g * 0.98, g * 0.86))
-	_multi(root, "Pebbles", sphere(1.0, 2.0, 6, 3), _vertex_mat(Color(0.42, 0.44, 0.40), "arena", "stone", 0.28, 0.90), pebbles, pebble_colors)
+	# Процедурные камешки убраны: валуны и камни — CC0-ассеты (AssetDecor).
 
 	var grass: Array = []
 	var grass_colors: Array = []
-	for i in 230:
+	for i in 90:
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var x := side * rng.randf_range(9.0, 19.4)
 		var z := rng.randf_range(-11.4, 11.4)
 		# Не засеваем центральную дорожку.
 		if absf(z) < 2.9:
 			z = (3.0 + rng.randf_range(0.0, 8.2)) * (1.0 if rng.randf() < 0.5 else -1.0)
-		grass.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.7, 1.35)))
-		var shade := rng.randf_range(0.72, 1.08)
-		grass_colors.append(Color(shade * 0.96, shade * 1.18, shade * 0.74))
+		grass.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.45, 0.85)))
+		var shade := rng.randf_range(0.32, 0.58)
+		grass_colors.append(Color(shade * 0.80, shade, shade * 0.58))
 	_pond_reeds("arena", rng, grass, grass_colors, 12)
 	_multi(root, "Grass", tuft_mesh(), foliage_material("arena"), grass, grass_colors)
 
@@ -1743,7 +1735,7 @@ static func _arena_ground(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 	_multi(root, "SideLanes", box(Vector3(34.0, 0.012, 2.0)), emissive(Color(0.10, 0.12, 0.11, 0.55), 0.0, 0.55), lanes)
 
 	_add_pond(root, "arena")
-	_ruin_dressing(root, "arena", rng, 5.6, true)
+	# Каменная отделка площади заменена CC0-камнями и обломками (AssetDecor).
 
 
 static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color) -> void:
@@ -1781,25 +1773,7 @@ static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 		column_colors.append(Color(g, g * 0.98, g * 0.9))
 	_multi(root, "Columns", column_mesh(), _vertex_mat(Color(0.66, 0.68, 0.64), "arena", "stone", 0.34, 0.22), columns, column_colors)
 
-	# Знамёна: сине-бирюзовые у союзников, багровые у врагов.
-	var cloth_xforms: Array = []
-	var cloth_colors: Array = []
-	var pole_xforms: Array = []
-	var banner_spots := [
-		[Vector3(-14.0, 1.25, -11.86), 0.0, Color(0.16, 0.36, 0.55)],
-		[Vector3(-8.0, 1.25, -11.86), 0.0, Color(0.20, 0.46, 0.66)],
-		[Vector3(8.0, 1.25, -11.86), 0.0, Color(0.55, 0.12, 0.14)],
-		[Vector3(14.0, 1.25, -11.86), 0.0, Color(0.66, 0.15, 0.17)],
-		[Vector3(-9.0, 1.25, 11.86), PI, Color(0.16, 0.36, 0.55)],
-		[Vector3(9.0, 1.25, 11.86), PI, Color(0.55, 0.12, 0.14)],
-	]
-	for b in banner_spots:
-		var pos: Vector3 = b[0]
-		cloth_xforms.append(Transform3D(Basis(Vector3.UP, float(b[1])), pos))
-		cloth_colors.append(b[2])
-		pole_xforms.append(Transform3D(Basis(), pos + Vector3(0.0, 0.10, 0.05)))
-	_multi(root, "Banners", banner_mesh(), cloth_material(), cloth_xforms, cloth_colors)
-	_multi(root, "BannerPoles", banner_pole_mesh(), wood_material(), pole_xforms)
+	# Тканевые знамёна на стене заменены ассетным поселением за стеной.
 
 	# Факелы: 4 на северной стене, свет у двух центральных.
 	# Держатели и пламя — по одному MultiMesh, чтобы не плодить draw calls.
@@ -1859,59 +1833,7 @@ static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 
 
 static func _arena_props(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color) -> void:
-	var stone := cover_material("arena")
-	var wood := wood_material()
-
-	var crate_spots := [
-		Vector3(-18.0, 0.0, 7.6), Vector3(-17.1, 0.0, 8.5),
-		Vector3(18.0, 0.0, -7.4), Vector3(17.2, 0.0, -8.4),
-		Vector3(-16.9, 0.0, -8.9), Vector3(18.0, 0.0, 8.9),
-	]
-	var crate_xforms: Array = []
-	for pos in crate_spots:
-		crate_xforms.append(_transform(pos, rng.randf_range(0.0, TAU), rng.randf_range(0.85, 1.1)))
-	_multi(root, "Crates", crate_mesh(), wood, crate_xforms)
-
-	var barrel_spots := [
-		Vector3(-17.4, 0.0, 6.2), Vector3(17.6, 0.0, -6.0),
-		Vector3(17.0, 0.0, 8.3), Vector3(-17.8, 0.0, -7.0),
-	]
-	var barrel_xforms: Array = []
-	for pos in barrel_spots:
-		barrel_xforms.append(_transform(pos, rng.randf_range(0.0, TAU), rng.randf_range(0.9, 1.15)))
-	_multi(root, "Barrels", barrel_mesh(), wood, barrel_xforms)
-
-	var drums: Array = []
-	for i in 5:
-		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		var pos := Vector3(side * rng.randf_range(13.0, 19.0), 0.42, rng.randf_range(-10.5, 10.5))
-		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.BACK, PI * 0.5)
-		drums.append(Transform3D(basis.scaled(Vector3(0.85, 0.85, 0.85)), pos))
-	for pos in [Vector3(-8.6, 0.42, -4.6), Vector3(8.6, 0.42, -4.6)]:
-		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.BACK, PI * 0.5)
-		drums.append(Transform3D(basis.scaled(Vector3(0.8, 0.8, 0.8)), pos))
-	_multi(root, "FallenDrums", drum_mesh(), stone, drums)
-
-	# Валуны внутри — у самых стен, чтобы не мешать проходам.
-	var rocks: Array = []
-	var rock_colors: Array = []
-	var rock_spots := [
-		Vector3(-19.0, 0.2, 4.2), Vector3(19.1, 0.2, -4.4),
-		Vector3(-18.8, 0.2, -3.0), Vector3(18.9, 0.2, 3.4),
-	]
-	for pos in rock_spots:
-		rocks.append(_transform(pos, rng.randf_range(0.0, TAU), rng.randf_range(0.35, 0.62)))
-		var g := rng.randf_range(0.50, 0.70)
-		rock_colors.append(Color(g, g, g * 0.92))
-	_pond_stones("arena", rng, rocks, rock_colors, 7)
-	_multi(root, "Boulders", sphere(1.0, 1.7, 7, 4), _vertex_mat(Color(0.50, 0.52, 0.48)), rocks, rock_colors)
-
-	# Кожаные мешки у ящиков: тёплый акцент рядом с деревом.
-	_add_sacks(root, "arena", rng, [
-		Vector3(-16.4, 0.0, 6.9), Vector3(-16.9, 0.0, 7.8),
-		Vector3(17.4, 0.0, -6.9), Vector3(18.3, 0.0, 7.6),
-		Vector3(-17.2, 0.0, -7.8),
-	])
+	# Ящики/бочки/брёвна/валуны — CC0-ассеты (AssetDecor), без дублей.
 
 	# Кристаллы у знамён: эмиссивные осколки, без света.
 	var shards: Array = []
@@ -1922,63 +1844,9 @@ static func _arena_props(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 	_multi(root, "Shards", box(Vector3(1.0, 2.0, 1.0)), emissive(rune, 0.8, 0.82), shards, shard_colors)
 
 
-static func _arena_backdrop(root: Node3D, p: Dictionary, rng: RandomNumberGenerator) -> void:
-	var tree_xforms: Array = []
-	var tree_colors: Array = []
-	var canopy_xforms: Array = []
-	var canopy_colors: Array = []
-	for i in 12:
-		var x := rng.randf_range(-26.0, 26.0)
-		var z := rng.randf_range(-24.0, -14.0)
-		var tf := _transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.9, 1.9))
-		tree_xforms.append(tf)
-		canopy_xforms.append(tf)
-		var g := rng.randf_range(0.22, 0.34)
-		tree_colors.append(Color(g, g * 0.9, g * 0.8))
-		var c := rng.randf_range(0.55, 0.85)
-		canopy_colors.append(Color(c * 0.62, c * 0.92, c * 0.45))
-	for i in 6:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var x := side * rng.randf_range(23.0, 30.0)
-		var z := rng.randf_range(-12.0, 10.0)
-		var tf2 := _transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.8, 1.5))
-		tree_xforms.append(tf2)
-		canopy_xforms.append(tf2)
-		var g2 := rng.randf_range(0.20, 0.31)
-		tree_colors.append(Color(g2, g2 * 0.9, g2 * 0.8))
-		var c2 := rng.randf_range(0.50, 0.78)
-		canopy_colors.append(Color(c2 * 0.62, c2 * 0.92, c2 * 0.45))
-	# Пара сухих деревьев внутри арены, у стен: без кроны.
-	for pos in [Vector3(-17.6, 0.0, -9.4), Vector3(17.7, 0.0, 9.6)]:
-		tree_xforms.append(_transform(pos, rng.randf_range(0.0, TAU), 0.75))
-		tree_colors.append(Color(0.24, 0.22, 0.19))
-	_multi(root, "DeadTrees", tree_mesh(), bark_material(), tree_xforms, tree_colors)
-	_multi(root, "TreeCanopy", canopy_mesh(), foliage_material("arena", true), canopy_xforms, canopy_colors)
-
-	var rocks: Array = []
-	var rock_colors: Array = []
-	for i in 14:
-		var x := rng.randf_range(-30.0, 30.0)
-		var z := rng.randf_range(-27.0, -14.0)
-		rocks.append(_transform(Vector3(x, 0.4, z), rng.randf_range(0.0, TAU), rng.randf_range(1.0, 3.2)))
-		var g := rng.randf_range(0.18, 0.30)
-		rock_colors.append(Color(g, g * 0.97, g * 0.9))
-	for i in 6:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		rocks.append(_transform(Vector3(side * rng.randf_range(23.0, 29.0), 0.4, rng.randf_range(-12.0, 11.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.9, 2.2)))
-		var g2 := rng.randf_range(0.18, 0.28)
-		rock_colors.append(Color(g2, g2 * 0.97, g2 * 0.9))
-	_multi(root, "BackdropRocks", sphere(1.0, 1.7, 7, 4), _vertex_mat(Color(0.30, 0.32, 0.30)), rocks, rock_colors)
-
-	var ruin_walls: Array = []
-	for i in 5:
-		var x := -24.0 + float(i) * 12.0
-		ruin_walls.append(Transform3D(
-			Basis(Vector3.UP, rng.randf_range(-0.25, 0.25)).scaled(Vector3(
-				rng.randf_range(0.9, 1.2), rng.randf_range(0.7, 1.4), rng.randf_range(0.9, 1.2))),
-			Vector3(x, 1.2, -26.0)
-		))
-	_multi(root, "DistantRuins", ruin_arch_mesh(), cover_material("arena"), ruin_walls)
+static func _arena_backdrop(_root: Node3D, _p: Dictionary, _rng: RandomNumberGenerator) -> void:
+	# Деревья, камни и обломки стены за стенами — CC0-ассеты (AssetDecor).
+	pass
 
 
 static func _arena_atmosphere(root: Node3D, p: Dictionary, _rng: RandomNumberGenerator) -> void:
@@ -2028,63 +1896,24 @@ static func build_hub(parent: Node3D, region: String, gate_pos := Vector3(0.0, 0
 		gate_banner_colors.append(gate_tint)
 	_multi(root, "GateBanners", banner_mesh(), cloth_material(region), gate_banners, gate_banner_colors)
 
-	# Общие силуэты за стенами: сухие деревья и валуны.
-	var tree_xforms: Array = []
-	var tree_colors: Array = []
-	var canopy_xforms: Array = []
-	var canopy_colors: Array = []
-	for i in 12:
-		var x := rng.randf_range(-26.0, 26.0)
-		var z := rng.randf_range(-24.0, -14.0)
-		var tf := _transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.8, 1.8))
-		tree_xforms.append(tf)
-		canopy_xforms.append(tf)
-		var g := rng.randf_range(0.21, 0.32)
-		tree_colors.append(Color(g, g * 0.92, g * 0.82))
-		var c := rng.randf_range(0.52, 0.82)
-		canopy_colors.append(Color(c * 0.62, c * 0.92, c * 0.46))
-	for i in 6:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var tf2 := _transform(Vector3(side * rng.randf_range(23.0, 30.0), 0.0, rng.randf_range(-11.0, 10.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.7, 1.5))
-		tree_xforms.append(tf2)
-		canopy_xforms.append(tf2)
-		var g2 := rng.randf_range(0.20, 0.30)
-		tree_colors.append(Color(g2, g2 * 0.92, g2 * 0.82))
-		var c2 := rng.randf_range(0.48, 0.75)
-		canopy_colors.append(Color(c2 * 0.62, c2 * 0.92, c2 * 0.46))
-	_multi(root, "DeadTrees", tree_mesh(), bark_material(region), tree_xforms, tree_colors)
-	_multi(root, "TreeCanopy", canopy_mesh(), foliage_material(region, true), canopy_xforms, canopy_colors)
-
-	var rocks: Array = []
-	var rock_colors: Array = []
-	for i in 14:
-		var x := rng.randf_range(-30.0, 30.0)
-		var z := rng.randf_range(-30.0, -18.0)
-		rocks.append(_transform(Vector3(x, 0.4, z), rng.randf_range(0.0, TAU), rng.randf_range(0.7, 1.7)))
-		var g := rng.randf_range(0.18, 0.30)
-		rock_colors.append(Color(g, g * 0.97, g * 0.9))
-	for i in 8:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		rocks.append(_transform(Vector3(side * rng.randf_range(18.5, 20.0), 0.2, rng.randf_range(-10.0, 10.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.25, 0.55)))
-		var g2 := rng.randf_range(0.70, 0.95)
-		rock_colors.append(Color(g2, g2 * 0.97, g2 * 0.9))
-	_pond_stones(region, rng, rocks, rock_colors, 7)
-	_multi(root, "Rocks", sphere(1.0, 1.7, 7, 4), _vertex_mat(Color(0.45, 0.47, 0.44), region), rocks, rock_colors)
+	# Деревья, камни и поселение на фоне — CC0-ассеты (AssetDecor).
+	# Процедурные силуэты убраны, чтобы не дублировать пропы.
 
 	var grass: Array = []
 	var grass_colors: Array = []
-	for i in 170:
+	for i in 60:
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var x := side * rng.randf_range(9.0, 19.4)
 		var z := rng.randf_range(-11.2, 11.2)
-		grass.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.6, 1.2)))
-		var shade := rng.randf_range(0.72, 1.08)
-		grass_colors.append(Color(shade * 0.96, shade * 1.18, shade * 0.74))
+		grass.append(_transform(Vector3(x, 0.0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.4, 0.75)))
+		var shade := rng.randf_range(0.30, 0.54)
+		grass_colors.append(Color(shade * 0.80, shade, shade * 0.58))
 	_pond_reeds(region, rng, grass, grass_colors, 12)
 	_multi(root, "Grass", tuft_mesh(), foliage_material(region), grass, grass_colors)
 
-	_ruin_dressing(root, region, rng, 4.6, true)
+	# Каменная отделка площади заменена CC0-камнями (AssetDecor).
 	_camp_atmosphere(root, p, region)
+	AssetDecor.build_hub(root, region, gate_pos)
 
 
 static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator, rune: Color, gate_pos: Vector3, region := "camp") -> void:
@@ -2101,33 +1930,9 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 	add_campfire(root, Vector3.ZERO, "camp")
 	var shrine_pos := Vector3(8.6, 0.0, 3.6)
 	_bb_prop(root, "res://assets_src/models/props/shrine_lantern.bbmodel", shrine_pos, 0.55, 0.9)
-	bb_glow(root, shrine_pos, p["fire"], 1.95, 0.72, 5.0, 0.95)
+	bb_glow(root, shrine_pos, p["fire"], 1.95, 0.72, 5.0, 0.95, "shrine")
 
-	var tents: Array = []
-	var tent_colors: Array = []
-	var tent_spots := [
-		[Vector3(-15.8, 0.0, 7.2), 0.5, Color(0.62, 0.52, 0.39)],
-		[Vector3(15.8, 0.0, 7.2), -0.5, Color(0.56, 0.48, 0.38)],
-		[Vector3(-16.2, 0.0, -5.0), 1.0, Color(0.54, 0.47, 0.37)],
-		[Vector3(16.2, 0.0, -5.4), -1.0, Color(0.50, 0.44, 0.36)],
-	]
-	for t in tent_spots:
-		var tent_pos: Vector3 = t[0]
-		tents.append(_transform(tent_pos, float(t[1]), rng.randf_range(0.9, 1.1)))
-		tent_colors.append(t[2])
-	_multi(root, "Tents", tent_mesh(), cloth_material(region), tents, tent_colors)
-
-	var crates: Array = []
-	var crate_spots := [Vector3(-10.2, 0.0, 7.2), Vector3(-9.4, 0.0, 6.5), Vector3(10.4, 0.0, 6.8), Vector3(11.2, 0.0, 7.6), Vector3(-14.4, 0.0, 6.3)]
-	for pos in crate_spots:
-		crates.append(_transform(pos, rng.randf_range(0.0, TAU), rng.randf_range(0.8, 1.0)))
-	_multi(root, "Crates", crate_mesh(), wood_material(region), crates)
-
-	var barrels: Array = []
-	for pos in [Vector3(-11.8, 0.0, 6.8), Vector3(11.0, 0.0, 8.0), Vector3(-14.2, 0.0, -3.2), Vector3(14.3, 0.0, -3.6)]:
-		barrels.append(_transform(pos, rng.randf_range(0.0, TAU), rng.randf_range(0.85, 1.1)))
-	_multi(root, "Barrels", barrel_mesh(), wood_material(region), barrels)
-
+	# Шатры заменены CC0-домами/рынком (AssetDecor), дубли убраны.
 	# Обелиски с рунами по краям площадки.
 	var obelisks: Array = []
 	var obelisk_colors: Array = []
@@ -2140,11 +1945,6 @@ static func _camp_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 	_multi(root, "Obelisks", obelisk_mesh(), runed_stone_material(region), obelisks, obelisk_colors)
 	_multi(root, "ObeliskRunes", Fx.torus_mesh(1.0), rune_material(rune, 1.0, 0.72), obelisk_rings)
 	_obelisk_energy(root, obelisk_spots, rune, 0.035, 2.20)
-	_add_sacks(root, region, rng, [
-		Vector3(-9.2, 0.0, 7.8), Vector3(-10.0, 0.0, 6.2),
-		Vector3(10.9, 0.0, 7.1), Vector3(11.8, 0.0, 7.9),
-		Vector3(-13.6, 0.0, 5.6), Vector3(14.0, 0.0, -2.6),
-	])
 
 	# Фонари: свет только у ворот (второй OmniLight3D сцены).
 	add_lantern(root, gate_pos + Vector3(-3.2, 0.0, 0.7), p["fire"], true)
@@ -2223,17 +2023,6 @@ static func _ruins_layout(root: Node3D, p: Dictionary, rng: RandomNumberGenerato
 		column_colors.append(Color(g, g, g * 1.02))
 	_multi(root, "BrokenColumns", column_mesh(), _vertex_mat(Color(0.46, 0.47, 0.5), region, "stone", 0.36, 0.22), columns, column_colors)
 
-	var drums: Array = []
-	for i in 7:
-		var sx := 1.0 if rng.randf() < 0.5 else -1.0
-		var sz := 1.0 if rng.randf() < 0.5 else -1.0
-		var pos := Vector3(sx * rng.randf_range(7.0, 17.0), 0.4, sz * rng.randf_range(5.5, 10.5))
-		if _near_pond(region, pos, 1.2):
-			continue
-		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.BACK, PI * 0.5)
-		drums.append(Transform3D(basis.scaled(Vector3(0.9, 0.9, 0.9)), pos))
-	_multi(root, "FallenDrums", drum_mesh(), stone, drums)
-
 	var obelisks: Array = []
 	var obelisk_colors: Array = []
 	var obelisk_rings: Array = []
@@ -2274,8 +2063,7 @@ static func add_campfire(parent: Node3D, pos: Vector3, region := "camp") -> Node
 		var basis := Basis(Vector3.UP, ang) * Basis(Vector3.BACK, deg_to_rad(64.0))
 		logs.append(Transform3D(basis, Vector3(cos(ang) * 0.28, 0.22, sin(ang) * 0.28)))
 	_multi(root, "Logs", cylinder(0.11, 0.13, 1.05, 6), wood_material(region), logs)
-	# Кованый треножник с котелком: 1 draw call, без источника света.
-	_mesh_node(root, "Tripod", tripod_mesh(), metal_material(region), Vector3.ZERO)
+	# Треножник убран: у костра теперь ассетные бочки/ящики/брёвна (AssetDecor).
 
 	var fire: Color = Color(1.0, 0.56, 0.20) if region == "camp" else p["fire"]
 	var flicker := PropFlicker.new()
@@ -2302,6 +2090,8 @@ static func add_campfire(parent: Node3D, pos: Vector3, region := "camp") -> Node
 	light.shadow_enabled = false
 	light.position = Vector3(0.0, 1.0, 0.0)
 	root.add_child(light)
+	LightCookies.apply_projector(light, "campfire")
+	LightCookies.add_ground_cookie(root, Vector3.ZERO, 5.2, "campfire", fire, 0.50)
 	flicker.light = light
 	flicker.base_energy = 2.0
 
@@ -2348,7 +2138,7 @@ static func add_torch(parent: Node3D, pos: Vector3, color: Color, with_light := 
 
 ## Тёплое свечение для Blockbench-пропов: аддитивный билборд + OmniLight,
 ## которые мягко мерцают через PropFlicker. height — высота огня/ядра над pos.
-static func bb_glow(parent: Node3D, pos: Vector3, color: Color, height := 1.0, size := 0.65, light_range := 5.0, energy := 1.1) -> Node3D:
+static func bb_glow(parent: Node3D, pos: Vector3, color: Color, height := 1.0, size := 0.65, light_range := 5.0, energy := 1.1, cookie := "") -> Node3D:
 	var root := Node3D.new()
 	root.name = "BBGlow"
 	parent.add_child(root)
@@ -2382,6 +2172,9 @@ static func bb_glow(parent: Node3D, pos: Vector3, color: Color, height := 1.0, s
 	light.shadow_enabled = false
 	light.position.y = height
 	root.add_child(light)
+	if cookie != "":
+		LightCookies.apply_projector(light, cookie)
+		LightCookies.add_ground_cookie(root, Vector3.ZERO, light_range * 0.52, cookie, color, 0.36)
 
 	var flicker := PropFlicker.new()
 	flicker.light = light
@@ -2425,6 +2218,8 @@ static func add_lantern(parent: Node3D, pos: Vector3, color: Color, with_light :
 		light.shadow_enabled = false
 		light.position = Vector3(0.48, 2.25, 0.0)
 		root.add_child(light)
+		LightCookies.apply_projector(light, "lantern")
+		LightCookies.add_ground_cookie(root, Vector3(0.48, 0.0, 0.0), 2.6, "lantern", color, 0.38)
 	return root
 
 

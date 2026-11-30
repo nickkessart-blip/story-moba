@@ -61,11 +61,11 @@ func _ready() -> void:
 	spacer.custom_minimum_size = Vector2(0, 4)
 	box.add_child(spacer)
 
-	box.add_child(_button("Продолжить", _resume, true))
-	box.add_child(_button("В лагерь", _to_hub))
-	box.add_child(_button("В меню", _to_menu))
-	box.add_child(_button("Настройки", _open_settings))
-	box.add_child(_button("Выход", func() -> void: get_tree().quit()))
+	box.add_child(_button("Продолжить", _resume, true, "ui_resume.png"))
+	box.add_child(_button("В лагерь", _to_hub, false, "ui_hub.png"))
+	box.add_child(_button("В меню", _to_menu, false, "ui_menu.png"))
+	box.add_child(_button("Настройки", _open_settings, false, "ui_settings.png"))
+	box.add_child(_button("Выход", func() -> void: get_tree().quit(), false, "ui_quit.png"))
 
 	var hint := Label.new()
 	hint.text = "Esc — продолжить"
@@ -75,11 +75,15 @@ func _ready() -> void:
 	box.add_child(hint)
 
 
-func _button(text: String, action: Callable, primary := false) -> Button:
+func _button(text: String, action: Callable, primary := false, icon := "") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 42)
 	b.add_theme_font_size_override("font_size", 18)
+	if icon != "":
+		b.icon = UiStyle.icon(icon)
+		b.add_theme_constant_override("icon_max_width", 20)
+		b.add_theme_constant_override("h_separation", 8)
 	UiStyle.apply_button(b, primary)
 	b.pressed.connect(func() -> void: Sfx.play("click"))
 	b.pressed.connect(action)

@@ -13,6 +13,9 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform float tex_scale = 0.2;
 uniform vec2 uv_tiles = vec2(1.0);
 uniform float texture_strength = 1.0;
+// Листва из CC0-паков лежит на карточках: без отсечки видны квадраты.
+uniform bool use_alpha_cut = false;
+uniform float alpha_cut = 0.35;
 uniform vec3 light_dir = vec3(-0.45, 0.85, 0.40);
 uniform vec3 light_color : source_color = vec3(1.0, 0.93, 0.78);
 uniform vec3 shadow_color : source_color = vec3(0.30, 0.37, 0.46);
@@ -46,6 +49,7 @@ void fragment() {
 		n = -n;
 	}
 	vec3 base = vec3(1.0);
+	float tex_alpha = 1.0;
 	if (use_texture) {
 		if (triplanar) {
 			vec3 blend = pow(abs(n), vec3(4.0));
@@ -56,9 +60,14 @@ void fragment() {
 			vec3 pz = texture(albedo_tex, tp.xy * tex_scale).rgb;
 			base = px * blend.x + py * blend.y + pz * blend.z;
 		} else {
-			base = texture(albedo_tex, UV * uv_tiles).rgb;
+			vec4 tex = texture(albedo_tex, UV * uv_tiles);
+			base = tex.rgb;
+			tex_alpha = tex.a;
 		}
 		base = mix(vec3(1.0), base, texture_strength);
+	}
+	if (use_alpha_cut && tex_alpha < alpha_cut) {
+		discard;
 	}
 	if (use_vertex_color) {
 		base *= v_color.rgb;

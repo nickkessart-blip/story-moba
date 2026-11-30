@@ -62,6 +62,12 @@ static func texture(file_name: String) -> Texture2D:
 	return tex
 
 
+## Системные иконки Kenney (CC0), выкрашенные в белый и тонируемые через modulate.
+## Файлы лежат в assets/ui/kenney; путь кэшируется вместе с остальными текстурами.
+static func icon(file_name: String) -> Texture2D:
+	return texture("kenney/" + file_name)
+
+
 static func title_font_size() -> int:
 	return 30
 

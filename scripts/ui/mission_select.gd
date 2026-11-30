@@ -5,6 +5,11 @@ extends CanvasLayer
 
 signal closed
 
+## true — выбор миссии сразу запускает main.tscn (хаб/карта, QA MISSIONS=1).
+var launch_on_select := false
+## true — не сбрасывать continue_from_save (запуск из хаба после «Продолжить»).
+var preserve_continue := false
+
 const KEYART := "res://assets/ui/menu_keyart.jpg"
 
 var _grid: GridContainer
@@ -174,6 +179,14 @@ func _card_style(selected: bool, hover: bool) -> StyleBox:
 
 func _select(id: String) -> void:
 	Game.selected_mission_id = id
+	if launch_on_select:
+		if not preserve_continue:
+			Game.continue_from_save = false
+		Game.new_game_intro = false
+		Game.after_tutorial = false
+		closed.emit()
+		get_tree().change_scene_to_file("res://main.tscn")
+		return
 	closed.emit()
 	queue_free()
 

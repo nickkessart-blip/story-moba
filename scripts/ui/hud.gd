@@ -564,7 +564,12 @@ func _show_summary(winner_team: int) -> void:
 	elif _best_before > 0.0:
 		lines.append("Лучшее время: %d с" % int(_best_before))
 	_summary_stats.text = "\n".join(lines)
-	_summary_hint.text = "Enter — в лагерь · Esc — пауза" if Game.net_mode == "solo" else "Enter — выйти в меню"
+	if Game.net_mode != "solo":
+		_summary_hint.text = "Enter — выйти в меню"
+	elif Game.after_tutorial:
+		_summary_hint.text = "Обучение пройдено · Enter — в лагерь"
+	else:
+		_summary_hint.text = "Enter — в лагерь · Esc — пауза"
 	_summary.modulate.a = 0.0
 	var tw := create_tween()
 	tw.tween_property(_summary, "modulate:a", 1.0, 0.28)

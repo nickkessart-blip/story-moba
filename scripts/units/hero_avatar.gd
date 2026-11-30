@@ -15,6 +15,13 @@ const TEX := "res://assets_src/textures/heroes/"
 
 const KENTA_SKIN := preload("res://assets_src/textures/heroes/kenta_skin.png")
 const FEMALE_SKIN := preload("res://assets_src/textures/heroes/female_skin.png")
+const EYE_PATH := "res://assets_src/textures/heroes/eye_brown.png"
+const BASE_F := "res://assets_src/thirdparty/quaternius/base/Superhero_Female_FullBody.gltf"
+const BASE_M := "res://assets_src/thirdparty/quaternius/base/Superhero_Male_FullBody.gltf"
+const HAIR_BUNS := "res://assets_src/thirdparty/quaternius/base/Hair_Buns.gltf"
+const HAIR_LONG := "res://assets_src/thirdparty/quaternius/base/Hair_Long.gltf"
+const HAIR_BEARD := "res://assets_src/thirdparty/quaternius/base/Hair_Beard.gltf"
+const HEAD_CROP := ["Head", "neck_01"]
 
 const SWORD_E := "res://assets_src/thirdparty/kaykit/weapons/sword_E.gltf"
 const SWORD_B := "res://assets_src/thirdparty/kaykit/weapons/sword_B.gltf"
@@ -38,64 +45,75 @@ const CONFIGS := {
 		"parts": [
 			{"file": RANGER_M, "meshes": RANGER_PARTS},
 			{"file": PEASANT_M, "meshes": ["Male_Peasant_Feet"]},
+			{"file": BASE_M, "meshes": ["SuperHero_Male", "Eyebrows", "Eyes"], "crop": HEAD_CROP},
 		],
 		"atlases": {"MI_Ranger": TEX + "kenta_ranger_atlas.png", "MI_Peasant": TEX + "kenta_peasant_atlas.png"},
 		"skin": KENTA_SKIN,
-		"weapon": SWORD_E, "weapon_scale": 0.30, "weapon_rot": Vector3(90, 0, 0),
+		"weapon": SWORD_E, "weapon_scale": 0.30, "weapon_rot": Vector3(90, 0, 0), "weapon_pos": Vector3(0, 0.08, 0),
 		"attack": "Sword_Attack",
-		"scarf": Color(0.34, 0.22, 0.55), "eyes": true, "mask": "hood",
+		"scarf": Color(0.34, 0.22, 0.55), "eyes": true, "mask": "cloth",
+		"hair": Color(0.10, 0.10, 0.12),
 		"scale": 0.97,
 	},
 	"ten": {
 		"parts": [
 			{"file": RANGER_M, "meshes": RANGER_PARTS},
 			{"file": PEASANT_M, "meshes": ["Male_Peasant_Feet"]},
+			{"file": BASE_M, "meshes": ["SuperHero_Male", "Eyebrows", "Eyes"], "crop": HEAD_CROP},
 		],
 		"atlases": {"MI_Ranger": TEX + "ten_ranger_atlas.png", "MI_Peasant": TEX + "ten_peasant_atlas.png"},
 		"skin": KENTA_SKIN,
-		"weapon": SWORD_B, "weapon_scale": 0.45, "weapon_rot": Vector3(90, 0, 0),
+		"weapon": SWORD_B, "weapon_scale": 0.45, "weapon_rot": Vector3(90, 0, 0), "weapon_pos": Vector3(0, 0.08, 0),
 		"attack": "Sword_Attack",
-		"scarf": Color(0.24, 0.10, 0.16), "eyes": true, "mask": "hood",
+		"scarf": Color(0.24, 0.10, 0.16), "eyes": true, "mask": "cloth",
 		"eye_color": Color(1.0, 0.28, 0.22),
+		"hair": Color(0.08, 0.06, 0.10),
 		"tint": Color(0.78, 0.76, 0.95),
 		"scale": 0.97,
 	},
 	"rin": {
 		"parts": [
 			{"file": PEASANT_F, "meshes": PEASANT_F_PARTS},
-			{"file": "res://assets_src/thirdparty/quaternius/outfits/Female_Ranger.gltf", "meshes": HOOD_F},
+			{"file": BASE_F, "meshes": ["Superhero_Female", "Eyebrows", "Eyes"], "crop": HEAD_CROP},
+			{"file": HAIR_BUNS, "meshes": ["Hair_Buns"]},
 		],
-		"atlases": {"MI_Peasant": TEX + "rin_peasant_atlas.png", "MI_Ranger": TEX + "rin_ranger_atlas.png"},
+		"atlases": {"MI_Peasant": TEX + "rin_peasant_atlas.png"},
 		"skin": FEMALE_SKIN,
-		"weapon": BOW, "weapon_scale": 0.55, "weapon_rot": Vector3(0, 0, 90), "weapon_pos": Vector3(0, 0, 0.16),
+		"weapon": BOW, "weapon_scale": 0.55, "weapon_rot": Vector3(0, 0, 90), "weapon_pos": Vector3(0, 0.08, 0.16),
 		"attack": "Spell_Simple_Shoot",
-		"scarf": Color(0.55, 0.12, 0.12), "eyes": false, "mask": "none",
-		"tint": Color(1.0, 0.74, 0.74),
+		"scarf": Color(0.55, 0.12, 0.12), "eyes": false, "mask": "cloth",
+		"hair": Color(0.55, 0.15, 0.10),
+		"tint": Color(1.0, 0.80, 0.80),
 		"scale": 0.97,
 	},
 	"mira": {
 		"parts": [
 			{"file": PEASANT_F, "meshes": PEASANT_F_PARTS},
-			{"file": "res://assets_src/thirdparty/quaternius/outfits/Female_Ranger.gltf", "meshes": HOOD_F},
+			{"file": BASE_F, "meshes": ["Superhero_Female", "Eyebrows", "Eyes"], "crop": HEAD_CROP},
+			{"file": HAIR_LONG, "meshes": ["Hair_Long"]},
 		],
-		"atlases": {"MI_Peasant": TEX + "mira_peasant_atlas.png", "MI_Ranger": TEX + "mira_ranger_atlas.png"},
+		"atlases": {"MI_Peasant": TEX + "mira_peasant_atlas.png"},
 		"skin": FEMALE_SKIN,
-		"weapon": STAFF, "weapon_scale": 0.60, "weapon_rot": Vector3(0, 0, 0), "weapon_pos": Vector3(0, 0, 0.14),
+		"weapon": STAFF, "weapon_scale": 0.60, "weapon_rot": Vector3(0, 0, 0), "weapon_pos": Vector3(0, 0.08, 0.14),
 		"attack": "Spell_Simple_Shoot",
-		"scarf": Color(0.62, 0.58, 0.72), "eyes": false, "mask": "none",
-		"tint": Color(1.12, 1.06, 1.02),
+		"scarf": Color(0.62, 0.58, 0.72), "eyes": false, "mask": "cloth",
+		"hair": Color(0.82, 0.80, 0.72),
+		"tint": Color(1.08, 1.04, 1.02),
 		"scale": 0.97,
 	},
 	"grom": {
 		"parts": [
 			{"file": PEASANT_M, "meshes": PEASANT_M_PARTS},
-			{"file": RANGER_M, "meshes": HOOD_M},
+			{"file": RANGER_M, "meshes": ["Male_Ranger_Acc_Pauldron"]},
+			{"file": BASE_M, "meshes": ["SuperHero_Male", "Eyebrows", "Eyes"], "crop": HEAD_CROP},
+			{"file": HAIR_BEARD, "meshes": ["Hair_Beard"]},
 		],
 		"atlases": {"MI_Peasant": TEX + "grom_peasant_atlas.png", "MI_Ranger": TEX + "grom_ranger_atlas.png"},
 		"skin": KENTA_SKIN,
-		"weapon": HAMMER, "weapon_scale": 0.50, "weapon_rot": Vector3(90, 0, 0), "weapon_pos": Vector3(0, 0, 0.06),
+		"weapon": HAMMER, "weapon_scale": 0.45, "weapon_rot": Vector3(0, 0, 0), "weapon_pos": Vector3(0.04, 0.05, 0.06),
 		"attack": "Sword_Attack",
 		"scarf": Color(0.30, 0.18, 0.12), "eyes": false, "mask": "none",
+		"hair": Color(0.26, 0.18, 0.12),
 		"tint": Color(0.90, 0.92, 0.95),
 		"scale": 1.05,
 	},
@@ -119,6 +137,9 @@ var _oneshot_left := 0.0
 var _attack_was := false
 var _sway := 0.0
 var _scarf: MeshInstance3D
+var _mask_root: Node3D
+var _head_idx := -1
+var _face_offset := Vector3(0.0, 0.055, 0.13)
 
 
 func build(hero_id: String) -> bool:
@@ -175,7 +196,7 @@ func build(hero_id: String) -> bool:
 			for mesh_name in part["meshes"]:
 				var mi := _find_mesh(root, String(mesh_name))
 				if mi != null:
-					_accumulate(groups, mi)
+					_accumulate(groups, mi, part.get("crop", []))
 			if root != model:
 				root.queue_free()
 		group_names = groups.keys()
@@ -263,13 +284,20 @@ func _new_group() -> Dictionary:
 	}
 
 
-func _accumulate(groups: Dictionary, mi: MeshInstance3D) -> void:
+func _accumulate(groups: Dictionary, mi: MeshInstance3D, crop_bones: Array = []) -> void:
 	var mesh := mi.mesh
 	if mesh == null:
 		return
 	var xf := mi.transform
 	var basis := xf.basis
 	var nrm_basis := basis.inverse().transposed()
+	var sk := mi.get_parent() as Skeleton3D
+	var allowed := {}
+	if not crop_bones.is_empty() and sk != null:
+		for bn in crop_bones:
+			var bi := sk.find_bone(String(bn))
+			if bi >= 0:
+				allowed[bi] = true
 	for s in mesh.get_surface_count():
 		var arrays := mesh.surface_get_arrays(s)
 		if arrays.is_empty():
@@ -281,51 +309,88 @@ func _accumulate(groups: Dictionary, mi: MeshInstance3D) -> void:
 		if not groups.has(key):
 			groups[key] = _new_group()
 		var g: Dictionary = groups[key]
-		var base: int = g["verts"].size()
-		var normals = arrays[Mesh.ARRAY_NORMAL]
-		var tangents = arrays[Mesh.ARRAY_TANGENT]
-		var uvs = arrays[Mesh.ARRAY_TEX_UV]
-		var uv2s = arrays[Mesh.ARRAY_TEX_UV2]
-		var colors = arrays[Mesh.ARRAY_COLOR]
 		var bones = arrays[Mesh.ARRAY_BONES]
 		var weights = arrays[Mesh.ARRAY_WEIGHTS]
-		for i in verts.size():
-			g["verts"].append(basis * verts[i] + xf.origin)
-			if normals is PackedVector3Array and i < normals.size():
-				g["normals"].append((nrm_basis * normals[i]).normalized())
-			else:
-				g["normals"].append(Vector3.UP)
-			if tangents is PackedFloat32Array and i * 4 + 3 < tangents.size():
-				var t := Vector3(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2])
-				g["tangents"].append_array([t.x, t.y, t.z, tangents[i * 4 + 3]])
-			else:
-				g["tangents"].append_array([1.0, 0.0, 0.0, 1.0])
-			if uvs is PackedVector2Array and i < uvs.size():
-				g["uvs"].append(uvs[i])
-			else:
-				g["uvs"].append(Vector2.ZERO)
-			if uv2s is PackedVector2Array and i < uv2s.size():
-				g["uv2s"].append(uv2s[i])
-			else:
-				g["uv2s"].append(Vector2.ZERO)
-			if colors is PackedColorArray and i < colors.size():
-				g["colors"].append(colors[i])
-			else:
-				g["colors"].append(Color.WHITE)
-			if bones is PackedInt32Array and i * 4 + 3 < bones.size() and \
-					weights is PackedFloat32Array and i * 4 + 3 < weights.size():
-				g["bones"].append_array([bones[i * 4], bones[i * 4 + 1], bones[i * 4 + 2], bones[i * 4 + 3]])
-				g["weights"].append_array([weights[i * 4], weights[i * 4 + 1], weights[i * 4 + 2], weights[i * 4 + 3]])
-			else:
-				g["bones"].append_array([0, 0, 0, 0])
-				g["weights"].append_array([1.0, 0.0, 0.0, 0.0])
 		var idx = arrays[Mesh.ARRAY_INDEX]
-		if idx is PackedInt32Array and not idx.is_empty():
-			for v in idx:
-				g["indices"].append(int(v) + base)
-		else:
+		if allowed.is_empty():
+			var base: int = g["verts"].size()
 			for i in verts.size():
-				g["indices"].append(base + i)
+				_append_one(g, arrays, i, xf, basis, nrm_basis)
+			if idx is PackedInt32Array and not idx.is_empty():
+				for v in idx:
+					g["indices"].append(int(v) + base)
+			else:
+				for i in verts.size():
+					g["indices"].append(base + i)
+			continue
+		# crop by dominant bone (head/neck only)
+		var dom := PackedInt32Array()
+		dom.resize(verts.size())
+		dom.fill(-1)
+		if bones is PackedInt32Array and weights is PackedFloat32Array:
+			for i in verts.size():
+				var best := -1
+				var bw := -1.0
+				for k in 4:
+					var oi: int = i * 4 + k
+					if oi < bones.size() and oi < weights.size() and weights[oi] > bw:
+						bw = weights[oi]
+						best = bones[oi]
+				dom[i] = best
+		var remap := {}
+		var count: int = idx.size() if idx is PackedInt32Array and not idx.is_empty() else verts.size()
+		for t in range(0, count - 2, 3):
+			var a := int(idx[t]) if idx is PackedInt32Array and not idx.is_empty() else t
+			var b := int(idx[t + 1]) if idx is PackedInt32Array and not idx.is_empty() else t + 1
+			var c := int(idx[t + 2]) if idx is PackedInt32Array and not idx.is_empty() else t + 2
+			if not allowed.has(dom[a]) or not allowed.has(dom[b]) or not allowed.has(dom[c]):
+				continue
+			for old in [a, b, c]:
+				if not remap.has(old):
+					remap[old] = _append_one(g, arrays, old, xf, basis, nrm_basis)
+				g["indices"].append(int(remap[old]))
+
+
+func _append_one(g: Dictionary, arrays: Array, i: int, xf: Transform3D, basis: Basis, nrm_basis: Basis) -> int:
+	var verts = arrays[Mesh.ARRAY_VERTEX]
+	var ni: int = g["verts"].size()
+	g["verts"].append(basis * verts[i] + xf.origin)
+	var normals = arrays[Mesh.ARRAY_NORMAL]
+	if normals is PackedVector3Array and i < normals.size():
+		g["normals"].append((nrm_basis * normals[i]).normalized())
+	else:
+		g["normals"].append(Vector3.UP)
+	var tangents = arrays[Mesh.ARRAY_TANGENT]
+	if tangents is PackedFloat32Array and i * 4 + 3 < tangents.size():
+		var t := Vector3(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2])
+		g["tangents"].append_array([t.x, t.y, t.z, tangents[i * 4 + 3]])
+	else:
+		g["tangents"].append_array([1.0, 0.0, 0.0, 1.0])
+	var uvs = arrays[Mesh.ARRAY_TEX_UV]
+	if uvs is PackedVector2Array and i < uvs.size():
+		g["uvs"].append(uvs[i])
+	else:
+		g["uvs"].append(Vector2.ZERO)
+	var uv2s = arrays[Mesh.ARRAY_TEX_UV2]
+	if uv2s is PackedVector2Array and i < uv2s.size():
+		g["uv2s"].append(uv2s[i])
+	else:
+		g["uv2s"].append(Vector2.ZERO)
+	var colors = arrays[Mesh.ARRAY_COLOR]
+	if colors is PackedColorArray and i < colors.size():
+		g["colors"].append(colors[i])
+	else:
+		g["colors"].append(Color.WHITE)
+	var bones = arrays[Mesh.ARRAY_BONES]
+	var weights = arrays[Mesh.ARRAY_WEIGHTS]
+	if bones is PackedInt32Array and i * 4 + 3 < bones.size() and \
+			weights is PackedFloat32Array and i * 4 + 3 < weights.size():
+		g["bones"].append_array([bones[i * 4], bones[i * 4 + 1], bones[i * 4 + 2], bones[i * 4 + 3]])
+		g["weights"].append_array([weights[i * 4], weights[i * 4 + 1], weights[i * 4 + 2], weights[i * 4 + 3]])
+	else:
+		g["bones"].append_array([0, 0, 0, 0])
+		g["weights"].append_array([1.0, 0.0, 0.0, 0.0])
+	return ni
 
 
 func _add_group_surface(am: ArrayMesh, g: Dictionary) -> void:
@@ -347,29 +412,42 @@ func _material_name(mat: Material, mi: MeshInstance3D) -> String:
 	if mat is BaseMaterial3D:
 		var n := String((mat as BaseMaterial3D).resource_name)
 		if n != "":
+			if n.contains("Regular") or n.contains("Superhero") or n.contains("SuperHero"):
+				return "SKIN"
 			return n
 	return mi.name
 
 
 func _make_material(mat_name: String) -> ShaderMaterial:
 	var tex: Texture2D = null
-	if mat_name.contains("Regular") or mat_name.contains("Skin"):
+	var tint: Color = cfg.get("tint", Color(0.86, 0.88, 0.92))
+	var solid := false
+	if mat_name.contains("Eye") and not mat_name.contains("Eyebrow"):
+		tex = load(EYE_PATH)
+		tint = Color.WHITE
+	elif mat_name.contains("Hair") or mat_name.contains("Eyebrow"):
+		solid = true
+		tint = cfg.get("hair", Color(0.12, 0.10, 0.10))
+	elif mat_name.contains("Skin") or mat_name == "SKIN":
 		tex = cfg.get("skin", KENTA_SKIN)
 	else:
 		var atlases: Dictionary = cfg.get("atlases", {})
 		var path := String(atlases.get(mat_name, ""))
 		if path != "":
 			tex = load(path)
-	var tint: Color = cfg.get("tint", Color(0.86, 0.88, 0.92))
 	var base := Cel.material("paint", tint, 1.0, 1.0, true, 3.0, 0.18, false)
 	var m := base.duplicate() as ShaderMaterial
 	m.resource_name = mat_name
-	m.set_shader_parameter("use_texture", tex != null)
+	m.set_shader_parameter("use_texture", tex != null and not solid)
 	if tex != null:
 		m.set_shader_parameter("albedo_tex", tex)
 	m.set_shader_parameter("texture_strength", 0.92)
 	m.set_shader_parameter("rim_color", Color(0.55, 0.62, 0.95))
 	m.set_shader_parameter("rim_strength", 0.32)
+	if mat_name.contains("Eye"):
+		return m
+	if not (mat_name.contains("Ranger") or mat_name.contains("Peasant")):
+		return m
 	var outlined := Cel.outlined(m, Color(0.015, 0.022, 0.040), 0.013)
 	outlined.resource_name = mat_name
 	return outlined
@@ -411,6 +489,7 @@ func _process(delta: float) -> void:
 			global_rotation_degrees, global_position])
 
 	_tick_scarf(delta)
+	_tick_face()
 	_tick_oneshot(delta)
 
 	if unit._attack_active and not _attack_was:
@@ -585,24 +664,22 @@ func _build_mask(hero_id: String) -> void:
 	if skeleton == null:
 		return
 	var mask_kind := String(cfg.get("mask", "none"))
-	if mask_kind == "none":
+	if mask_kind == "none" and not bool(cfg.get("eyes", false)):
 		return
 	var idx := skeleton.find_bone("Head")
 	if idx < 0:
 		idx = skeleton.find_bone("head")
 	if idx < 0:
 		return
-	var attach := BoneAttachment3D.new()
-	attach.name = "MaskBone"
-	attach.bone_name = skeleton.get_bone_name(idx)
-	skeleton.add_child(attach)
-	var rest := skeleton.get_bone_global_rest(idx)
-	attach.transform = rest.affine_inverse() * Transform3D(Basis(), Vector3(0.0, 1.64, 0.085))
+	_head_idx = idx
+	_face_offset = Vector3(0.0, 0.04, 0.105 if mask_kind == "cloth" else 0.09)
+	_mask_root = Node3D.new()
+	_mask_root.name = "MaskRoot"
+	add_child(_mask_root)
 	if mask_kind == "cloth":
-		attach.transform = rest.affine_inverse() * Transform3D(Basis(), Vector3(0.0, 1.58, 0.075))
 		var cloth := MeshInstance3D.new()
 		var quad := QuadMesh.new()
-		quad.size = Vector2(0.19, 0.11)
+		quad.size = Vector2(0.15, 0.07)
 		cloth.mesh = quad
 		var cm := StandardMaterial3D.new()
 		cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -611,7 +688,8 @@ func _build_mask(hero_id: String) -> void:
 		cloth.material_override = cm
 		cloth.set_meta("keep_mat", true)
 		cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		attach.add_child(cloth)
+		cloth.position = Vector3(0.0, -0.005, 0.0)
+		_mask_root.add_child(cloth)
 	if bool(cfg.get("eyes", false)):
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -623,11 +701,19 @@ func _build_mask(hero_id: String) -> void:
 			quad.size = Vector2(0.044, 0.012)
 			q.mesh = quad
 			q.material_override = mat
-			q.position = Vector3(-0.046 if i == 0 else 0.046, 0.0, 0.002)
+			q.position = Vector3(-0.043 if i == 0 else 0.043, 0.06, 0.015)
 			q.rotation_degrees.z = -9.0 if i == 0 else 9.0
 			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			q.set_meta("keep_mat", true)
-			attach.add_child(q)
+			_mask_root.add_child(q)
+	_tick_face()
+
+
+func _tick_face() -> void:
+	if _mask_root == null or skeleton == null or _head_idx < 0:
+		return
+	var bone := skeleton.get_bone_global_pose(_head_idx)
+	_mask_root.global_transform = skeleton.global_transform * bone * Transform3D(Basis(), _face_offset)
 
 
 # ---------------------------------------------------------------- utils

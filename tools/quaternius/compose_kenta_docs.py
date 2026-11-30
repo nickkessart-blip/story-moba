@@ -1,4 +1,4 @@
-"""Compose CC0 hero screenshots for docs (final)."""
+﻿"""Compose CC0 hero screenshots for docs (final)."""
 from PIL import Image, ImageDraw
 import os
 
@@ -6,7 +6,7 @@ T = r'C:\Users\user\AppData\Local\Temp'
 out = r'docs/models'
 os.makedirs(os.path.join(out, 'compare'), exist_ok=True)
 
-kenta = os.path.join(T, 'av6_kenta')
+kenta = os.path.join(T, 'finali_kenta')
 Image.open(os.path.join(kenta, 'kenta_hero.png')).save(os.path.join(out, 'kenta_cc0_hero.png'))
 Image.open(os.path.join(T, 'final_kenta.png')).save(os.path.join(out, 'kenta_cc0_game.png'))
 
@@ -37,8 +37,8 @@ d.text((8, 10), 'before: parts + Node3D rig', fill=(220, 180, 150))
 d.text((p.width + 38, 10), 'after: CC0 skinned, 19k tri / 3 draws', fill=(160, 220, 180))
 cmp.save(os.path.join(out, 'compare', 'kenta_cc0_vs_pilot.png'))
 
-roster = [('kenta', 'KENTA', 'av6_kenta'), ('rin', 'RIN', 'av7_rin'), ('mira', 'MIRA', 'av7_mira'),
-          ('grom', 'GROM', 'av8_grom'), ('ten', 'TEN', 'av8_ten')]
+roster = [('kenta', 'KENTA', 'finali_kenta'), ('rin', 'RIN', 'finali_rin'), ('mira', 'MIRA', 'finali_mira'),
+          ('grom', 'GROM', 'finali_grom'), ('ten', 'TEN', 'finali_ten')]
 cw, chh = 300, 520
 img = Image.new('RGB', (cw * 5, chh + 34), (20, 22, 26))
 d = ImageDraw.Draw(img)

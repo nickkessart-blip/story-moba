@@ -7,7 +7,11 @@ var state: State = State.PREP
 var match_time := 0.0
 var winner_team := -1
 var continue_from_save := false
-var selected_hero_id := "atlas"
+## Игрок только что начал новую игру и проходит вводное обучение.
+var new_game_intro := false
+## Обучение завершено: следующие экраны ведут в хаб, а не в меню.
+var after_tutorial := false
+var selected_hero_id := "kenta"
 var selected_mission_id := "prologue"
 var net_mode := "solo"
 var net_seed := 1
@@ -16,7 +20,7 @@ var choice_pending := false
 var modifier: Dictionary = {}
 var skin_index := 0
 var quest_mission := ""
-var host_hero := "atlas"
+var host_hero := "kenta"
 var client_hero := "rin"
 var rng := RandomNumberGenerator.new()
 

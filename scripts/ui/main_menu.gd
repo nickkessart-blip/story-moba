@@ -47,7 +47,7 @@ func _ready() -> void:
 	_build_title(box)
 
 	var sub := Label.new()
-	sub.text = "Пролог: прорыв"
+	sub.text = "Лагерь, разломы и путь героя"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 15)
 	UiStyle.apply_label(sub, "cool")
@@ -57,33 +57,8 @@ func _ready() -> void:
 	gap.custom_minimum_size = Vector2(0, 10)
 	box.add_child(gap)
 
-	var hero_button := _button("Герой: %s" % Catalog.hero_by_id(Game.selected_hero_id).display_name)
-	hero_button.pressed.connect(_cycle_hero.bind(hero_button))
-	box.add_child(hero_button)
-
-	var mission_button := _button("Миссия: %s" % Catalog.mission_title(Game.selected_mission_id))
-	mission_button.pressed.connect(_open_missions.bind(mission_button))
-	box.add_child(mission_button)
-
-	var hub_button := _button("Лагерь")
-	hub_button.pressed.connect(_on_hub)
-	box.add_child(hub_button)
-
-	var host_button := _button("Кооп: хост")
-	host_button.pressed.connect(_on_coop_host)
-	box.add_child(host_button)
-
-	var join_button := _button("Кооп: подключиться")
-	join_button.pressed.connect(_on_coop_join)
-	box.add_child(join_button)
-
-	var settings_button := _button("Настройки")
-	settings_button.pressed.connect(_on_settings)
-	box.add_child(settings_button)
-
-	if OS.get_environment("MISSIONS") == "1":
-		_open_missions(mission_button)
-
+	# Главное меню строго из пяти пунктов. Герой, миссии, магазин и кооп —
+	# внутри хаба; сюда они не дублируются.
 	var cont := _button("Продолжить")
 	cont.disabled = not SaveGame.has_save()
 	cont.pressed.connect(_on_continue)
@@ -93,15 +68,20 @@ func _ready() -> void:
 	new_game.pressed.connect(_on_new_game)
 	box.add_child(new_game)
 
+	var settings_button := _button("Настройки")
+	settings_button.pressed.connect(_on_settings)
+	box.add_child(settings_button)
+
+	var credits_button := _button("Авторы")
+	credits_button.pressed.connect(_on_credits)
+	box.add_child(credits_button)
+
 	var quit := _button("Выход")
-	quit.add_theme_font_size_override("font_size", 12)
-	quit.custom_minimum_size = Vector2(0, 28)
-	quit.modulate = Color(1, 1, 1, 0.7)
 	quit.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(quit)
 
 	var hint := Label.new()
-	hint.text = "ПКМ — идти · ЛКМ — цель · QWER — скиллы · F3 — FPS"
+	hint.text = "Продолжить — в лагерь · Новая игра — обучение"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(360, 32)
@@ -114,6 +94,12 @@ func _ready() -> void:
 		_capture(capture)
 	if OS.get_environment("SHOW_UI") == "settings":
 		_on_settings.call_deferred()
+	elif OS.get_environment("SHOW_UI") == "credits":
+		_on_credits.call_deferred()
+	if OS.get_environment("MISSIONS") == "1":
+		_open_missions.call_deferred()
+	if OS.get_environment("CONTINUE") == "1" and SaveGame.has_save():
+		_on_continue.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -442,48 +428,32 @@ func _animate_button(b: Button, hover: bool) -> void:
 # --- ЛОГИКА МЕНЮ -------------------------------------------------------------
 
 func _on_continue() -> void:
+	if not SaveGame.has_save():
+		return
 	Net.leave()
-	Game.continue_from_save = true
-	get_tree().change_scene_to_file("res://main.tscn")
-
-
-func _cycle_hero(button: Button) -> void:
-	var ids := Catalog.hero_list()
-	var index := ids.find(Game.selected_hero_id)
-	index = (index + 1) % ids.size()
-	Game.selected_hero_id = ids[index]
-	Game.skin_index = Progress.skin_index(Game.selected_hero_id)
-	button.text = "Герой: %s" % Catalog.hero_by_id(Game.selected_hero_id).display_name
-	_update_portrait()
-
-
-func _open_missions(button: Button) -> void:
-	var select := MissionSelectUI.new()
-	add_child(select)
-	select.closed.connect(func() -> void:
-		button.text = "Миссия: %s" % Catalog.mission_title(Game.selected_mission_id)
-	)
-
-
-func _on_hub() -> void:
-	Net.leave()
-	Game.net_mode = "solo"
+	Game.new_game_intro = false
+	Game.after_tutorial = false
+	# Сохранение читается в хаб: Continue не бросает игрока сразу в бой.
+	var data := SaveGame.read()
+	Game.continue_from_save = not data.is_empty()
+	if not data.is_empty():
+		if data.has("mission"):
+			Game.selected_mission_id = str(data.get("mission", Game.selected_mission_id))
+		if data.has("hero"):
+			Game.selected_hero_id = str(data.get("hero", Game.selected_hero_id))
+		Game.skin_index = Progress.skin_index(Game.selected_hero_id)
 	get_tree().change_scene_to_file("res://scenes/world/hub.tscn")
 
 
-func _on_coop_host() -> void:
-	if Net.host_game() != OK:
-		return
-	Game.net_mode = "host"
-	Game.net_seed = randi()
-	Game.host_hero = Game.selected_hero_id
-	Game.client_hero = "rin" if Game.host_hero != "rin" else "atlas"
-	Game.net_epoch = Net.epoch
-	get_tree().change_scene_to_file("res://main.tscn")
+func _open_missions() -> void:
+	# QA-хук MISSIONS=1: карта миссий доступна без кнопки в строгом меню.
+	var select := MissionSelectUI.new()
+	select.launch_on_select = true
+	add_child(select)
 
 
-func _on_coop_join() -> void:
-	Net.join_game()
+func _on_credits() -> void:
+	add_child(CreditsUI.new())
 
 
 func _on_settings() -> void:
@@ -495,4 +465,8 @@ func _on_new_game() -> void:
 	Net.leave()
 	SaveGame.clear()
 	Game.continue_from_save = false
+	Game.new_game_intro = true
+	Game.after_tutorial = false
+	Game.selected_mission_id = "tutorial"
+	Game.quest_mission = ""
 	get_tree().change_scene_to_file("res://main.tscn")

@@ -79,6 +79,7 @@ func _ready() -> void:
 	await _shot(hero_id + "_back.png", Vector3(0.0, 1.5, -3.0), Vector3(0.0, 1.0, 0.0), 40.0, Vector2i(900, 1000))
 	await _shot(hero_id + "_top.png", Vector3(0.9, 4.0, 1.1), Vector3(0.0, 0.9, 0.0), 38.0, Vector2i(900, 900))
 	await _shot(hero_id + "_face.png", Vector3(0.35, 1.72, 0.95), Vector3(0.0, 1.62, 0.0), 28.0, Vector2i(900, 900))
+	await _shot(hero_id + "_hand.png", Vector3(-1.25, 1.35, 1.55), Vector3(-0.35, 1.0, 0.1), 30.0, Vector2i(900, 900))
 
 	# force a melee swing on the avatar
 	if avatar != null and avatar.ap != null:

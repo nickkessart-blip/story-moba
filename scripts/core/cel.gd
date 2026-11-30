@@ -47,7 +47,8 @@ static func material(
 	rim := 0.18,
 	triplanar := true,
 	uv_tiles := Vector2.ONE,
-	triplanar_object := true
+	triplanar_object := true,
+	double_sided := false
 ) -> ShaderMaterial:
 	var strength := texture_strength
 	var scale := tex_scale
@@ -91,15 +92,15 @@ static func material(
 			minf(tint.b * lift, 1.0),
 			tint.a
 		)
-	var key := "%s|%s|%.3f|%.3f|%s|%.2f|%.2f|%s|%s|%s" % [
+	var key := "%s|%s|%.3f|%.3f|%s|%.2f|%.2f|%s|%s|%s|%s" % [
 		kind, tint.to_html(), strength, scale, str(vertex_color), bands, rim,
-		str(triplanar), str(uv_tiles), str(triplanar_object)
+		str(triplanar), str(uv_tiles), str(triplanar_object), str(double_sided)
 	]
 	if _cache.has(key):
 		return _cache[key]
 
 	var m := ShaderMaterial.new()
-	m.shader = SHADER
+	m.shader = BB_SHADER if double_sided else SHADER
 	m.set_shader_parameter("use_texture", use_texture)
 	m.set_shader_parameter("albedo_tex", _texture_for(kind))
 	m.set_shader_parameter("texture_strength", strength)
@@ -136,12 +137,12 @@ static func _texture_for(kind: String) -> Texture2D:
 ## Материал с внешней текстурой (Blockbench/glTF-атлас), той же toon-формулой.
 ## emissive > 0 — текстура светится сама (угли, кристалл, руны).
 ## double_sided — для незамкнутых мешей Blockbench, чтобы не было дырок.
-static func textured(tex: Texture2D, tint := Color.WHITE, strength := 1.0, vertex_color := false, emissive := 0.0, double_sided := true) -> ShaderMaterial:
-	var key := "tex:%d|%s|%.2f|%s|%.2f|%s" % [tex.get_instance_id(), tint.to_html(), strength, str(vertex_color), emissive, str(double_sided)]
+static func textured(tex: Texture2D, tint := Color.WHITE, strength := 1.0, vertex_color := false, emissive := 0.0, double_sided := true, alpha_cut := 0.0) -> ShaderMaterial:
+	var key := "tex:%d|%s|%.2f|%s|%.2f|%s|%.2f" % [tex.get_instance_id(), tint.to_html(), strength, str(vertex_color), emissive, str(double_sided), alpha_cut]
 	if _cache.has(key):
 		return _cache[key]
 	var m := ShaderMaterial.new()
-	m.shader = BB_SHADER if double_sided else SHADER
+	m.shader = BB_SHADER if (double_sided or alpha_cut > 0.0) else SHADER
 	m.set_shader_parameter("use_texture", true)
 	m.set_shader_parameter("albedo_tex", tex)
 	m.set_shader_parameter("texture_strength", strength)
@@ -153,6 +154,8 @@ static func textured(tex: Texture2D, tint := Color.WHITE, strength := 1.0, verte
 	m.set_shader_parameter("bands", 3.0)
 	m.set_shader_parameter("rim_strength", 0.0 if emissive > 0.5 else 0.12)
 	m.set_shader_parameter("emissive", emissive)
+	m.set_shader_parameter("use_alpha_cut", alpha_cut > 0.0)
+	m.set_shader_parameter("alpha_cut", alpha_cut if alpha_cut > 0.0 else 0.35)
 	_cache[key] = m
 	return m
 

@@ -51,9 +51,9 @@ func _ready() -> void:
 	rule.custom_minimum_size = Vector2(0, 1)
 	box.add_child(rule)
 
-	box.add_child(_volume_row("Музыка", Settings.music, Settings.set_music))
-	box.add_child(_volume_row("Звуки", Settings.sfx, Settings.set_sfx))
-	box.add_child(_volume_row("Окружение", Settings.ambience, Settings.set_ambience))
+	box.add_child(_volume_row("Музыка", Settings.music, Settings.set_music, "ui_music.png"))
+	box.add_child(_volume_row("Звуки", Settings.sfx, Settings.set_sfx, "ui_audio.png"))
+	box.add_child(_volume_row("Окружение", Settings.ambience, Settings.set_ambience, "ui_ambience.png"))
 
 	var shake := CheckButton.new()
 	shake.text = "Тряска камеры"
@@ -199,13 +199,23 @@ func _ready() -> void:
 	box.add_child(close)
 
 
-func _volume_row(caption: String, value: float, setter: Callable) -> Control:
+func _volume_row(caption: String, value: float, setter: Callable, icon := "") -> Control:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 8)
+
+	if icon != "":
+		var pic := TextureRect.new()
+		pic.texture = UiStyle.icon(icon)
+		pic.custom_minimum_size = Vector2(18, 18)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pic.modulate = UiStyle.COOL_GRAY
+		row.add_child(pic)
 
 	var label := Label.new()
 	label.text = caption
-	label.custom_minimum_size = Vector2(140, 0)
+	label.custom_minimum_size = Vector2(110, 0)
 	label.add_theme_font_size_override("font_size", 16)
 	UiStyle.apply_label(label, "body")
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -216,7 +226,7 @@ func _volume_row(caption: String, value: float, setter: Callable) -> Control:
 	slider.max_value = 1.0
 	slider.step = 0.05
 	slider.value = value
-	slider.custom_minimum_size = Vector2(240, 28)
+	slider.custom_minimum_size = Vector2(200, 28)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UiStyle.apply_slider(slider)

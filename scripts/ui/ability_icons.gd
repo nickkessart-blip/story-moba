@@ -4,12 +4,14 @@ extends RefCounted
 ## Белый символ с тёмным контуром тонируется в HUD цветом способности.
 
 const SLOTS := ["q", "w", "e", "r"]
+## Fallback по типу — белые иконки Kenney (CC0), тонируются цветом способности.
+## 64 hero-иконки остаются авторскими: painted-аналогов в наборе нет.
 const TYPE_FALLBACKS := {
-	AbilityDef.CastType.PROJECTILE: "res://assets/ui/icons/_type_projectile.png",
-	AbilityDef.CastType.GROUND_AOE: "res://assets/ui/icons/_type_ground_aoe.png",
-	AbilityDef.CastType.DASH: "res://assets/ui/icons/_type_dash.png",
-	AbilityDef.CastType.SELF: "res://assets/ui/icons/_type_self.png",
-	AbilityDef.CastType.TEAM_HEAL: "res://assets/ui/icons/_type_team_heal.png",
+	AbilityDef.CastType.PROJECTILE: "res://assets/ui/kenney/ability_projectile.png",
+	AbilityDef.CastType.GROUND_AOE: "res://assets/ui/kenney/ability_ground_aoe.png",
+	AbilityDef.CastType.DASH: "res://assets/ui/kenney/ability_dash.png",
+	AbilityDef.CastType.SELF: "res://assets/ui/kenney/ability_self.png",
+	AbilityDef.CastType.TEAM_HEAL: "res://assets/ui/kenney/ability_team_heal.png",
 }
 
 static var _cache: Dictionary = {}

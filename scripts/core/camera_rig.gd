@@ -6,6 +6,7 @@ extends Camera3D
 
 var target: Node3D
 var offset := Vector3(0.0, 11.5, 8.5)
+var pitch := -56.0
 var follow_speed := 8.0
 
 var _focus := Vector3.ZERO
@@ -18,7 +19,7 @@ func _ready() -> void:
 	current = true
 	projection = Camera3D.PROJECTION_PERSPECTIVE
 	fov = 42.0
-	rotation_degrees = Vector3(-56.0, 0.0, 0.0)
+	rotation_degrees = Vector3(pitch, 0.0, 0.0)
 	if target != null and is_instance_valid(target):
 		_focus = target.global_position + offset
 		_has_focus = true
@@ -48,7 +49,7 @@ func _process(delta: float) -> void:
 	var oz := cos(t * 41.0) * amp * 0.75
 	global_position = _focus + Vector3(ox, oy, oz)
 	rotation_degrees = Vector3(
-		-56.0 + sin(t * 23.0) * amp * 2.0,
+		pitch + sin(t * 23.0) * amp * 2.0,
 		sin(t * 19.0 + 0.8) * amp * 1.2,
 		sin(t * 31.0) * (_trauma * 0.35 + _low_hp * 0.05) * shake
 	)

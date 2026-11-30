@@ -8,9 +8,11 @@ var _crystal: MeshInstance3D
 var _crystal_pivot: Node3D
 var _orbit: Node3D
 var _pulse := 0.0
+var _crystal_base_y := 3.1
 
 const VISUAL := preload("res://scenes/units/tower_body.tscn")
 const Silhouette := preload("res://scripts/units/unit_silhouette.gd")
+const TOWER_ASSET := "res://assets_src/thirdparty/environment/rts/WatchTower_FirstAge_Level1.gltf"
 
 
 func _ready() -> void:
@@ -27,17 +29,91 @@ func _ready() -> void:
 	super._ready()
 
 	Silhouette.build_tower(visual_root, body_color)
+	_build_asset_tower()
 	_apply_visual_tint(visual_root)
 	_refresh_visual_cache()
 	_cache_rig()
-	_crystal = visual_root.find_child("Crystal", true, false) as MeshInstance3D
-	_crystal_pivot = visual_root.find_child("CrystalPivot", true, false) as Node3D
-	_orbit = visual_root.find_child("Orbit", true, false) as Node3D
+	if _crystal == null:
+		_crystal = visual_root.find_child("Crystal", true, false) as MeshInstance3D
+	if _crystal_pivot == null:
+		_crystal_pivot = visual_root.find_child("CrystalPivot", true, false) as Node3D
+	if _orbit == null:
+		_orbit = visual_root.find_child("Orbit", true, false) as Node3D
 
 	var ring_color := Color(0.35, 0.55, 1.0, 0.12) if team == 0 else Color(1.0, 0.4, 0.3, 0.14)
 	var range_ring := Fx.ring_node(attack_range, ring_color)
 	range_ring.position.y = 0.03
 	add_child(range_ring)
+
+
+func _build_asset_tower() -> void:
+	if OS.get_environment("TOWER_ASSET_OFF") == "1":
+		return
+	if not ResourceLoader.exists(TOWER_ASSET):
+		return
+	var ps := load(TOWER_ASSET) as PackedScene
+	if ps == null:
+		return
+	var node := ps.instantiate() as Node3D
+	if node == null:
+		return
+	var box := _mesh_aabb(node)
+	if box.size.y < 0.1:
+		node.queue_free()
+		return
+	var k := 3.55 / box.size.y
+	node.scale = Vector3.ONE * k
+	node.position.y = -box.position.y * k
+	# Прячем процедурную башню, оставляем только ассет.
+	for mi in visual_root.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).visible = false
+	_pose_root.add_child(node)
+	var mat := Cel.material("flat", Color(0.78, 0.82, 0.90), 0.0, 0.3, true, 3.0, 0.22, false)
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		m.material_override = mat
+		m.set_meta("keep_mat", true)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+	# Свой кристалл/орбита поверх ассета.
+	_crystal_base_y = 3.52
+	_crystal_pivot = Node3D.new()
+	_crystal_pivot.name = "CrystalPivot"
+	_crystal_pivot.position.y = _crystal_base_y
+	_pose_root.add_child(_crystal_pivot)
+	_crystal = MeshInstance3D.new()
+	_crystal.name = "Crystal"
+	var cm := SphereMesh.new()
+	cm.radius = 0.42
+	cm.height = 0.86
+	_crystal.mesh = cm
+	_crystal.material_override = MatLib.solid(body_color.lightened(0.45))
+	_crystal.set_meta("keep_mat", true)
+	_crystal_pivot.add_child(_crystal)
+	_orbit = Node3D.new()
+	_orbit.name = "Orbit"
+	_orbit.position.y = _crystal_base_y
+	_pose_root.add_child(_orbit)
+	var ring := MeshInstance3D.new()
+	ring.mesh = Fx.torus_mesh(0.82)
+	ring.material_override = Fx.ring_material(Color(body_color.r, body_color.g, body_color.b, 0.55))
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_orbit.add_child(ring)
+
+
+func _mesh_aabb(root: Node) -> AABB:
+	var box := AABB()
+	var first := true
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and n.mesh != null:
+			var b: AABB = (n as MeshInstance3D).get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+		for c in n.get_children():
+			stack.append(c)
+	return box
 
 
 func _tick_anim(delta: float) -> void:
@@ -47,7 +123,7 @@ func _tick_anim(delta: float) -> void:
 		var s := 1.0 + sin(_anim_t * 2.1) * 0.055 + _pulse * 0.28
 		_crystal.scale = Vector3(s, s, s)
 	if _crystal_pivot != null:
-		_crystal_pivot.position.y = 3.1 + sin(_anim_t * 1.7) * 0.07
+		_crystal_pivot.position.y = _crystal_base_y + sin(_anim_t * 1.7) * 0.07
 	if _orbit != null:
 		_orbit.rotation.y += delta * 0.55
 

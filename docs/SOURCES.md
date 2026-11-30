@@ -59,6 +59,30 @@ pathlib.Path("assets/audio/music/menu.mp3").write_bytes(data)
 
 `gh api ... > file` в PowerShell портит бинарные данные — не использовать.
 
+## CC0-ассеты Kenney (добавлено 01.12.2026)
+
+Не из личных репозиториев, а из локального набора `C:\Users\user\Desktop\assets`
+(49 паков). Скопированы только перечисленные файлы; лицензия каждого пака
+прочитана в `License.txt` — **CC0 1.0**, атрибуция не обязательна, credit
+фиксируем для прозрачности. Полная инвентаризация и маппинг —
+[RESOURCE_REPLACEMENT.md](RESOURCE_REPLACEMENT.md).
+
+| Пак | Что взято | Куда | Файлов |
+|---|---|---|---:|
+| `kenney_game-icons` | системные иконки White/2x | `assets/ui/kenney/` | 18 |
+| `kenney_crosshair-pack` | Outline/crosshair-050 | `assets/ui/cursors/crosshair_aim.png` | 1 |
+| `kenney_light-masks-1.0` | circle_a_noise, circle_rings_b, shape_b | `assets/textures/light_masks/` | 3 |
+| `kenney_ui-audio` | click1–3 | `assets/audio/sfx/click_1..3.ogg` | 3 |
+| `kenney_impact-sounds` | plate medium, soft heavy, concrete steps, bell heavy | `assets/audio/sfx/` | 15 |
+| `kenney_rpg-audio` | cloth1–3 | `assets/audio/sfx/cast_1..3.ogg` | 3 |
+| `kenney_music-jingles` | Pizzicato 00–01 (только стингер уровня) | `assets/audio/sfx/level_1..2.ogg` | 2 |
+
+Рекомендуемая строка в Credits:
+
+```
+2D/UI/SFX: Kenney (kenney.nl), CC0 1.0.
+```
+
 ## Правила
 
 - Берём только CC0 или собственные материалы автора; неизвестное — не берём.
