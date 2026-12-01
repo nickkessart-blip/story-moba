@@ -47,9 +47,10 @@ Windows-билд альфы.
 **Текущий контент-спринт:** 10-я миссия `catacombs` готова: KayKit Dungeon +
 Kenney Graveyard, `NodeAvatar`, `DungeonMinion`, `DungeonBuilder`, `LootChest`,
 NPC, mission `catacombs`; `alpha-check` проходит все 10 миссий.
-Дальше P0 — HUD-овертипы/`HudModel` по Prime World (в работе).
-Кооп-сундук разблокируется по реплицированной смерти keeper, но открытие/лут
-пока локальные у каждого клиента.
+Сделано: HUD-овертипы/`HudModel` по Prime World (`tests/overtips_check` PASS,
+`docs/screenshots/overtips_*.png`). Дальше P0 — PvE-цель/заряд артефакта и
+ввод (очередь каста/self-cast/пинги). Кооп-сундук разблокируется по реплицированной
+смерти keeper, но открытие/лут пока локальные у каждого клиента.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 
