@@ -754,13 +754,14 @@ static func hero(team: int) -> HeroDef:
 	return atlas() if team == 0 else kenta()
 
 
-static func _spawn(kind: SpawnDef.Kind, count: int, at: Vector3, spread := 1.5, team := 1) -> SpawnDef:
+static func _spawn(kind: SpawnDef.Kind, count: int, at: Vector3, spread := 1.5, team := 1, tier := 1.0) -> SpawnDef:
 	var s := SpawnDef.new()
 	s.kind = kind
 	s.count = count
 	s.team = team
 	s.at = at
 	s.spread = spread
+	s.tier = tier
 	return s
 
 
@@ -1042,13 +1043,55 @@ static func catacombs_mission() -> EncounterDef:
 	return e
 
 
+## Миссия 11: затопленная пещера. Призраки → элита-плакальщица → патриарх и сундук.
+static func sunken_cave_mission() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"sunken_cave"
+	e.display_name = "Затопленная пещера"
+	e.mission_id = "sunken_cave"
+	e.title = "Затопленная пещера"
+
+	var s1: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.GHOST, 4, Vector3(-7.0, 0.0, -1.2), 2.2),
+	]
+	var s2: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.GHOST, 1, Vector3(-4.0, 0.0, 0.0), 0.4, 1, 1.6),
+		_spawn(SpawnDef.Kind.GHOST, 2, Vector3(-8.0, 0.0, 1.6), 1.6),
+	]
+	var s3: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.GHOST, 1, Vector3(2.0, 0.0, 0.0), 0.4, 1, 3.2),
+		_spawn(SpawnDef.Kind.GHOST, 2, Vector3(-3.0, 0.0, 1.8), 1.6),
+	]
+
+	var stages: Array[EncounterStage] = []
+	stages.append(_hinted(
+		_stage("Затопленный грот", 1.5, s1),
+		"Призраки выходят из воды. Их касание тянет к земле — не стойте в толпе."
+	))
+	stages.append(_hinted(
+		_stage("Плакальщица", 1.5, s2),
+		"Элита-призрак крепче обычных. Сначала снимите сопровождающих."
+	))
+	stages.append(_hinted(
+		_stage("Утопленный патриарх", 2.0, s3),
+		"Синий круг — погребальный вой. После патриарха откройте сундук (F)."
+	))
+	e.stages = stages
+	return e
+
+
 static func mission_list() -> Array[String]:
-	return ["prologue", "tutorial", "defense", "escort", "siege", "warden", "oracle", "ritual", "colossus", "catacombs"]
+	return [
+		"prologue", "tutorial", "defense", "escort", "siege", "warden",
+		"oracle", "ritual", "colossus", "catacombs", "sunken_cave",
+	]
 
 
 ## Награда за победу: базовая + бонус подземелья + уровень героя.
 static func mission_ember_reward(id: String, level: int) -> int:
 	var base := 5 if id == "catacombs" else 2
+	if id == "sunken_cave":
+		base = 8
 	return base + int(level / 3.0)
 
 
@@ -1072,6 +1115,8 @@ static func mission_title(id: String) -> String:
 			return "Колосс"
 		"catacombs":
 			return "Затонувшие катакомбы"
+		"sunken_cave":
+			return "Затопленная пещера"
 		_:
 			return "Прорыв"
 
@@ -1096,6 +1141,8 @@ static func mission_description(id: String) -> String:
 			return "Третий босс с рывком"
 		"catacombs":
 			return "Подземелье: нежить, вампир, хранитель и сундук"
+		"sunken_cave":
+			return "Логово призраков: элита, патриарх и сундук"
 		_:
 			return "Волны, элита, босс и башни"
 
@@ -1120,6 +1167,8 @@ static func mission_tags(id: String) -> String:
 			return "босс · рывок"
 		"catacombs":
 			return "подземелье · волны · элита · босс · сундук"
+		"sunken_cave":
+			return "пещера · призраки · элита · босс · сундук"
 		_:
 			return "волны · элита · босс · башни"
 
@@ -1144,6 +1193,8 @@ static func mission_by_id(id: String) -> EncounterDef:
 			return mission_colossus()
 		"catacombs":
 			return catacombs_mission()
+		"sunken_cave":
+			return sunken_cave_mission()
 		_:
 			return encounter_demo()
 
@@ -1194,6 +1245,10 @@ static func dialogue_intro(mission_id: String) -> Array[DialogueLine]:
 		"catacombs":
 			out.append(_line("Рин", "Затонувшие катакомбы. Держись сухого камня — вода тянет вниз."))
 			out.append(_line("Атлас", "Сначала кости, потом вампир. Хранитель ждёт у сундука."))
+		"sunken_cave":
+			out.append(_line("Мира", "Слышите? Это не эхо. Пещера поёт голосами тех, кто не вернулся."))
+			out.append(_line("Атлас", "Призраки цепляются за тепло. Их касание замедляет — не подпускайте к себе."))
+			out.append(_line("Рин", "Патриарх ждёт в глубине. За ним — сундук, который они стерегут."))
 		"defense":
 			out.append(_line("Атлас", "Ядро под нами. Если оно треснет — квартал уйдёт в разлом."))
 			out.append(_line("Рин", "Волны идут каждые несколько секунд. Держим сорок пять."))

@@ -17,7 +17,7 @@ var _light: OmniLight3D
 var _near := false
 var _last_hint := ""
 var _t := 0.0
-var _seen_keeper := false
+var _seen_boss := false
 
 
 func _ready() -> void:
@@ -52,15 +52,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	# Клиент не получает EventBus.unit_died для хостовых юнитов: смотрим на
-	# реплицированного keeper в группе boss и разблокируем сундук после его смерти.
+	# реплицированного босса (keeper или ghost-патриарх) и снимаем печать после смерти.
 	if not unlocked and Game.net_mode == "client":
-		var keeper_alive := false
+		var boss_alive := false
 		for n in get_tree().get_nodes_in_group("boss"):
-			if n is DungeonMinion and (n as DungeonMinion).kind == "keeper":
-				_seen_keeper = true
-				if (n as DungeonMinion).alive:
-					keeper_alive = true
-		if _seen_keeper and not keeper_alive:
+			if n is Unit:
+				_seen_boss = true
+				if (n as Unit).alive:
+					boss_alive = true
+		if _seen_boss and not boss_alive:
 			_unlock()
 	if _ring != null and _ring.visible:
 		var pulse := 1.0 + sin(_t * 2.2) * 0.06
@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 	_near = near
 	var hint := ""
 	if near:
-		hint = "F — открыть сундук" if unlocked else "Сундук запечатан: победите хранителя"
+		hint = "F — открыть сундук" if unlocked else "Сундук запечатан: победите босса"
 	if hint != _last_hint:
 		_set_hint(hint)
 

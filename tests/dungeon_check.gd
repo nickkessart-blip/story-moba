@@ -10,12 +10,14 @@ func _ready() -> void:
 	await get_tree().process_frame
 
 	_check_catalog()
+	_check_sunken_cave()
 	await _check_units()
 	await _check_chest()
 	await _check_chest_unlock()
 	await _check_chest_coop_open()
 	await _check_npc()
 	await _check_builder()
+	await _check_cave_builder()
 
 	print("QA_DUNGEON %s fails=%d" % ["PASS" if fails == 0 else "FAIL", fails])
 	get_tree().quit()
@@ -44,8 +46,25 @@ func _check_catalog() -> void:
 	_check("catacombs keeper", kinds.has(SpawnDef.Kind.KEEPER))
 
 
+func _check_sunken_cave() -> void:
+	var e := Catalog.sunken_cave_mission()
+	_check("cave stages", e != null and e.stages.size() == 3)
+	_check("cave in list", Catalog.mission_list().has("sunken_cave"))
+	_check("cave title", Catalog.mission_title("sunken_cave") == "Затопленная пещера")
+	_check("cave reward", Catalog.mission_ember_reward("sunken_cave", 1) >= 8)
+	if e == null or e.stages.size() < 3:
+		return
+	var tiers: Array[float] = []
+	for st in e.stages:
+		for s in st.spawns:
+			_check("cave ghost kind", s.kind == SpawnDef.Kind.GHOST)
+			tiers.append(s.tier)
+	_check("cave elite tier", tiers.has(1.6))
+	_check("cave boss tier", tiers.has(3.2))
+
+
 func _check_units() -> void:
-	for kind in ["skeleton", "zombie", "vampire", "keeper"]:
+	for kind in ["skeleton", "zombie", "vampire", "keeper", "ghost"]:
 		var u := UnitFactory.make(String(kind), 1)
 		add_child(u)
 		u.global_position = Vector3(0.0, 0.0, 0.0)
@@ -164,5 +183,25 @@ func _check_builder() -> void:
 	var walls := root.find_child("DungeonWalls", true, false) as MeshInstance3D
 	if walls != null and walls.mesh != null:
 		_check("walls merged surfaces", walls.mesh.get_surface_count() == 1)
+	root.queue_free()
+	await get_tree().process_frame
+
+
+func _check_cave_builder() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var built := CaveBuilder.build(root)
+	_check("cave built", built != null)
+	_check("cave shell", root.find_child("CaveShell", true, false) != null)
+	_check("cave rocks", root.find_child("CaveRocks", true, false) != null)
+	_check("cave crystals", root.find_child("CaveCrystals", true, false) != null)
+	_check("cave chest node", root.find_child("CaveLootChest", true, false) != null)
+	_check("cave npc node", root.find_child("DrownedSpirit", true, false) != null)
+	var shell := root.find_child("CaveShell", true, false) as MeshInstance3D
+	if shell != null and shell.mesh != null:
+		_check("cave shell merged surfaces", shell.mesh.get_surface_count() == 1)
+	var crystals := root.find_child("CaveCrystals", true, false) as MeshInstance3D
+	if crystals != null and crystals.mesh != null:
+		_check("cave crystal surfaces", crystals.mesh.get_surface_count() == 1)
 	root.queue_free()
 	await get_tree().process_frame

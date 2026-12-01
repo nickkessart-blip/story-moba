@@ -77,3 +77,15 @@
 - Каждый шаг: `--headless --import`, `main.tscn` 300, `qa_abilities`, `alpha-check`.
 - Скриншоты: `docs/screenshots/dungeon_*.png`.
 - Не трогать работающие 9 миссий, баланс героев и Net без необходимости.
+
+
+## Обновление 01.12.2026: 11-я миссия `sunken_cave`
+
+- Сделана «Затопленная пещера»: 3 этапа (4 ghost → элита ghost tier 1.6 + 2 ghost → босс ghost
+  tier 3.2 + сундук), NPC «Затопленный дух», награда +8 углей.
+- `CaveBuilder` собрал Kenney Modular Cave Kit в 3 ArrayMesh; профиль `cave` (тёмно-сине-зелёный
+  туман, кристаллы, точечный свет). `catacombs` и старые арены не менялись.
+- `ghost` добавлен в конец `SpawnDef.Kind`; `SpawnDef.tier` позволяет делать элиту/босса без нового kind.
+- QA: `dungeon_check` PASS, `alpha-check` 11/11 `finish=True errors=0`, `coop-check 10` PASS,
+  скриншот `docs/screenshots/cave_start.png`.
+- Дальше: звук/вой босса, больше вариаций пещерных пропов, баланс на 2 игрока.

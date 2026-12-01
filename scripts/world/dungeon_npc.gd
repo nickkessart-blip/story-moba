@@ -6,6 +6,11 @@ extends Node3D
 const MODEL := "res://assets_src/thirdparty/dungeon/character-keeper.glb"
 const REACH := 4.2
 
+@export var model_path := MODEL
+@export var spirit_name := "Пленник"
+@export var variant := "catacombs"
+@export var tint := Color(0.62, 0.82, 1.0)
+
 var _avatar: NodeAvatar
 var _ring: MeshInstance3D
 var _near := false
@@ -17,11 +22,11 @@ var _t := 0.0
 func _ready() -> void:
 	_avatar = NodeAvatar.new()
 	_avatar.name = "NodeAvatar"
-	_avatar.model_path = MODEL
+	_avatar.model_path = model_path
 	_avatar.target_height = 1.55
 	_avatar.hover = 0.08
 	_avatar.autoplay = "idle"
-	_avatar.tint = Color(0.62, 0.82, 1.0)
+	_avatar.tint = tint
 	add_child(_avatar)
 
 	_ring = Fx.ring_node(1.0, Color(0.55, 0.82, 1.0, 0.38))
@@ -29,7 +34,7 @@ func _ready() -> void:
 	add_child(_ring)
 
 	var label := Label3D.new()
-	label.text = "Пленник"
+	label.text = spirit_name
 	label.font_size = 36
 	label.outline_size = 9
 	label.modulate = Color(0.72, 0.9, 1.0)
@@ -52,7 +57,7 @@ func _process(delta: float) -> void:
 	_near = near
 	var hint := ""
 	if near:
-		hint = "F — поговорить с пленником"
+		hint = "F — поговорить: %s" % spirit_name
 	if hint != _last_hint:
 		_set_hint(hint)
 
@@ -69,7 +74,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _talk() -> void:
 	if _spoke:
-		_hud_toast("Пленник: «Сундук за троном. Я предупредил.»")
+		if variant == "cave":
+			_hud_toast("%s: «Патриарх не спит. Сундук ждёт за ним.»" % spirit_name)
+		else:
+			_hud_toast("Пленник: «Сундук за троном. Я предупредил.»")
 		return
 	_spoke = true
 	_set_hint("")
@@ -79,16 +87,25 @@ func _talk() -> void:
 	var hud := _hud()
 	dlg.finished.connect(func() -> void:
 		get_tree().paused = false
-		_hud_toast("Подсказка: сундук за троном хранителя. Открывается по F.")
+		if variant == "cave":
+			_hud_toast("Подсказка: сундук за патриархом. Открывается по F.")
+		else:
+			_hud_toast("Подсказка: сундук за троном хранителя. Открывается по F.")
 	)
 	var lines: Array[DialogueLine] = []
 	var a := DialogueLine.new()
-	a.speaker = "Пленник"
-	a.text = "Я слышал, как хранитель считает шаги. Он не любит, когда их сбивают."
-	lines.append(a)
 	var b := DialogueLine.new()
-	b.speaker = "Пленник"
-	b.text = "Сундук за его троном. Крышка поддастся, когда кости утихнут."
+	if variant == "cave":
+		a.speaker = spirit_name
+		a.text = "Я утонул здесь, когда вода ещё была тёплой. Теперь я считаю капли."
+		b.speaker = spirit_name
+		b.text = "Патриарх держит сундук на дне зала. Сними его — и печать спадёт."
+	else:
+		a.speaker = "Пленник"
+		a.text = "Я слышал, как хранитель считает шаги. Он не любит, когда их сбивают."
+		b.speaker = "Пленник"
+		b.text = "Сундук за его троном. Крышка поддастся, когда кости утихнут."
+	lines.append(a)
 	lines.append(b)
 	if hud != null:
 		hud.set_interact_hint("")

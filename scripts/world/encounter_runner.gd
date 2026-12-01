@@ -73,7 +73,7 @@ func start(from_stage := 0) -> void:
 				await get_tree().process_frame
 
 	# Сундук за боссом: даём время дойти и открыть по F; иначе — авто-фолбэк.
-	if encounter.mission_id == "catacombs":
+	if encounter.mission_id == "catacombs" or encounter.mission_id == "sunken_cave":
 		await _loot_grace()
 
 	EventBus.encounter_finished.emit()
@@ -276,7 +276,7 @@ func _run_escort(stage: EncounterStage) -> void:
 
 
 func _make(s: SpawnDef) -> Unit:
-	return UnitFactory.make(_kind_name(s.kind), s.team)
+	return UnitFactory.make(_kind_name(s.kind), s.team, s.tier)
 
 
 func _kind_name(kind: SpawnDef.Kind) -> String:
@@ -299,5 +299,7 @@ func _kind_name(kind: SpawnDef.Kind) -> String:
 			return "vampire"
 		SpawnDef.Kind.KEEPER:
 			return "keeper"
+		SpawnDef.Kind.GHOST:
+			return "ghost"
 		_:
 			return "minion"

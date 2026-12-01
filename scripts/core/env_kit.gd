@@ -184,6 +184,43 @@ const PROFILES := {
 			Color(0.330, 0.320, 0.295),
 		],
 	},
+	"cave": {
+		"sky_top": Color(0.004, 0.012, 0.018),
+		"sky_horizon": Color(0.025, 0.075, 0.085),
+		"sky_curve": 0.18,
+		"ground_horizon": Color(0.020, 0.055, 0.062),
+		"ground_bottom": Color(0.003, 0.008, 0.012),
+		"sun_color": Color(0.44, 0.70, 0.78),
+		"sun_energy": 0.46,
+		"ambient_color": Color(0.11, 0.24, 0.25),
+		"ambient_energy": 0.84,
+		"fog_color": Color(0.020, 0.060, 0.072),
+		"fog_density": 0.040,
+		"fill_color": Color(0.22, 0.56, 0.58),
+		"fill_energy": 0.42,
+		"fire": Color(0.38, 0.96, 0.78),
+		"rune": Color(0.30, 0.94, 0.78),
+		"accent": Color(0.24, 0.62, 0.72),
+		"warm_light_pos": Vector3(0.0, 2.2, -3.0),
+		"warm_light_color": Color(0.34, 0.86, 0.82),
+		"warm_light_range": 14.0,
+		"warm_light_energy": 0.20,
+		"ground_ramp": [
+			Color(0.018, 0.040, 0.048), Color(0.030, 0.062, 0.070),
+			Color(0.048, 0.090, 0.098), Color(0.072, 0.120, 0.126),
+			Color(0.105, 0.155, 0.158),
+		],
+		"wall_ramp": [
+			Color(0.025, 0.048, 0.055), Color(0.040, 0.075, 0.080),
+			Color(0.062, 0.105, 0.108), Color(0.090, 0.140, 0.138),
+			Color(0.130, 0.180, 0.172),
+		],
+		"plaza_ramp": [
+			Color(0.040, 0.070, 0.075), Color(0.065, 0.105, 0.108),
+			Color(0.095, 0.140, 0.140), Color(0.130, 0.178, 0.172),
+			Color(0.180, 0.220, 0.208),
+		],
+	},
 }
 
 static var _mats: Dictionary = {}

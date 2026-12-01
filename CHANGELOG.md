@@ -6,6 +6,13 @@
 
 ### Added
 
+- **01.12.2026 — 11-я миссия `sunken_cave` («Затопленная пещера»).** CC0 Kenney Modular Cave Kit
+  (3 зала/коридора, арка, ворота, решётка, камни) собран `CaveBuilder` в `CaveShell`/`CaveRocks`/
+  `CaveCrystals`; тёмно-сине-зелёный профиль `cave`, туман и кристаллы. Новый враг `ghost`
+  (Kenney Graveyard, HP 110, скорость 3.0, урон 12, полупрозрачный, «страх»-замедление на ударе),
+  элита `ghost tier 1.6` и босс `ghost tier 3.2` без новых kind. Сундук `LootChest` за боссом,
+  NPC «Затопленный дух», награда +8 углей. `tests/dungeon_check.tscn` PASS, `alpha-check.ps1`
+  PASS по 11 миссиям, `coop-check.ps1 10` PASS; скриншот `docs/screenshots/cave_start.png`.
 - **01.12.2026 — кооп-сундуки.** `Net.rpc_chest_open` / `signal chest_opened`:
   открытие сундука одним игроком открывает локальную копию у второго; лут
   начисляется каждому лично (`Progress` личный). `ping` добавлен в белый список

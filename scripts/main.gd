@@ -119,12 +119,16 @@ func _build_environment() -> void:
 		return
 	var mission := Game.selected_mission_id
 	var profile := "catacombs" if mission == "catacombs" else "arena"
+	if mission == "sunken_cave":
+		profile = "cave"
 	var world_env := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	EnvKit.apply_environment(world_env, profile)
 	EnvKit.apply_lights(self, profile)
 	EnvKit.apply_base_style(arena, profile)
 	if mission == "catacombs":
 		DungeonBuilder.build(self)
+	elif mission == "sunken_cave":
+		CaveBuilder.build(self)
 	else:
 		EnvKit.build_arena_decor(self, mission)
 

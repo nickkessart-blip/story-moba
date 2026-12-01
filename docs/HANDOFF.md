@@ -283,3 +283,25 @@ docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, STYLE, AUDIO, PERF, SOURCES,
   `tests/blink_check.tscn` PASS.
 - Кооп-касты: `tests/net_cast_check.tscn` PASS (accept/reject, откат маны/КД).
   `alpha-check.ps1` — все 10 миссий `finish=True errors=0`.
+
+
+## 11-я миссия: `sunken_cave` (01.12.2026)
+
+- **Контент:** `Catalog.sunken_cave_mission()` — 3 этапа: 4 ghost → элита ghost tier 1.6 + 2 ghost →
+  босс ghost tier 3.2 + сундук. Добавлено в `mission_list`, `mission_by_id`, RUINS_MISSIONS, HUD и
+  награду (`mission_ember_reward` = 8).
+- **Враг:** `DungeonMinion.kind = "ghost"` (Kenney `character-ghost.glb`), HP 110, скорость 3.0,
+  урон 12, полупрозрачный материал; удар накладывает короткое замедление. Элита/босс — тот же kind
+  через `SpawnDef.tier` (enum не сдвигался). Босс входит в группу `boss`, сундук снимает печать.
+- **Пещера:** `CaveBuilder` (`scripts/world/cave_builder.gd`) — Kenney Modular Cave Kit, 3 зала/коридора,
+  арка/ворота/решётка, камни; слито в 3 ArrayMesh (`CaveShell`, `CaveRocks`, `CaveCrystals`).
+  Профиль `cave` в `EnvKit`, тёмно-сине-зелёный туман, кристаллы и точечный свет. Ветка вызывается
+  только для `sunken_cave`; `catacombs` и старые арены не затронуты.
+- **NPC/лут:** `DungeonNpc` с `variant = "cave"` и ghost-моделью («Затопленный дух»);
+  `LootChest` за боссом, F-подсказка, кооп-синхронизация через `Net.chest_opened`.
+- **Проверки:** `--headless --import` без SCRIPT ERROR; `tests/dungeon_check.tscn` PASS;
+  `MISSION=sunken_cave QA_AUTO=1` → `ENCOUNTER finished`; `alpha-check.ps1` — 11/11
+  `finish=True errors=0`; `coop-check.ps1 10` PASS. Скриншот: `docs/screenshots/cave_start.png`.
+- **Ассеты:** `assets_src/thirdparty/cave/` (`kit/`, `graveyard/`, лицензии и README).
+- **Осталось:** при желании — отдельная анимация «воя» босса, звук призрака и ручная подстройка
+  освещения под конкретный монитор; логика и QA уже закрыты.
