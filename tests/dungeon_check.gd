@@ -16,6 +16,7 @@ func _ready() -> void:
 	await _check_chest()
 	await _check_chest_unlock()
 	await _check_chest_coop_open()
+	await _check_rescue_quest()
 	await _check_npc()
 	await _check_builder()
 	await _check_cave_builder()
@@ -173,6 +174,31 @@ func _check_chest_coop_open() -> void:
 	await get_tree().process_frame
 	_check("chest coop opened", chest.opened)
 	chest.queue_free()
+	await get_tree().process_frame
+
+
+## Деревенская цель: 3 разговора -> счётчик и дополнительный тайник.
+func _check_rescue_quest() -> void:
+	var quest := RescueQuest.new()
+	add_child(quest)
+	var npcs: Array = []
+	for i in 3:
+		var npc := DungeonNpc.new()
+		npc.variant = "village"
+		npc.spirit_name = "Житель%d" % i
+		add_child(npc)
+		npcs.append(npc)
+	await get_tree().create_timer(0.35).timeout
+	_check("rescue total", quest.total == 3)
+	for npc in npcs:
+		npc.talked.emit(npc)
+	await get_tree().process_frame
+	_check("rescue counted", quest.rescued == 3)
+	_check("rescue done", quest.done)
+	_check("rescue cache", quest._cache != null and quest._cache.unlocked)
+	quest.queue_free()
+	for npc in npcs:
+		npc.queue_free()
 	await get_tree().process_frame
 
 

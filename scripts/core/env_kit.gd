@@ -1763,8 +1763,8 @@ static func apply_lights(root: Node, profile: String) -> void:
 			sun.directional_shadow_split_3 = 0.55
 			sun.directional_shadow_max_distance = 30.0
 			sun.directional_shadow_fade_start = 0.82
-			sun.shadow_bias = 0.05
-			sun.shadow_normal_bias = 1.6
+			sun.shadow_bias = 0.06
+			sun.shadow_normal_bias = 2.4
 			sun.shadow_blur = 1.0
 			sun.shadow_opacity = 0.75
 		sun.light_specular = 0.25

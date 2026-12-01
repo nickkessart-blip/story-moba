@@ -64,8 +64,9 @@ Ultimate Fantasy RTS + Kenney Graveyard + природа, 3 спасённых �
 улице (арена/лагерь/руины/деревня), `SHADOWS_OFF=1` и тумблер «Тени» в
 настройках; ground/road/plaza освещаются, юниты остаются painted. Солнце:
 1 split, 1024, max 30 м. Деревня: повозка/фонтан заменены CC0-моделями Kenney
-Fantasy Town. Ориентир FPS: пролог ~53, деревня ~46 при render_scale 0.9
-(деревня всё ещё самый тяжёлый уровень — следующий проход по оптимизации).
+Fantasy Town; цель «спасти 3 жителей» (`RescueQuest`) даёт HUD-счётчик и
+дополнительный тайник. Ориентир FPS: пролог ~53, деревня ~56, пещера ~54,
+катакомбы ~63 при render_scale 0.9.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 

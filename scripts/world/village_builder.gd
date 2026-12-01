@@ -48,8 +48,11 @@ static func build(parent: Node3D) -> Node3D:
 	_lights(root)
 	_chest(root)
 	_npcs(root)
+	var quest := RescueQuest.new()
+	quest.name = "RescueQuest"
+	root.add_child(quest)
 	_low_sun(parent)
-	EnvKit._ash(root, 44)
+	EnvKit._ash(root, 26)
 	return root
 
 

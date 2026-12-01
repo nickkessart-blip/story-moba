@@ -6,6 +6,8 @@ extends Node3D
 const MODEL := "res://assets_src/thirdparty/dungeon/character-keeper.glb"
 const REACH := 4.2
 
+signal talked(npc: Node)
+
 @export var model_path := MODEL
 @export var spirit_name := "Пленник"
 @export var variant := "catacombs"
@@ -26,6 +28,8 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	if variant == "village":
+		add_to_group("rescue_npc")
 	_avatar = NodeAvatar.new()
 	_avatar.name = "NodeAvatar"
 	_avatar.model_path = model_path
@@ -98,6 +102,7 @@ func _talk() -> void:
 		get_tree().paused = false
 		if variant == "village":
 			_give_village_reward()
+			talked.emit(self)
 		elif variant == "cave":
 			_hud_toast("Подсказка: сундук за патриархом. Открывается по F.")
 		else:

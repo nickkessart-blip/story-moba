@@ -25,6 +25,7 @@ var _result: Label
 var _toast: Label
 var _modifier: Label
 var _artifact_label: Label
+var _rescue_label: Label
 var _toast_time := 0.0
 var _acc := 0.0
 var _summary: Control
@@ -108,6 +109,10 @@ func _ready() -> void:
 	_artifact_label.visible = Game.selected_mission_id == "catacombs"
 	_artifact_label.text = "Артефакт 0/100"
 	EventBus.artifact_charge.connect(_on_artifact_charge)
+
+	_rescue_label = _make_label(root, Vector2(700, 84), Vector2(300, 20), 14)
+	UiStyle.apply_label(_rescue_label, "gold")
+	_rescue_label.visible = false
 
 	_level = _make_label(root, Vector2(24, 540), Vector2(300, 22), 16)
 	UiStyle.apply_label(_level, "gold")
@@ -511,6 +516,14 @@ func _on_artifact_charge(value: int, target: int) -> void:
 		_artifact_label.text = "Артефакт заряжен — тайник открыт"
 	else:
 		_artifact_label.text = "Артефакт %d/%d" % [value, target]
+
+
+## Спасение жителей в деревне: постоянная строка, обновляется RescueQuest.
+func set_rescue(text: String, visible_now := true) -> void:
+	if _rescue_label == null:
+		return
+	_rescue_label.text = text
+	_rescue_label.visible = visible_now
 
 
 func _glyph(index: int) -> String:

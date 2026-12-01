@@ -6,6 +6,11 @@
 
 ### Added
 
+- **01.12.2026 — цель «спасти жителей» в деревне.** `RescueQuest`: три жителя,
+  HUD-строка `Жители N/3`, после третьего разговора на площади появляется
+  дополнительный `RescueCache` с лутом. `DungeonNpc` шлёт сигнал `talked`,
+  `Hud.set_rescue`. Проверка в `tests/dungeon_check` (`rescue total/count/done/cache`).
+  Заодно: пепел 44→26, bias теней мягче — деревня ~56 fps.
 - **01.12.2026 — освещение и тени.** `assets/shaders/cel_lit.gdshader` и
   `cel_lit_bb.gdshader`: lit-toon с реальными `DirectionalLight3D` и картой теней,
   `ambient_light_disabled` + авторский ambient, чтобы тени не выжигали палитру.
