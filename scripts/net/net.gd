@@ -10,6 +10,7 @@ signal connected
 signal connection_failed
 signal action_received(sender: int, action: String, data: Array)
 signal cast_result(action_id: int, accepted: bool, mana: float, index: int, cooldown_left: float)
+signal chest_opened(chest_name: String)
 
 const PORT := 27015
 const SNAP_INTERVAL := 0.05        # 20 Гц
@@ -434,6 +435,22 @@ func broadcast_action(action: String, data: Array) -> void:
 	rpc_action.rpc(multiplayer.get_unique_id(), action, data)
 
 
+## Открытие сундука в коопе: второй игрок видит тот же сундук открытым.
+## Лут начисляется локально каждому (Progress — личный), поэтому повторно
+## broadcast из обработчика не отправляем.
+func broadcast_chest_open(chest_name: String) -> void:
+	if multiplayer.multiplayer_peer == null:
+		return
+	rpc_chest_open.rpc(chest_name)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_chest_open(chest_name: String) -> void:
+	if chest_name.is_empty() or chest_name.length() > 64:
+		return
+	chest_opened.emit(chest_name)
+
+
 ## Хост подтверждает/отклоняет каст клиента: action_id, мана и КД после каста.
 func send_cast_result(peer_id: int, action_id: int, accepted: bool, mana: float, index: int, cooldown_left: float) -> void:
 	if not is_host or multiplayer.multiplayer_peer == null or peer_id <= 1:
@@ -506,7 +523,7 @@ func rpc_finish(winner: int, match_epoch: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable", 1)
 func rpc_action(_sender: int, action: String, data: Array) -> void:
-	if action not in ["move", "cast", "attack", "stop", "blink"]:
+	if action not in ["move", "cast", "attack", "stop", "blink", "ping"]:
 		return
 	if data.size() > 4:
 		return

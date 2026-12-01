@@ -13,6 +13,7 @@ func _ready() -> void:
 	await _check_units()
 	await _check_chest()
 	await _check_chest_unlock()
+	await _check_chest_coop_open()
 	await _check_npc()
 	await _check_builder()
 
@@ -113,6 +114,20 @@ func _check_chest_unlock() -> void:
 	keeper.take_damage(999999.0, null)
 	await get_tree().create_timer(0.15).timeout
 	_check("chest unlocked by keeper", chest.unlocked)
+	chest.queue_free()
+	await get_tree().process_frame
+
+
+## Кооп: событие открытия от другого игрока открывает локальную копию сундука.
+func _check_chest_coop_open() -> void:
+	var chest := LootChest.new()
+	chest.name = "CoopTestChest"
+	chest.unlocked = true
+	add_child(chest)
+	await get_tree().process_frame
+	Net.chest_opened.emit("CoopTestChest")
+	await get_tree().process_frame
+	_check("chest coop opened", chest.opened)
 	chest.queue_free()
 	await get_tree().process_frame
 

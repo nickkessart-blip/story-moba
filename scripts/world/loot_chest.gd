@@ -21,6 +21,7 @@ var _seen_keeper := false
 
 
 func _ready() -> void:
+	Net.chest_opened.connect(_on_chest_opened)
 	var ps := load(MODEL) as PackedScene
 	if ps != null:
 		_model = ps.instantiate() as Node3D
@@ -91,12 +92,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	_open()
 
 
-func _open() -> void:
+func _open(broadcast := true) -> void:
 	if opened or not unlocked:
 		return
 	opened = true
 	_near = false
 	_set_hint("")
+	if broadcast:
+		Net.broadcast_chest_open(name)
 	Sfx.play("level")
 	Fx.spark_burst(get_parent(), global_position + Vector3(0.0, 1.0, 0.0), GOLD, 26, 5.0)
 	Fx.impact_ring(get_parent(), global_position, 2.2, GOLD, 0.45)
@@ -146,6 +149,14 @@ func _unlock() -> void:
 		_light.light_energy = 0.9
 	Sfx.play("cast")
 	_hud_toast("Печать снята: сундук ждёт (F).")
+
+
+## Второй игрок открыл сундук — открываем локальную копию без повторного broadcast.
+func _on_chest_opened(chest_name: String) -> void:
+	if chest_name != name or opened:
+		return
+	unlocked = true
+	_open(false)
 
 
 func _on_unit_died(unit: Node, _killer: Node) -> void:
