@@ -4,6 +4,32 @@
 
 ---
 
+## Обновление 01.12.2026 — читать первым
+
+Текущее состояние важнее текста ниже:
+
+- Ветка `main`, всё запушено; последний коммит смотреть `git log -1`. Дерево должно быть чистым.
+- **Поток:** меню (Продолжить/Новая игра/Настройки/Авторы/Выход) → обучение → лагерь →
+  пилоны/карта миссий. Продолжить ведёт в лагерь. См. `docs/FLOW.md`.
+- **Герои:** 5 из 6 основных (Кэнта, Рин, Мира, Гром, Тень) на скелетной CC0-базе
+  Quaternius + UAL1 + KayKit; головы/волосы/бороды/маски, оружие в `hand_r`.
+  Скины 0/1/2 — палитры + Blender-аксессуары (`assets_src/models/heroes/accessories`).
+  Blender MCP работает (3.6.23); полные скелетные костюмы ещё нет. См. `docs/models/HERO_CC0.md`.
+- **Геймплей:** 9 миссий + в работе 10-я `catacombs` (подземелье). `alpha-check.ps1`
+  прогоняет все миссии headless до `ENCOUNTER finished`; net-касты имеют `action_id`,
+  accept/reject и откат маны/КД (`tests/net_cast_check.tscn`).
+- **Окружение:** Quaternius RTS/Nature + KayKit Dungeon; `AssetDecor`, WatchTower-башни,
+  Kenney skybox. Террейнов в `Desktop\assets` не нашлось, только skyboxes; если появятся —
+  подключать.
+- **Prime World:** глубокий разбор в `docs/PRIME_WORLD_DEEP.md`; топ-5 — HUD/овертипы,
+  эффект-лист способностей, выбор героя, PvE-цель/артефакт, ввод.
+- **Контент-спринт:** `docs/CONTENT_SPRINT.md` — катакомбы, враги, NPC, сундуки, лут.
+- Проверки: import, `qa_abilities`, `net_cast_check`, `encounter_guard`, `blink_check`,
+  `main.tscn` 900, `coop-check.ps1 10`, `alpha-check.ps1`.
+- Лимит чата близок: сначала обновлять HANDOFF/CHANGELOG и пушить, потом кодить.
+
+---
+
 Ты продолжаешь разработку story-moba в `C:\Users\user\projects\story-moba`.
 Отвечай по-русски, кратко и честно, без воды. Не выдумывай результаты: если что-то
 не проверено — так и скажи.
