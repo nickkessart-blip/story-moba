@@ -37,7 +37,7 @@ func _check(name: String, ok: bool) -> void:
 func _test_add_equip(hero: Hero) -> void:
 	Inventory.clear_all()
 	await get_tree().process_frame
-	_check("progress v2", int(Progress.data.get("version", 0)) == 2)
+	_check("progress v3", int(Progress.data.get("version", 0)) == Progress.VERSION)
 	var before := Inventory.bag().size()
 	_check("add item", Inventory.add_item("hammer", 1))
 	_check("bag grew", Inventory.bag().size() >= before + 1)

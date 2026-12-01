@@ -42,6 +42,8 @@ func _ready() -> void:
 		_open_shop.call_deferred()
 	elif OS.get_environment("SHOW_UI") == "missions":
 		_open_missions.call_deferred()
+	elif OS.get_environment("SHOW_UI") == "character":
+		_open_character.call_deferred()
 	Net.connected.connect(_on_net_connected)
 	Net.connection_failed.connect(_on_net_connection_failed)
 
@@ -321,7 +323,7 @@ func _build_ui() -> void:
 	_update_status()
 
 	var hint := Label.new()
-	hint.text = "ПКМ — идти · Пробел — войти · I — инвентарь · J — журнал · K — скины · M — меню"
+	hint.text = "ПКМ — идти · Пробел — войти · C — персонаж · I — инвентарь · J — журнал · K — скины · M — меню"
 	hint.position = Vector2(24, 78)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_font_size_override("font_size", 13)
@@ -364,14 +366,14 @@ func _build_ui() -> void:
 func _build_hub_menu(root: Control) -> void:
 	var panel := Panel.new()
 	panel.position = Vector2(1008, 10)
-	panel.size = Vector2(258, 292)
+	panel.size = Vector2(258, 366)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	UiStyle.apply_panel(panel, "menu")
 	root.add_child(panel)
 
 	var box := VBoxContainer.new()
 	box.position = Vector2(12, 12)
-	box.size = Vector2(234, 268)
+	box.size = Vector2(234, 342)
 	box.add_theme_constant_override("separation", 5)
 	panel.add_child(box)
 
@@ -382,6 +384,10 @@ func _build_hub_menu(root: Control) -> void:
 	var mission_button := _hub_button("Миссии / карта", true)
 	mission_button.pressed.connect(_open_missions)
 	box.add_child(mission_button)
+
+	var character_button := _hub_button("Персонаж (C)", true)
+	character_button.pressed.connect(_open_character)
+	box.add_child(character_button)
 
 	var inventory_button := _hub_button("Инвентарь (I)")
 	inventory_button.pressed.connect(_open_inventory)
@@ -445,6 +451,12 @@ func _open_shop() -> void:
 			player.refresh_skin()
 		_update_status()
 	)
+
+
+func _open_character() -> void:
+	var ui := CharacterUI.new()
+	ui.hero = player
+	add_child(ui)
 
 
 func _open_inventory() -> void:
@@ -608,6 +620,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_to_menu()
 		KEY_K:
 			_open_shop()
+		KEY_C:
+			_open_character()
 		KEY_I:
 			_open_inventory()
 		KEY_J:

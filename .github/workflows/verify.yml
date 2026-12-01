@@ -28,6 +28,15 @@ jobs:
             exit 1
           fi
 
+      - name: Progression check
+        run: |
+          ./godot --headless --path . res://tests/progression_check.tscn --fixed-fps 60 --quit-after 900 2>&1 | tee progression.log
+          grep -q "QA_PROGRESSION PASS" progression.log
+          if grep -q "SCRIPT ERROR" progression.log; then
+            echo "Script errors during progression check"
+            exit 1
+          fi
+
       - name: Smoke test (30 s simulated)
         run: |
           ./godot --headless --path . res://main.tscn --fixed-fps 60 --quit-after 1800 2>&1 | tee smoke.log

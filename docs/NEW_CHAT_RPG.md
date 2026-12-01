@@ -1,4 +1,4 @@
-# Story MOBA — состояние на 01.12.2026 (RPG-срез)
+# Story MOBA — состояние на 02.12.2026 (RPG-срез)
 
 ## Промт для нового чата
 
@@ -8,23 +8,24 @@
 docs/PRIME_WORLD_DEEP.md, CHANGELOG.md. Затем git status, git log --oneline -5.
 
 Текущее состояние: 13 миссий, 6 героев, 3 скина, интерактивная карта,
-HUD-овертипы, 3D-лут, инвентарь с сеткой/сундуком/вендором, журнал квестов.
+HUD-овертипы, 3D-лут, инвентарь с сеткой/сундуком/вендором, журнал квестов,
+постоянная прогрессия героя (уровень/XP/очки/таланты 3×3) и экран персонажа (C).
 Godot 4.7.2, GDScript, GL Compatibility, GT 620M, 1280×720.
 Релиз: 1.0, portable + installer. Контент: 6 героев/13 миссий полировать,
 к 1.0 добавить 2 героя и 2 биома. Лут личный у каждого.
 
 Не ломать alpha-check 13/13, coop-check, net-касты, скины и карту.
-Следующий P0: постоянная прогрессия героя (уровень/XP/очки), экран персонажа,
-таланты, редкости/аффиксы, вендор-NPC и сундук в мире, маркеры квестов на карте.
-Затем release hardening: export presets, Windows portable+installer, версия,
-локализация RU/EN, контроллер, achievements/cloud, ручной плейтест.
+Следующий P0: редкости/аффиксы и лут-таблицы, вендор-NPC и сундук в мире,
+маркеры квестов на карте. Затем release hardening: export presets,
+Windows portable+installer, версия, локализация RU/EN, контроллер,
+achievements/cloud, ручной плейтест.
 Отвечай по-русски, кратко и честно; не выдумывай проверки.
 ```
 
 ## Git
 
 - Репозиторий: `github.com/nickkessart-blip/story-moba`, ветка `main`, private.
-- Последний коммит с инвентарём/квестами: `3dee9a6` (проверить `git log -1`).
+- Последний коммит с прогрессией/экраном персонажа — см. `git log -1`.
 - Дерево должно быть чистым; CI `verify` на GitHub Actions.
 - `VERSION` всё ещё `0.1.0` — перед релизом синхронизировать с документацией.
 
@@ -37,6 +38,8 @@ Godot 4.7.2, GDScript, GL Compatibility, GT 620M, 1280×720.
 - HUD-овертипы, тултипы способностей, цифры урона/лечения, авто-качество.
 - Инвентарь: сумка 24, сундук 60, 3 слота экипировки, 3 расходника, вендор.
 - Журнал квестов: 13 глав + 6 побочных, HUD-трекер.
+- Постоянная прогрессия: `Progress` v3 (`heroes`), уровень 1–15 и таланты
+  3×3 сохраняются; экран персонажа (C) со статами и экипировкой.
 - Кооп на 2, net-касты с accept/reject, личный лут.
 
 ## Управление
@@ -54,8 +57,10 @@ Godot 4.7.2, GDScript, GL Compatibility, GT 620M, 1280×720.
 - `scripts/ui/quest_journal_ui.gd` — журнал `J`.
 - `scripts/ui/mission_map_canvas.gd`, `map_node.gd` — интерактивная карта.
 - `scripts/combat/loot_drop.gd` — 3D-лут.
-- `scripts/core/progress.gd` — profile v2 (inventory + quests в одном JSON).
-- `tests/inventory_check.tscn`, `tests/quest_check.tscn`.
+- `scripts/core/progress.gd` — profile v3 (inventory + quests + heroes в одном JSON).
+- `scripts/ui/character_ui.gd` — экран персонажа C (статы/экипировка/таланты).
+- `tests/inventory_check.tscn`, `tests/quest_check.tscn`,
+  `tests/progression_check.tscn`.
 - `assets/ui/items/*.png` — иконки предметов (рендер 3D-моделей).
 - `docs/screenshots/inventory.png`, `hud_consumables.png`,
   `quest_journal.png`, `hud_quest_tracker.png`, `missions_map.png`.
@@ -67,6 +72,7 @@ $G='C:\Users\user\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 & $G --headless --import --path .
 & $G --headless --path . res://tests/inventory_check.tscn --fixed-fps 60 --quit-after 1500
 & $G --headless --path . res://tests/quest_check.tscn --fixed-fps 60 --quit-after 1500
+& $G --headless --path . res://tests/progression_check.tscn --fixed-fps 60 --quit-after 1500
 & $G --headless --path . res://tests/qa_abilities.tscn --fixed-fps 60 --quit-after 1500
 & $G --headless --path . res://tests/dungeon_check.tscn --fixed-fps 60 --quit-after 1500
 & $G --headless --path . res://tests/mission_map_check.tscn --fixed-fps 60 --quit-after 1500
@@ -74,13 +80,13 @@ $G='C:\Users\user\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 .\coop-check.ps1 10
 ```
 
-Последний прогон: inventory/quest/qa/dungeon/map PASS; alpha 13/13;
+Последний прогон: inventory/quest/progression/qa/juice PASS; alpha 13/13;
 coop PASS. Перед релизом обязательно повторить вручную.
 
 ## Следующие задачи по приоритету
 
-1. **Постоянная прогрессия:** уровень/XP/очки героя в `Progress`, экран `C`,
-   таланты 3×3, применение при спавне и в лагере.
+1. ~~Постоянная прогрессия~~ — сделано: `Progress` v3, экран C, таланты 3×3,
+   сохранение при спавне/этапе/конце матча.
 2. **Itemization:** редкости/аффиксы/сеты, лут-таблицы, сравнение в тултипе,
    вендор-NPC и сундук в мире (не только вкладки UI).
 3. **Квесты:** маркеры на карте, waypoint в мире, несколько побочных NPC,
@@ -92,8 +98,8 @@ coop PASS. Перед релизом обязательно повторить �
 
 ## Известные ограничения
 
-- Инвентарь/квесты личные; торговли и сетевой синхронизации предметов нет.
-- Нет постоянного уровня/талантов — следующий крупный слой.
+- Инвентарь/квесты/прогрессия личные; торговли и сетевой синхронизации предметов нет.
+- Уровень/таланты в коопе не синхронизируются: каждый видит свой профиль.
 - Вендор/сундук пока вкладки UI, а не NPC/объекты в мире.
 - `VERSION` 0.1.0; Windows portable/installer ещё не собраны.
 - Ручной плейтест и баланс новых систем не проводились.

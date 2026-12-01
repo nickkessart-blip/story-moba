@@ -76,6 +76,8 @@ func _ready() -> void:
 	var show_ui := OS.get_environment("SHOW_UI")
 	if show_ui == "skills":
 		_open_skills.call_deferred()
+	elif show_ui == "character":
+		_open_character.call_deferred()
 	elif show_ui == "pause" and pause_menu != null:
 		pause_menu.open.call_deferred()
 	elif show_ui == "settings":
@@ -294,6 +296,7 @@ func _load_checkpoint() -> void:
 func _on_stage_checkpoint(index: int, _total: int, title: String) -> void:
 	if index > 0:
 		player.gain_xp(80.0)
+	_save_local_hero_meta()
 	Telemetry.event("stage", {"index": index, "title": title})
 	Telemetry.flush("running")
 	if Game.net_mode == "client":
@@ -382,6 +385,16 @@ func _open_skills() -> void:
 	)
 
 
+func _open_character() -> void:
+	get_tree().paused = true
+	var ui := CharacterUI.new()
+	ui.hero = player
+	add_child(ui)
+	ui.closed.connect(func() -> void:
+		get_tree().paused = false
+	)
+
+
 func _open_inventory() -> void:
 	if get_tree().paused:
 		return
@@ -440,6 +453,7 @@ func _on_match_ended_progress(winner: int) -> void:
 		Game.after_tutorial = true
 	if winner == 0:
 		Progress.add_embers(Catalog.mission_ember_reward(Game.selected_mission_id, player.level))
+	_save_local_hero_meta()
 	Progress.record(
 		Game.selected_mission_id,
 		"victory" if winner == 0 else "defeat",
@@ -447,6 +461,13 @@ func _on_match_ended_progress(winner: int) -> void:
 		player.level if player != null else 1,
 		Game.selected_hero_id
 	)
+
+
+## Уровень/XP/очки/таланты пишутся в профиль на этапе, в конце матча и при выходе.
+func _save_local_hero_meta() -> void:
+	var local: Hero = player2 if Game.net_mode == "client" else player
+	if local != null and is_instance_valid(local) and local.is_local:
+		local.save_meta()
 
 
 func _build_hud() -> void:
@@ -473,6 +494,7 @@ func _spawn_bench_units(count: int) -> void:
 
 
 func _exit_tree() -> void:
+	_save_local_hero_meta()
 	AimCursor.reset()
 	MatLib.clear_cache()
 	Fx.clear_cache()
@@ -490,6 +512,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_T:
 		if Game.state == Game.State.RUNNING and Game.net_mode == "solo" and not get_tree().paused:
 			_open_skills()
+		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_C:
+		if Game.state == Game.State.RUNNING and Game.net_mode == "solo" and not get_tree().paused:
+			_open_character()
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ENTER:
 		if Game.state == Game.State.ENDED:

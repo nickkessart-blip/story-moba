@@ -110,6 +110,7 @@ func _ready() -> void:
 	super._ready()
 	xp_reward = 100.0
 	_base_move_speed = move_speed
+	_load_meta()
 
 	var hero_id := "atlas"
 	if hero_def != null:
@@ -222,21 +223,54 @@ func _tick_ai(delta: float) -> void:
 		_bot_tick(delta)
 
 
+## Уровень и таланты — постоянные: локальный герой читает их из Progress.
+func _load_meta() -> void:
+	if not is_local or hero_def == null:
+		return
+	var st := Progress.hero_state(String(hero_def.id))
+	level = clampi(int(st.get("level", 1)), 1, MAX_LEVEL)
+	xp = maxf(float(st.get("xp", 0.0)), 0.0)
+	xp_to_next = _xp_for_level(level)
+	skill_points = maxi(int(st.get("points", 0)), 0)
+	var talents: Dictionary = st.get("talents", {})
+	for branch in skill_counts.keys():
+		skill_counts[branch] = clampi(int(talents.get(branch, 0)), 0, 3)
+	if level >= MAX_LEVEL:
+		xp = 0.0
+	_recalc_skills()
+	hp = max_hp
+
+
+func _xp_for_level(lvl: int) -> float:
+	return 60.0 + float(maxi(lvl, 1) - 1) * 20.0
+
+
+## Записать текущий уровень/XP/очки/таланты в профиль (только локальный герой).
+func save_meta() -> void:
+	if not is_local or hero_def == null:
+		return
+	Progress.save_hero_state(String(hero_def.id), level, xp, skill_points, skill_counts)
+
+
 func gain_xp(amount: float) -> void:
 	if level >= MAX_LEVEL or amount <= 0.0:
 		return
 	xp += amount
+	var leveled := false
 	while xp >= xp_to_next and level < MAX_LEVEL:
 		xp -= xp_to_next
 		level += 1
-		xp_to_next = 60.0 + float(level - 1) * 20.0
+		xp_to_next = _xp_for_level(level)
 		skill_points += 1
+		leveled = true
 		EventBus.hero_leveled.emit(self, level)
 		Sfx.play("level")
 		if hero_def:
 			print("LEVEL %d %s" % [level, hero_def.display_name])
 	if level >= MAX_LEVEL:
 		xp = 0.0
+	if leveled:
+		save_meta()
 
 
 ## Каждый уровень — +5% к урону автоатак и способностей.
@@ -265,16 +299,18 @@ func apply_skill(branch: String) -> bool:
 	skill_points -= 1
 	skill_counts[branch] = count + 1
 	_recalc_skills()
+	save_meta()
 	return true
 
 
 func _recalc_skills() -> void:
+	var was_full := hp >= max_hp - 0.5
 	skill_damage = 1.0 + 0.08 * float(skill_counts.get("power", 0))
 	skill_hp = 1.0 + 0.08 * float(skill_counts.get("guard", 0))
 	skill_cooldown = maxf(0.7, 1.0 - 0.06 * float(skill_counts.get("focus", 0)))
 	if hero_def != null:
 		max_hp = hero_def.max_hp * modifier_hp * skill_hp + item_hp
-		hp = minf(hp, max_hp)
+		hp = max_hp if was_full else minf(hp, max_hp)
 		if _bar:
 			_bar.set_ratio(hp / maxf(max_hp, 1.0))
 
@@ -294,6 +330,7 @@ func apply_modifier(modifier: Dictionary) -> void:
 
 
 func apply_item(item: ItemDef) -> void:
+	var was_full := hp >= max_hp - 0.5
 	equipment[item.slot] = item
 	item_damage = 1.0
 	item_hp = 0.0
@@ -307,7 +344,7 @@ func apply_item(item: ItemDef) -> void:
 		item_heal *= it.heal
 	if hero_def != null:
 		max_hp = hero_def.max_hp * modifier_hp * skill_hp + item_hp
-		hp = minf(hp, max_hp)
+		hp = max_hp if was_full else minf(hp, max_hp)
 		if _bar:
 			_bar.set_ratio(hp / maxf(max_hp, 1.0))
 
