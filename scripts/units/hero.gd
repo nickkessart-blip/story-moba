@@ -1128,6 +1128,8 @@ func _heal_unit(target: Unit, amount: float, overheal_shield: bool) -> void:
 	var before := target.hp
 	target.set_hp(minf(target.hp + amount, target.max_hp))
 	var healed := target.hp - before
+	if healed > 0.5:
+		Juice.heal_number(target.global_position + Vector3(0.0, 1.6, 0.0), healed)
 	var excess := amount - healed
 	if excess > 0.0 and overheal_shield and target is Hero:
 		(target as Hero).add_shield(excess, 6.0)

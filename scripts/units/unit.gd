@@ -788,8 +788,12 @@ func take_damage(amount: float, source: Node = null) -> void:
 		if Game.rng.randf() < 0.12:
 			damage *= 1.5
 			crit = true
+	# Цифры показываем и по врагам, и по игроку (входящий урон — красным).
+	if source is Hero:
 		Juice.damage_number(global_position + Vector3(0.0, 1.5, 0.0), damage, crit)
 		Juice.hitstop()
+	elif self is Hero:
+		Juice.damage_number(global_position + Vector3(0.0, 1.7, 0.0), damage, false, "player")
 	hp = maxf(hp - damage, 0.0)
 	if _bar:
 		_bar.set_ratio(hp / maxf(max_hp, 1.0))

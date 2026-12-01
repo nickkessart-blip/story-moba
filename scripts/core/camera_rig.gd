@@ -25,6 +25,7 @@ func _ready() -> void:
 		_has_focus = true
 		global_position = _focus
 	EventBus.unit_died.connect(_on_unit_died)
+	EventBus.unit_damaged.connect(_on_unit_damaged)
 
 
 func _process(delta: float) -> void:
@@ -69,3 +70,12 @@ func _on_unit_died(unit: Node, _killer: Node) -> void:
 	# Только боссы: обычные крипы и башни не должны дёргать камеру.
 	if unit is Boss or unit is Colossus or (unit is Unit and (unit as Unit).is_in_group("boss")):
 		_trauma = maxf(_trauma, 0.72)
+
+
+func _on_unit_damaged(unit: Node, damage: float, _source: Node) -> void:
+	# Лёгкий импульс только когда бьют героя под камерой; без постоянной тряски.
+	if unit != target or not (unit is Hero):
+		return
+	var hero := unit as Hero
+	var ratio := clampf(damage / maxf(hero.max_hp, 1.0), 0.0, 0.25)
+	_trauma = maxf(_trauma, ratio * 1.2)
