@@ -84,6 +84,8 @@ Fantasy Town; цель «спасти 3 жителей» (`RescueQuest`) даё�
 лёгкая тряска камеры от ударов по герою; `tests/juice_check` PASS.
 Лут: сундуки/элиты роняют 3D-предметы (KayKit Resource/RPG Tools + Fantasy Props),
 автоподбор при подходе, `tests/loot_check` PASS, `docs/screenshots/loot_models.png`.
+Карта миссий: 13 изометрических иконок Kenney Miniatures + ScrollContainer;
+`docs/screenshots/missions_icons.png`, генератор `tools/make_mission_icons.py`.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 

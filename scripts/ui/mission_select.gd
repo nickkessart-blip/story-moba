@@ -71,11 +71,17 @@ func _ready() -> void:
 	rule.custom_minimum_size = Vector2(0, 1)
 	box.add_child(rule)
 
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 545)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+
 	_grid = GridContainer.new()
 	_grid.columns = 4
 	_grid.add_theme_constant_override("h_separation", 14)
 	_grid.add_theme_constant_override("v_separation", 14)
-	box.add_child(_grid)
+	scroll.add_child(_grid)
 	_rebuild()
 
 	var back := Button.new()
@@ -113,6 +119,16 @@ func _make_card(id: String) -> Control:
 	head.add_theme_constant_override("separation", 6)
 	box.add_child(head)
 
+	var icon_path := "res://assets/ui/missions/%s.png" % id
+	if ResourceLoader.exists(icon_path):
+		var thumb := TextureRect.new()
+		thumb.texture = load(icon_path)
+		thumb.custom_minimum_size = Vector2(36, 36)
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		head.add_child(thumb)
+
 	var mark := Label.new()
 	mark.text = "✓" if Progress.completed(id) else ("◆" if selected else "·")
 	mark.add_theme_font_size_override("font_size", 16)
@@ -123,7 +139,8 @@ func _make_card(id: String) -> Control:
 
 	var title_label := Label.new()
 	title_label.text = Catalog.mission_title(id)
-	title_label.add_theme_font_size_override("font_size", 17)
+	title_label.add_theme_font_size_override("font_size", 16)
+	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UiStyle.apply_label(title_label, "body")
 	title_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT if selected else UiStyle.WARM_WHITE)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
