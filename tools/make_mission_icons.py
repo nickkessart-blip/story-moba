@@ -35,9 +35,15 @@ def main() -> None:
         base = Image.open(os.path.join(BASE, base_name + "_S.png")).convert("RGBA")
         obj = Image.open(os.path.join(folder, obj_name + "_S.png")).convert("RGBA")
         base.alpha_composite(obj)
-        # Нижняя часть спрайта: плитка + объект, квадрат 216x216.
-        icon = base.crop((20, 296, 236, 512)).resize((128, 128), Image.LANCZOS)
-        icon.save(os.path.join(OUT, mission + ".png"))
+        # Нижняя часть спрайта: плитка + объект.
+        icon = base.crop((0, 240, 256, 512))
+        bbox = icon.getbbox()
+        if bbox:
+            icon = icon.crop(bbox)
+        side = max(icon.width, icon.height) + 12
+        canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        canvas.alpha_composite(icon, ((side - icon.width) // 2, (side - icon.height) // 2))
+        canvas.resize((128, 128), Image.LANCZOS).save(os.path.join(OUT, mission + ".png"))
         print("mission icon", mission)
 
 

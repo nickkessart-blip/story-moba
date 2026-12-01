@@ -1,25 +1,87 @@
 class_name MissionSelectUI
 extends CanvasLayer
-## Полноэкранный выбор миссии: карточки с описанием, тегами и лучшим временем.
-## Фон — ключевой арт меню, если он импортирован.
+## Интерактивная карта миссий в духе Wayfinder: континент, дороги, узлы,
+## панель деталей и запуск по клику. API прежний: closed / launch_on_select.
 
 signal closed
 
-## true — выбор миссии сразу запускает main.tscn (хаб/карта, QA MISSIONS=1).
 var launch_on_select := false
-## true — не сбрасывать continue_from_save (запуск из хаба после «Продолжить»).
 var preserve_continue := false
 
 const KEYART := "res://assets/ui/menu_keyart.jpg"
 
-var _grid: GridContainer
+var _map: MissionMapCanvas
 var _counter: Label
+var _details: VBoxContainer
+var _detail_icon: TextureRect
+var _detail_title: Label
+var _detail_tags: Label
+var _detail_desc: Label
+var _detail_reward: Label
+var _detail_best: Label
+var _start: Button
+var _focused := ""
 
 
 func _ready() -> void:
 	layer = 40
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
+	_background()
+
+	var root := MarginContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("margin_left", 22)
+	root.add_theme_constant_override("margin_right", 22)
+	root.add_theme_constant_override("margin_top", 18)
+	root.add_theme_constant_override("margin_bottom", 16)
+	add_child(root)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	root.add_child(box)
+
+	box.add_child(_build_header())
+
+	var main := HBoxContainer.new()
+	main.add_theme_constant_override("separation", 14)
+	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(main)
+
+	var map_panel := PanelContainer.new()
+	UiStyle.apply_container(map_panel, "stone")
+	map_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main.add_child(map_panel)
+
+	_map = MissionMapCanvas.new()
+	_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_map.node_chosen.connect(_on_node_chosen)
+	_map.node_focused.connect(_on_node_focused)
+	map_panel.add_child(_map)
+
+	var detail_panel := PanelContainer.new()
+	UiStyle.apply_container(detail_panel, "stone")
+	detail_panel.custom_minimum_size = Vector2(326, 0)
+	main.add_child(detail_panel)
+	_build_details(detail_panel)
+
+	var hint := Label.new()
+	hint.text = "Клик по узлу — выбрать · повторный клик или «Начать» — в бой · ←/→ — узлы · Esc — назад"
+	hint.add_theme_font_size_override("font_size", 12)
+	UiStyle.apply_label(hint, "muted")
+	box.add_child(hint)
+
+	_focused = Game.selected_mission_id
+	if _focused == "" or not Catalog.mission_list().has(_focused):
+		_focused = Catalog.mission_list()[0]
+	_map.build(_focused)
+	_show_details(_focused)
+	_map.call_deferred("_place")
+
+
+func _background() -> void:
 	if ResourceLoader.exists(KEYART):
 		var art := TextureRect.new()
 		art.texture = load(KEYART)
@@ -27,34 +89,22 @@ func _ready() -> void:
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		art.modulate = Color(0.55, 0.62, 0.75)
+		art.modulate = Color(0.42, 0.48, 0.60)
 		add_child(art)
 		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
 	var dim := ColorRect.new()
-	dim.color = Color(0.015, 0.02, 0.03, 0.72)
+	dim.color = Color(0.010, 0.014, 0.020, 0.82)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var panel := PanelContainer.new()
-	UiStyle.apply_container(panel, "stone")
-	center.add_child(panel)
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	panel.add_child(box)
-
+func _build_header() -> Control:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 12)
-	box.add_child(header)
 
 	var title := Label.new()
-	title.text = "ВЫБОР МИССИИ"
+	title.text = "КАРТА МИССИЙ"
 	title.add_theme_font_size_override("font_size", 30)
 	UiStyle.apply_label(title, "gold")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -63,138 +113,126 @@ func _ready() -> void:
 	_counter = Label.new()
 	_counter.add_theme_font_size_override("font_size", 14)
 	UiStyle.apply_label(_counter, "muted")
-	_counter.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_counter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_counter)
 
+	var close := Button.new()
+	close.text = "Назад"
+	close.custom_minimum_size = Vector2(96, 34)
+	close.add_theme_font_size_override("font_size", 15)
+	UiStyle.apply_button(close)
+	close.pressed.connect(_close)
+	header.add_child(close)
+	return header
+
+
+func _build_details(panel: PanelContainer) -> void:
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	panel.add_child(margin)
+
+	_details = VBoxContainer.new()
+	_details.add_theme_constant_override("separation", 8)
+	margin.add_child(_details)
+
+	_detail_icon = TextureRect.new()
+	_detail_icon.custom_minimum_size = Vector2(0, 118)
+	_detail_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_detail_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_details.add_child(_detail_icon)
+
+	_detail_title = Label.new()
+	_detail_title.add_theme_font_size_override("font_size", 21)
+	_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.apply_label(_detail_title, "gold")
+	_details.add_child(_detail_title)
+
+	_detail_tags = Label.new()
+	_detail_tags.add_theme_font_size_override("font_size", 12)
+	UiStyle.apply_label(_detail_tags, "cool")
+	_details.add_child(_detail_tags)
+
 	var rule := ColorRect.new()
-	UiStyle.apply_rule(rule, 0.28)
+	UiStyle.apply_rule(rule, 0.22)
 	rule.custom_minimum_size = Vector2(0, 1)
-	box.add_child(rule)
+	_details.add_child(rule)
 
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 545)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
+	_detail_desc = Label.new()
+	_detail_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_desc.add_theme_font_size_override("font_size", 13)
+	UiStyle.apply_label(_detail_desc, "body")
+	_detail_desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_details.add_child(_detail_desc)
 
-	_grid = GridContainer.new()
-	_grid.columns = 4
-	_grid.add_theme_constant_override("h_separation", 14)
-	_grid.add_theme_constant_override("v_separation", 14)
-	scroll.add_child(_grid)
-	_rebuild()
+	_detail_reward = Label.new()
+	_detail_reward.add_theme_font_size_override("font_size", 13)
+	UiStyle.apply_label(_detail_reward, "gold")
+	_details.add_child(_detail_reward)
 
-	var back := Button.new()
-	back.text = "Назад"
-	back.custom_minimum_size = Vector2(0, 40)
-	back.add_theme_font_size_override("font_size", 17)
-	UiStyle.apply_button(back)
-	back.pressed.connect(_close)
-	box.add_child(back)
+	_detail_best = Label.new()
+	_detail_best.add_theme_font_size_override("font_size", 12)
+	UiStyle.apply_label(_detail_best, "muted")
+	_details.add_child(_detail_best)
+
+	_start = Button.new()
+	_start.custom_minimum_size = Vector2(0, 44)
+	_start.add_theme_font_size_override("font_size", 17)
+	UiStyle.apply_button(_start)
+	_start.pressed.connect(func() -> void: _select(_focused))
+	_details.add_child(_start)
 
 
-func _rebuild() -> void:
-	for child in _grid.get_children():
-		child.queue_free()
+func _show_details(id: String) -> void:
+	if _detail_title == null:
+		return
+	_detail_title.text = Catalog.mission_title(id)
+	_detail_tags.text = Catalog.mission_tags(id)
+	_detail_desc.text = Catalog.mission_description(id)
+	_detail_reward.text = "Награда: %d углей" % Catalog.mission_ember_reward(id, 1)
+	var best := Progress.best_time(id)
+	_detail_best.text = ("Лучшее время: %d с" % int(best)) if best > 0.0 else "Ещё не пройдена"
+	var icon_path := "res://assets/ui/missions/%s.png" % id
+	_detail_icon.texture = load(icon_path) if ResourceLoader.exists(icon_path) else null
+	_start.text = "НАЧАТЬ МИССИЮ" if launch_on_select else "ВЫБРАТЬ"
+	_refresh_counter()
 
+
+func _focus(id: String) -> void:
+	_focused = id
+	Game.selected_mission_id = id
+	_map.set_selected(id)
+	_show_details(id)
+
+
+func _on_node_chosen(id: String) -> void:
+	if id == _focused:
+		_select(id)
+	else:
+		_focus(id)
+
+
+func _on_node_focused(id: String) -> void:
+	# Hover только показывает детали, выбор — по клику.
+	_show_details(id)
+
+
+func _refresh_counter() -> void:
+	if _counter == null:
+		return
 	var done := 0
-	for id in Catalog.mission_list():
+	var ids := Catalog.mission_list()
+	for id in ids:
 		if Progress.completed(id):
 			done += 1
-		_grid.add_child(_make_card(str(id)))
-	_counter.text = "пройдено %d / %d" % [done, Catalog.mission_list().size()]
-
-
-func _make_card(id: String) -> Control:
-	var selected := id == Game.selected_mission_id
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(238, 150)
-	card.add_theme_stylebox_override("panel", _card_style(selected, false))
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	card.add_child(box)
-
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 6)
-	box.add_child(head)
-
-	var icon_path := "res://assets/ui/missions/%s.png" % id
-	if ResourceLoader.exists(icon_path):
-		var thumb := TextureRect.new()
-		thumb.texture = load(icon_path)
-		thumb.custom_minimum_size = Vector2(36, 36)
-		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		head.add_child(thumb)
-
-	var mark := Label.new()
-	mark.text = "✓" if Progress.completed(id) else ("◆" if selected else "·")
-	mark.add_theme_font_size_override("font_size", 16)
-	UiStyle.apply_label(mark, "body")
-	mark.add_theme_color_override("font_color", UiStyle.COOL_GRAY if Progress.completed(id) else (UiStyle.GOLD_BRIGHT if selected else UiStyle.MUTED))
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(mark)
-
-	var title_label := Label.new()
-	title_label.text = Catalog.mission_title(id)
-	title_label.add_theme_font_size_override("font_size", 16)
-	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiStyle.apply_label(title_label, "body")
-	title_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT if selected else UiStyle.WARM_WHITE)
-	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(title_label)
-
-	var tags := Label.new()
-	tags.text = Catalog.mission_tags(id)
-	tags.add_theme_font_size_override("font_size", 12)
-	UiStyle.apply_label(tags, "body")
-	tags.add_theme_color_override("font_color", UiStyle.COOL_GRAY)
-	tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(tags)
-
-	var desc := Label.new()
-	desc.text = Catalog.mission_description(id)
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.max_lines_visible = 2
-	desc.add_theme_font_size_override("font_size", 12)
-	UiStyle.apply_label(desc, "cool")
-	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(desc)
-
-	var best := Progress.best_time(id)
-	var footer := Label.new()
-	footer.text = ("лучшее: %d с" % int(best)) if best > 0.0 else "не пройдена"
-	footer.add_theme_font_size_override("font_size", 12)
-	UiStyle.apply_label(footer, "body")
-	footer.add_theme_color_override("font_color", UiStyle.GOLD if best > 0.0 else UiStyle.MUTED)
-	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(footer)
-
-	var btn := Button.new()
-	btn.flat = true
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	btn.pressed.connect(_select.bind(id))
-	btn.mouse_entered.connect(func() -> void: card.add_theme_stylebox_override("panel", _card_style(selected, true)))
-	btn.mouse_exited.connect(func() -> void: card.add_theme_stylebox_override("panel", _card_style(selected, false)))
-	card.add_child(btn)
-	return card
-
-
-func _card_style(selected: bool, hover: bool) -> StyleBox:
-	if selected:
-		return UiStyle.panel("card_selected_hover" if hover else "card_selected")
-	if hover:
-		return UiStyle.panel("card_hover")
-	return UiStyle.panel("card")
+	_counter.text = "пройдено %d / %d" % [done, ids.size()]
 
 
 func _select(id: String) -> void:
+	if id == "":
+		return
 	Game.selected_mission_id = id
 	if launch_on_select:
 		if not preserve_continue:
@@ -214,6 +252,19 @@ func _close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE:
 		_close()
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+		_select(_focused)
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_LEFT or event.keycode == KEY_RIGHT:
+		var ids := Catalog.mission_list()
+		var idx := ids.find(_focused)
+		if idx < 0:
+			idx = 0
+		idx = posmod(idx + (1 if event.keycode == KEY_RIGHT else -1), ids.size())
+		_focus(ids[idx])
 		get_viewport().set_input_as_handled()
