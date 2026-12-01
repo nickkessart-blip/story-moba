@@ -607,14 +607,14 @@ static func build_hero(visual_root: Node3D, base_color: Color, hero_id: String, 
 		return null
 	# CC0-скелетные герои (Quaternius + UAL). Пока только те, для кого
 	# собран outfit/atlas/оружие; остальные — старый parts-пайплайн.
-	if skin_index == 0 and HeroAvatar.CONFIGS.has(hero_id) and OS.get_environment("CC0_OFF") == "":
+	if HeroAvatar.CONFIGS.has(hero_id) and OS.get_environment("CC0_OFF") == "":
 		var root := Node3D.new()
 		root.name = "Silhouette"
 		visual_root.add_child(root)
 		var avatar := HeroAvatar.new()
 		avatar.name = "HeroAvatar"
 		root.add_child(avatar)
-		if avatar.build(hero_id):
+		if avatar.build(hero_id, skin_index):
 			return root
 		root.queue_free()
 	# Пилот нового пайплайна: если для героя собран human-parts .bbmodel с

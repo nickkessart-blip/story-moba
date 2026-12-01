@@ -14,11 +14,13 @@ var _marker: MeshInstance3D
 var _encounter_id := 0
 var _stage_id := 0
 static var _next_encounter_id := 0
+var _qa_auto := false
 
 
 func _ready() -> void:
 	_next_encounter_id += 1
 	_encounter_id = _next_encounter_id
+	_qa_auto = OS.get_environment("QA_AUTO") == "1"
 
 
 func start(from_stage := 0) -> void:
@@ -110,8 +112,16 @@ func _spawn_group(stage: EncounterStage) -> int:
 			if u.team != 0:
 				_remaining += 1
 				u.died.connect(_on_died)
+				if _qa_auto:
+					_qa_kill_later(u, 0.3)
 			count += 1
 	return count
+
+
+func _qa_kill_later(u: Unit, delay: float) -> void:
+	await get_tree().create_timer(delay).timeout
+	if is_instance_valid(u) and u.alive:
+		u.take_damage(999999.0, null)
 
 
 func _run_spawns(stage: EncounterStage) -> void:
@@ -126,7 +136,10 @@ func _run_spawns(stage: EncounterStage) -> void:
 func _run_hold(stage: EncounterStage) -> void:
 	var elapsed := 0.0
 	var next_wave := 0.0
-	while elapsed < stage.hold_seconds:
+	var hold := stage.hold_seconds
+	if _qa_auto:
+		hold = minf(hold, 3.0)
+	while elapsed < hold:
 		if not is_inside_tree():
 			return
 		if next_wave <= 0.0:
@@ -154,6 +167,8 @@ func _run_towers() -> void:
 	for t in towers:
 		if t != null and is_instance_valid(t):
 			t.invulnerable = false
+			if _qa_auto:
+				_qa_kill_later(t, 0.4)
 	if _alive_towers() <= 0:
 		return
 	while is_inside_tree() and _alive_towers() > 0:
@@ -178,6 +193,9 @@ func _run_escort(stage: EncounterStage) -> void:
 	if not stage.escort_path.is_empty():
 		escort.global_position = stage.escort_path[0]
 	Net.broadcast_spawn(escort.net_id, "escort", 0, escort.global_position, 1.0)
+	if _qa_auto and not escort.path.is_empty():
+		escort.global_position = escort.path[escort.path.size() - 1]
+		escort.path_index = escort.path.size()
 
 	var next_ambush := 1.5
 	while is_instance_valid(escort) and escort.path_index < escort.path.size():

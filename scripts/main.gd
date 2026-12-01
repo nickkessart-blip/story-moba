@@ -317,8 +317,15 @@ func _on_hero_leveled(hero: Node, level: int) -> void:
 
 func _on_net_action(sender: int, action: String, data: Array) -> void:
 	var hero: Hero = player if sender == 1 else player2
-	if hero != null and is_instance_valid(hero):
-		hero.apply_net_action(action, data)
+	if hero == null or not is_instance_valid(hero):
+		return
+	var ok := hero.apply_net_action(action, data)
+	if action == "cast" and data.size() >= 3:
+		var idx := int(data[0])
+		var cd := 0.0
+		if idx >= 0 and idx < hero.abilities.size():
+			cd = hero.abilities[idx].cooldown_left
+		Net.send_cast_result(sender, int(data[2]), ok, hero.mana, idx, cd)
 
 
 func _on_peer_left(_id: int) -> void:

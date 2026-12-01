@@ -9,6 +9,7 @@ signal peer_left(id: int)
 signal connected
 signal connection_failed
 signal action_received(sender: int, action: String, data: Array)
+signal cast_result(action_id: int, accepted: bool, mana: float, index: int, cooldown_left: float)
 
 const PORT := 27015
 const SNAP_INTERVAL := 0.05        # 20 Гц
@@ -433,6 +434,13 @@ func broadcast_action(action: String, data: Array) -> void:
 	rpc_action.rpc(multiplayer.get_unique_id(), action, data)
 
 
+## Хост подтверждает/отклоняет каст клиента: action_id, мана и КД после каста.
+func send_cast_result(peer_id: int, action_id: int, accepted: bool, mana: float, index: int, cooldown_left: float) -> void:
+	if not is_host or multiplayer.multiplayer_peer == null or peer_id <= 1:
+		return
+	rpc_cast_result.rpc_id(peer_id, action_id, accepted, mana, index, cooldown_left)
+
+
 func broadcast_spawn(id: int, kind: String, team: int, pos: Vector3, tier: float) -> void:
 	if not is_host or multiplayer.multiplayer_peer == null:
 		return
@@ -498,16 +506,23 @@ func rpc_finish(winner: int, match_epoch: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable", 1)
 func rpc_action(_sender: int, action: String, data: Array) -> void:
-	if action not in ["move", "cast", "attack", "stop"]:
+	if action not in ["move", "cast", "attack", "stop", "blink"]:
 		return
 	if data.size() > 4:
 		return
 	var peer := multiplayer.get_remote_sender_id()
 	var now := Time.get_ticks_msec()
-	if now - int(_last_action_ms.get(peer, 0)) < 16:
-		return
-	_last_action_ms[peer] = now
+	# Каст/блик не режем rate-limit'ом: иначе ввод теряется рядом с движением.
+	if action != "cast" and action != "blink":
+		if now - int(_last_action_ms.get(peer, 0)) < 16:
+			return
+		_last_action_ms[peer] = now
 	action_received.emit(peer, action, data)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_cast_result(action_id: int, accepted: bool, mana: float, index: int, cooldown_left: float) -> void:
+	cast_result.emit(action_id, accepted, mana, index, cooldown_left)
 
 
 @rpc("authority", "call_remote", "reliable")

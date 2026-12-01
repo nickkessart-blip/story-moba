@@ -23,6 +23,8 @@ var _echo_t := 0.0
 var _clone_t := 0.0
 var _dash_buff_t := 0.0
 var blink_cd := 0.0
+var _next_action_id := 0
+var _pending_casts: Dictionary = {}
 var _skin_accent := Color.WHITE
 var _skin_vfx := Color.WHITE
 var _skin_ring: MeshInstance3D
@@ -117,6 +119,8 @@ func _ready() -> void:
 	_build_target_ring()
 	_preview = CastPreview.new()
 	add_child(_preview)
+	if Game.net_mode == "client" and is_local:
+		Net.cast_result.connect(_on_cast_result)
 
 
 func _build_collision() -> void:
@@ -393,8 +397,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				_update_preview()
 		elif _preview_index == index:
 			var aim := _aim_point()
-			cast_ability(index, aim)
-			Net.broadcast_action("cast", [index, aim])
+			var before_mana := mana
+			var before_cd: float = abilities[index].cooldown_left if index < abilities.size() else 0.0
+			if cast_ability(index, aim):
+				if Game.net_mode == "client" and is_local:
+					_next_action_id += 1
+					var aid := _next_action_id
+					_pending_casts[aid] = {"index": index, "mana": before_mana, "cd": before_cd}
+					Net.broadcast_action("cast", [index, aim, aid])
+				else:
+					Net.broadcast_action("cast", [index, aim, 0])
 			_preview_index = -1
 			if _preview:
 				_preview.clear_shapes()
@@ -520,14 +532,14 @@ func _update_preview() -> void:
 			_preview.set_circle(global_position, def.radius, def.color)
 
 
-func cast_ability(index: int, aim: Vector3) -> void:
+func cast_ability(index: int, aim: Vector3) -> bool:
 	if not alive or stun_t > 0.0 or index < 0 or index >= abilities.size():
-		return
+		return false
 	var rt := abilities[index]
 	if level < rt.def.unlock_level:
-		return
+		return false
 	if not rt.is_ready() or mana < rt.def.mana_cost:
-		return
+		return false
 
 	var def := rt.def
 	var point := _clamp_point(aim, def.cast_range)
@@ -568,6 +580,7 @@ func cast_ability(index: int, aim: Vector3) -> void:
 	Sfx.play("heal" if def.cast_type == AbilityDef.CastType.SELF else "cast")
 	EventBus.ability_cast.emit(self, def.id)
 	_play_attack_anim()
+	return true
 
 
 # ---------------------------------------------------------------- поведения способностей
@@ -1437,30 +1450,51 @@ func _perform_attack(victim: Unit) -> void:
 		p.global_position = global_position + Vector3(0.0, 1.0, 0.0) + dir * 0.7
 
 
-func apply_net_action(action: String, data: Array) -> void:
+func apply_net_action(action: String, data: Array) -> bool:
 	if not alive:
-		return
+		return false
 	match action:
 		"move":
 			if data.size() >= 1:
 				move_target = data[0]
 				has_move_target = true
 				target = null
+				return true
 		"cast":
 			if data.size() >= 2:
-				cast_ability(int(data[0]), data[1])
+				return cast_ability(int(data[0]), data[1])
 		"attack":
 			if data.size() >= 1:
 				var u := Net.unit_by_id(int(data[0]))
 				if u != null and u.alive and u.team != team:
 					target = u
 					has_move_target = false
+					return true
 		"stop":
 			has_move_target = false
 			velocity = Vector3.ZERO
+			return true
 		"blink":
 			if data.size() >= 1:
-				_try_blink(data[0])
+				return _try_blink(data[0])
+	return false
+
+
+## Ответ хоста на предсказанный каст клиента: кулдаун/мана откатываются или
+## подтверждаются значениями хоста. Эффект уже предсказан локально.
+func _on_cast_result(action_id: int, accepted: bool, host_mana: float, index: int, cooldown_left: float) -> void:
+	if not _pending_casts.has(action_id):
+		return
+	var before: Dictionary = _pending_casts[action_id]
+	_pending_casts.erase(action_id)
+	if index < 0 or index >= abilities.size():
+		return
+	if accepted:
+		mana = clampf(host_mana, 0.0, max_mana)
+		abilities[index].cooldown_left = maxf(cooldown_left, 0.0)
+	else:
+		mana = clampf(float(before["mana"]), 0.0, max_mana)
+		abilities[int(before["index"])].cooldown_left = float(before["cd"])
 
 
 func _team_heal(def: AbilityDef, dmg: float) -> void:

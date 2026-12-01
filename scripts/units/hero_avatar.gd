@@ -53,6 +53,12 @@ const CONFIGS := {
 		"attack": "Sword_Attack",
 		"scarf": Color(0.34, 0.22, 0.55), "eyes": true, "mask": "cloth",
 		"hair": Color(0.10, 0.10, 0.12),
+		"skins": [
+			{},
+			{"cloth_tint": Color(1.35, 1.22, 0.72), "scarf": Color(0.72, 0.58, 0.24), "eye_color": Color(1.0, 0.92, 0.55), "mask": "hood",
+				"accessory": "res://assets_src/models/heroes/accessories/kenta_mask.glb", "accessory_pos": Vector3(0, 0.06, 0), "accessory_tint": Color(1.15, 0.95, 0.55)},
+			{"cloth_tint": Color(0.44, 0.30, 0.34), "scarf": Color(0.62, 0.10, 0.10), "eye_color": Color(1.0, 0.22, 0.18)},
+		],
 		"scale": 0.97,
 	},
 	"ten": {
@@ -69,6 +75,13 @@ const CONFIGS := {
 		"eye_color": Color(1.0, 0.28, 0.22),
 		"hair": Color(0.08, 0.06, 0.10),
 		"tint": Color(0.78, 0.76, 0.95),
+		"skins": [
+			{},
+			{"cloth_tint": Color(1.28, 1.24, 1.34), "hair": Color(0.82, 0.80, 0.78), "scarf": Color(0.55, 0.52, 0.58),
+				"accessory": "res://assets_src/models/heroes/accessories/ten_collar.glb"},
+			{"cloth_tint": Color(1.32, 0.52, 0.54), "hair": Color(0.08, 0.05, 0.06), "scarf": Color(0.85, 0.12, 0.10), "eye_color": Color(1.0, 0.15, 0.12),
+				"accessory": "res://assets_src/models/heroes/accessories/ten_collar.glb", "accessory_tint": Color(1.2, 0.55, 0.55)},
+		],
 		"scale": 0.97,
 	},
 	"rin": {
@@ -84,6 +97,13 @@ const CONFIGS := {
 		"scarf": Color(0.55, 0.12, 0.12), "eyes": false, "mask": "cloth",
 		"hair": Color(0.55, 0.15, 0.10),
 		"tint": Color(1.0, 0.80, 0.80),
+		"skins": [
+			{},
+			{"cloth_tint": Color(0.85, 1.28, 0.82), "hair": Color(0.78, 0.62, 0.30), "scarf": Color(0.32, 0.52, 0.34),
+				"accessory": "res://assets_src/models/heroes/accessories/rin_goggles.glb", "accessory_pos": Vector3(0, 0.075, -0.045), "accessory_scale": 0.82},
+			{"cloth_tint": Color(0.55, 0.66, 1.32), "hair": Color(0.10, 0.09, 0.12), "scarf": Color(0.24, 0.34, 0.62),
+				"accessory": "res://assets_src/models/heroes/accessories/rin_goggles.glb", "accessory_pos": Vector3(0, 0.075, -0.045), "accessory_scale": 0.82, "accessory_tint": Color(0.7, 0.85, 1.2)},
+		],
 		"scale": 0.97,
 	},
 	"mira": {
@@ -99,6 +119,12 @@ const CONFIGS := {
 		"scarf": Color(0.62, 0.58, 0.72), "eyes": false, "mask": "cloth",
 		"hair": Color(0.82, 0.80, 0.72),
 		"tint": Color(1.08, 1.04, 1.02),
+		"skins": [
+			{},
+			{"cloth_tint": Color(1.32, 1.12, 0.64), "hair": Color(0.88, 0.72, 0.38), "scarf": Color(0.72, 0.58, 0.28),
+				"accessory": "res://assets_src/models/heroes/accessories/mira_circlet.glb", "accessory_pos": Vector3(0, 0.03, 0)},
+			{"cloth_tint": Color(0.56, 0.64, 1.28), "hair": Color(0.10, 0.10, 0.14), "scarf": Color(0.28, 0.36, 0.62)},
+		],
 		"scale": 0.97,
 	},
 	"grom": {
@@ -115,6 +141,13 @@ const CONFIGS := {
 		"scarf": Color(0.30, 0.18, 0.12), "eyes": false, "mask": "none",
 		"hair": Color(0.26, 0.18, 0.12),
 		"tint": Color(0.90, 0.92, 0.95),
+		"skins": [
+			{},
+			{"cloth_tint": Color(1.28, 0.90, 0.55), "hair": Color(0.72, 0.32, 0.12), "scarf": Color(0.62, 0.32, 0.14),
+				"accessory": "res://assets_src/models/heroes/accessories/grom_helm.glb", "accessory_pos": Vector3(0, 0.07, 0)},
+			{"cloth_tint": Color(0.58, 0.72, 1.26), "hair": Color(0.86, 0.86, 0.84), "scarf": Color(0.36, 0.46, 0.62),
+				"accessory": "res://assets_src/models/heroes/accessories/grom_helm.glb", "accessory_pos": Vector3(0, 0.07, 0), "accessory_tint": Color(0.75, 0.85, 1.15)},
+		],
 		"scale": 1.05,
 	},
 }
@@ -138,15 +171,23 @@ var _attack_was := false
 var _sway := 0.0
 var _scarf: MeshInstance3D
 var _mask_root: Node3D
+var _head_root: Node3D
 var _head_idx := -1
 var _face_offset := Vector3(0.0, 0.055, 0.13)
+var _accessory: Node3D
 
 
-func build(hero_id: String) -> bool:
+func build(hero_id: String, skin_index := 0) -> bool:
 	var t0 := Time.get_ticks_usec()
-	cfg = CONFIGS.get(hero_id, {})
-	if cfg.is_empty():
+	var base: Dictionary = CONFIGS.get(hero_id, {})
+	if base.is_empty():
 		return false
+	cfg = base.duplicate(true)
+	var variants: Array = cfg.get("skins", [])
+	if skin_index >= 0 and skin_index < variants.size():
+		var variant: Dictionary = variants[skin_index]
+		for k in variant.keys():
+			cfg[k] = variant[k]
 	var parts: Array = cfg["parts"]
 	if parts.is_empty():
 		return false
@@ -215,15 +256,19 @@ func build(hero_id: String) -> bool:
 	merged.set_meta("keep_mat", true)
 	merged.mesh = am
 	skeleton.add_child(merged)
-	if group_names.size() == am.get_surface_count():
-		for i in group_names.size():
-			merged.set_surface_override_material(i, _make_material(String(group_names[i])))
-		if bake:
-			# Запекаем материалы в меш, чтобы рантайм не создавал их каждый раз.
-			for i in am.get_surface_count():
-				am.surface_set_material(i, merged.get_surface_override_material(i))
-			ResourceSaver.save(am, baked_path)
-			print("AVATAR baked %s" % baked_path)
+	var names: Array = group_names.duplicate()
+	if names.is_empty() and am != null:
+		for i in am.get_surface_count():
+			var src_mat := am.surface_get_material(i)
+			names.append(src_mat.resource_name if src_mat != null else "")
+	for i in names.size():
+		merged.set_surface_override_material(i, _make_material(String(names[i])))
+	if bake and not group_names.is_empty():
+		# Запекаем материалы в меш, чтобы рантайм не создавал их каждый раз.
+		for i in am.get_surface_count():
+			am.surface_set_material(i, merged.get_surface_override_material(i))
+		ResourceSaver.save(am, baked_path)
+		print("AVATAR baked %s" % baked_path)
 
 	scale = Vector3.ONE * float(cfg.get("scale", 0.97))
 	_attack_anim = String(cfg.get("attack", "Sword_Attack"))
@@ -231,6 +276,7 @@ func build(hero_id: String) -> bool:
 	_attach_weapon()
 	_build_scarf()
 	_build_mask(hero_id)
+	_attach_accessory()
 	ap.play("Idle", 0.0)
 	if OS.get_environment("AVATAR_DEBUG") != "":
 		print("AVATAR build_ms=%.1f surfaces=%d baked=%s" % [
@@ -420,7 +466,7 @@ func _material_name(mat: Material, mi: MeshInstance3D) -> String:
 
 func _make_material(mat_name: String) -> ShaderMaterial:
 	var tex: Texture2D = null
-	var tint: Color = cfg.get("tint", Color(0.86, 0.88, 0.92))
+	var tint: Color = cfg.get("cloth_tint", cfg.get("tint", Color(0.86, 0.88, 0.92)))
 	var solid := false
 	if mat_name.contains("Eye") and not mat_name.contains("Eyebrow"):
 		tex = load(EYE_PATH)
@@ -430,6 +476,7 @@ func _make_material(mat_name: String) -> ShaderMaterial:
 		tint = cfg.get("hair", Color(0.12, 0.10, 0.10))
 	elif mat_name.contains("Skin") or mat_name == "SKIN":
 		tex = cfg.get("skin", KENTA_SKIN)
+		tint = cfg.get("skin_tint", Color.WHITE)
 	else:
 		var atlases: Dictionary = cfg.get("atlases", {})
 		var path := String(atlases.get(mat_name, ""))
@@ -660,22 +707,37 @@ func _scarf_mesh(width: float, length: float, _state_name: String) -> ArrayMesh:
 	return mesh
 
 
-func _build_mask(hero_id: String) -> void:
+func _ensure_head_root() -> bool:
+	if _head_root != null:
+		return true
 	if skeleton == null:
-		return
-	var mask_kind := String(cfg.get("mask", "none"))
-	if mask_kind == "none" and not bool(cfg.get("eyes", false)):
-		return
+		return false
 	var idx := skeleton.find_bone("Head")
 	if idx < 0:
 		idx = skeleton.find_bone("head")
 	if idx < 0:
-		return
+		return false
 	_head_idx = idx
+	_head_root = Node3D.new()
+	_head_root.name = "HeadRoot"
+	add_child(_head_root)
+	_tick_face()
+	return true
+
+
+func _build_mask(hero_id: String) -> void:
+	if skeleton == null:
+		return
+	if not _ensure_head_root():
+		return
+	var mask_kind := String(cfg.get("mask", "none"))
+	if mask_kind == "none" and not bool(cfg.get("eyes", false)):
+		return
 	_face_offset = Vector3(0.0, 0.04, 0.105 if mask_kind == "cloth" else 0.09)
 	_mask_root = Node3D.new()
 	_mask_root.name = "MaskRoot"
-	add_child(_mask_root)
+	_mask_root.position = _face_offset
+	_head_root.add_child(_mask_root)
 	if mask_kind == "cloth":
 		var cloth := MeshInstance3D.new()
 		var quad := QuadMesh.new()
@@ -709,11 +771,52 @@ func _build_mask(hero_id: String) -> void:
 	_tick_face()
 
 
+func _attach_accessory() -> void:
+	var path := String(cfg.get("accessory", ""))
+	if path == "" or not _ensure_head_root():
+		return
+	if not ResourceLoader.exists(path):
+		push_warning("HeroAvatar: missing accessory %s" % path)
+		return
+	var ps := load(path) as PackedScene
+	if ps == null:
+		return
+	_accessory = ps.instantiate() as Node3D
+	if _accessory == null:
+		return
+	_accessory.name = "Accessory"
+	_accessory.position = cfg.get("accessory_pos", Vector3.ZERO)
+	_accessory.rotation_degrees = cfg.get("accessory_rot", Vector3.ZERO)
+	_accessory.scale = Vector3.ONE * float(cfg.get("accessory_scale", 1.0))
+	_head_root.add_child(_accessory)
+	var tint: Color = cfg.get("accessory_tint", Color.WHITE)
+	var stack: Array[Node] = [_accessory]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			mi.set_meta("keep_mat", true)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			var mesh := mi.mesh
+			if mesh == null:
+				continue
+			for s in mesh.get_surface_count():
+				var src := mesh.surface_get_material(s)
+				var color := Color(0.72, 0.58, 0.28)
+				if src is BaseMaterial3D:
+					color = (src as BaseMaterial3D).albedo_color
+				color = Color(color.r * tint.r, color.g * tint.g, color.b * tint.b, color.a)
+				var m := Cel.material("flat", color, 0.0, 0.3, true, 3.0, 0.30, false)
+				mi.set_surface_override_material(s, Cel.outlined(m, Color(0.015, 0.022, 0.040), 0.010))
+		for c in n.get_children():
+			stack.append(c)
+
+
 func _tick_face() -> void:
-	if _mask_root == null or skeleton == null or _head_idx < 0:
+	if _head_root == null or skeleton == null or _head_idx < 0:
 		return
 	var bone := skeleton.get_bone_global_pose(_head_idx)
-	_mask_root.global_transform = skeleton.global_transform * bone * Transform3D(Basis(), _face_offset)
+	_head_root.global_transform = skeleton.global_transform * bone
 
 
 # ---------------------------------------------------------------- utils

@@ -1562,19 +1562,28 @@ static func environment(profile: String) -> Environment:
 	if _envs.has(profile):
 		return _envs[profile]
 	var p := _profile(profile)
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = p["sky_top"]
-	sky_mat.sky_horizon_color = p["sky_horizon"]
-	sky_mat.sky_curve = p["sky_curve"]
-	sky_mat.sky_energy_multiplier = 0.9
-	sky_mat.ground_bottom_color = p["ground_bottom"]
-	sky_mat.ground_horizon_color = p["ground_horizon"]
-	sky_mat.ground_curve = 0.12
-	sky_mat.sun_angle_max = 18.0
-	sky_mat.sun_curve = 0.10
-
+	var sky_tex: Texture2D = null
+	var sky_path := "res://assets/textures/sky/sky_morning.png" if profile == "camp" else "res://assets/textures/sky/sky_night.png"
+	if ResourceLoader.exists(sky_path):
+		sky_tex = load(sky_path)
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	if sky_tex != null:
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = sky_tex
+		pano.energy_multiplier = 0.85
+		sky.sky_material = pano
+	else:
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = p["sky_top"]
+		sky_mat.sky_horizon_color = p["sky_horizon"]
+		sky_mat.sky_curve = p["sky_curve"]
+		sky_mat.sky_energy_multiplier = 0.9
+		sky_mat.ground_bottom_color = p["ground_bottom"]
+		sky_mat.ground_horizon_color = p["ground_horizon"]
+		sky_mat.ground_curve = 0.12
+		sky_mat.sun_angle_max = 18.0
+		sky_mat.sun_curve = 0.10
+		sky.sky_material = sky_mat
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY

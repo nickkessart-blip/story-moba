@@ -93,6 +93,7 @@ func _ready() -> void:
 	Game.skin_index = 1
 	hero.refresh_skin()
 	await get_tree().process_frame
+	await _shot(hero_id + "_skin1.png", Vector3(2.1, 1.4, 3.0), Vector3(0.0, 0.97, 0.0), 34.0, Vector2i(900, 1120))
 	var after_parts := _count_avatars(hero.visual_root)
 	Game.skin_index = 0
 	hero.refresh_skin()
