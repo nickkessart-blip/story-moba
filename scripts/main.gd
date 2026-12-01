@@ -36,6 +36,7 @@ func _ready() -> void:
 	Net.mark_in_game()
 	Game.start_match(Game.net_seed)
 	Game.modifier = Catalog.random_modifier()
+	Quests.auto_accept_for_mission(Game.selected_mission_id)
 	if Game.net_mode == "solo":
 		player.apply_modifier(Game.modifier)
 		hud.set_modifier(str(Game.modifier.get("title", "")))
@@ -398,6 +399,20 @@ func _open_inventory() -> void:
 	)
 
 
+func _open_journal() -> void:
+	if get_tree().paused:
+		return
+	var solo := Game.net_mode == "solo"
+	if solo:
+		get_tree().paused = true
+	var ui := QuestJournalUI.new()
+	add_child(ui)
+	ui.closed.connect(func() -> void:
+		if solo:
+			get_tree().paused = false
+	)
+
+
 func _on_stage_reward(_index: int) -> void:
 	if Game.net_mode != "solo" or player == null:
 		return
@@ -467,6 +482,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_I:
 		if Game.state == Game.State.RUNNING and not get_tree().paused:
 			_open_inventory()
+		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_J:
+		if Game.state == Game.State.RUNNING and not get_tree().paused:
+			_open_journal()
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_T:
 		if Game.state == Game.State.RUNNING and Game.net_mode == "solo" and not get_tree().paused:

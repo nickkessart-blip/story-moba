@@ -49,6 +49,7 @@ func _on_talked(npc: Node) -> void:
 	if not npc.has_meta("rescue_counted"):
 		npc.set_meta("rescue_counted", true)
 		rescued += 1
+		EventBus.villager_rescued.emit(rescued)
 		Sfx.play("click")
 		_update_hud()
 		if rescued >= mini(NEEDED, total):

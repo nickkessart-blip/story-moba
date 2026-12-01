@@ -321,7 +321,7 @@ func _build_ui() -> void:
 	_update_status()
 
 	var hint := Label.new()
-	hint.text = "ПКМ — идти · Пробел — войти · I — инвентарь · K — скины · M — меню"
+	hint.text = "ПКМ — идти · Пробел — войти · I — инвентарь · J — журнал · K — скины · M — меню"
 	hint.position = Vector2(24, 78)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_font_size_override("font_size", 13)
@@ -387,6 +387,10 @@ func _build_hub_menu(root: Control) -> void:
 	inventory_button.pressed.connect(_open_inventory)
 	box.add_child(inventory_button)
 
+	var journal_button := _hub_button("Журнал квестов (J)")
+	journal_button.pressed.connect(_open_journal)
+	box.add_child(journal_button)
+
 	var host_button := _hub_button("Кооп: хост")
 	host_button.pressed.connect(_on_coop_host)
 	box.add_child(host_button)
@@ -449,6 +453,10 @@ func _open_inventory() -> void:
 	ui.allow_stash = true
 	ui.allow_vendor = true
 	add_child(ui)
+
+
+func _open_journal() -> void:
+	add_child(QuestJournalUI.new())
 
 
 func _open_missions() -> void:
@@ -602,3 +610,5 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_shop()
 		KEY_I:
 			_open_inventory()
+		KEY_J:
+			_open_journal()

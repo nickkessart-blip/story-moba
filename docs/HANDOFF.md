@@ -94,6 +94,9 @@ PASS, `docs/screenshots/missions_map.png`. Старый грид удалён.
 3 слота экипировки, 3 расходника, вендор, сравнение статов, иконки из 3D,
 лут в сумку, `Progress` v2. `tests/inventory_check` PASS; I — открыть,
 1/2/3 — расходники, скриншоты `inventory.png`, `hud_consumables.png`.
+Квесты (01.12.2026): `Quests` + `QuestJournalUI` (J) — 13 глав + 6 побочных,
+HUD-трекер сверху справа, награды в инвентарь/угли; `tests/quest_check` PASS,
+скриншоты `quest_journal.png`, `hud_quest_tracker.png`.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 

@@ -35,6 +35,9 @@ var _tip_body: Label
 var _consumable_panels: Array[Panel] = []
 var _consumable_icons: Array[TextureRect] = []
 var _consumable_counts: Array[Label] = []
+var _quest_panel: Panel
+var _quest_title: Label
+var _quest_body: Label
 var _slot_ready: Array[ColorRect] = []
 var _result: Label
 var _toast: Label
@@ -246,6 +249,7 @@ func _ready() -> void:
 
 	_build_ability_tooltip(root)
 	_build_consumables(root)
+	_build_quest_tracker(root)
 	_build_boss_bar(root)
 
 	_result = _make_label(root, Vector2.ZERO, Vector2.ZERO, 48)
@@ -484,6 +488,37 @@ func _refresh_consumables() -> void:
 			icon.modulate = Inventory.rarity_color(int(inst.get("rarity", 0)))
 		var qty := int((inst as Dictionary).get("qty", 1))
 		count.text = str(qty) if qty > 1 else ""
+
+
+func _build_quest_tracker(root: Control) -> void:
+	_quest_panel = Panel.new()
+	_quest_panel.position = Vector2(982, 138)
+	_quest_panel.size = Vector2(286, 76)
+	_quest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiStyle.apply_panel(_quest_panel, "card")
+	root.add_child(_quest_panel)
+	_quest_title = _make_label(_quest_panel, Vector2(10, 7), Vector2(266, 20), 14)
+	UiStyle.apply_label(_quest_title, "gold")
+	_quest_body = _make_label(_quest_panel, Vector2(10, 27), Vector2(266, 42), 12)
+	UiStyle.apply_label(_quest_body, "cool")
+	_quest_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Quests.changed.connect(_refresh_quest_tracker)
+	_refresh_quest_tracker()
+
+
+func _refresh_quest_tracker() -> void:
+	if _quest_panel == null:
+		return
+	var def := Quests.tracked_def()
+	if def == null:
+		_quest_panel.visible = false
+		return
+	_quest_panel.visible = true
+	_quest_title.text = def.title
+	var text := Quests.progress_text(def.id)
+	if Quests.status(def.id) == "completed" and not Quests.claimed(def.id):
+		text += "\nJ — забрать награду"
+	_quest_body.text = text
 
 
 func _build_boss_bar(root: Control) -> void:
