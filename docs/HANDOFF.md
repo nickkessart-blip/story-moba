@@ -37,9 +37,10 @@ Windows-билд альфы.
 
 **Текущий контент-спринт:** `docs/CONTENT_SPRINT.md` — 10-я миссия «Затонувшие
 катакомбы» из KayKit Dungeon/Kenney/Quaternius: враги, NPC, сундуки, лут.
-Последний запушенный код: см. `git log -1`; всё зелёное на 01.12.2026.
-Blender MCP работает (3.6.23): аксессуары скинов уже собраны; полные костюмы —
-следующий Blender-проход.
+Ассеты уже копируются в `assets_src/thirdparty/dungeon/`; код в работе:
+`NodeAvatar`, `DungeonMinion`, `DungeonBuilder`, `LootChest`, mission `catacombs`.
+Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
+`docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 
 ## Стек и цель
 
