@@ -11,6 +11,7 @@ var encounter: EncounterRunner
 var enemy_outer: Tower
 var enemy_inner: Tower
 var start_stage := 0
+static var _gear_probe_epoch := -1
 
 
 func _ready() -> void:
@@ -69,6 +70,9 @@ func _ready() -> void:
 		encounter.start(start_stage)
 	else:
 		_play_intro_then_start()
+
+	if OS.get_environment("COOP_GEAR_TEST") == "1" and Game.net_mode == "host":
+		_coop_gear_probe.call_deferred()
 
 	var capture := OS.get_environment("CAPTURE")
 	if capture != "":
@@ -369,6 +373,42 @@ func _on_gear_dropped(pos: Vector3, inst: Dictionary) -> void:
 	gear.instance = inst
 	add_child(gear)
 	gear.global_position = pos + Vector3(0.0, 0.3, 0.0)
+	if OS.get_environment("COOP_GEAR_TEST") == "1":
+		print("GEAR_TEST client received id=%s rarity=%d affixes=%d" % [
+			String(inst.get("id", "")), int(inst.get("rarity", 0)),
+			(inst.get("affixes", []) as Array).size(),
+		])
+
+
+## QA-хук: хост бросает предмет в коопе, клиент должен получить свою копию.
+func _coop_gear_probe() -> void:
+	var epoch := Game.net_epoch
+	if _gear_probe_epoch == epoch:
+		return
+	var delay := 5.0
+	var raw := OS.get_environment("COOP_GEAR_DELAY")
+	if raw.is_valid_float():
+		delay = maxf(raw.to_float(), 0.1)
+	if not is_inside_tree():
+		return
+	await get_tree().create_timer(delay).timeout
+	# Хост перезагружает main при входе клиента: старый инстанс молча выходит.
+	if not is_inside_tree() or Game.net_epoch != epoch:
+		return
+	if Game.state != Game.State.RUNNING or player == null or not is_instance_valid(player):
+		print("GEAR_TEST host skipped")
+		return
+	_gear_probe_epoch = epoch
+	var inst := Catalog.random_gear_instance(100.0)
+	var gear := ItemPickup.new()
+	gear.instance = inst
+	add_child(gear)
+	gear.global_position = player.global_position + Vector3(2.0, 0.3, 0.0)
+	Net.broadcast_gear_drop(gear.global_position, inst)
+	print("GEAR_TEST host broadcast id=%s rarity=%d affixes=%d" % [
+		String(inst.get("id", "")), int(inst.get("rarity", 0)),
+		(inst.get("affixes", []) as Array).size(),
+	])
 
 
 func _on_peer_left(_id: int) -> void:

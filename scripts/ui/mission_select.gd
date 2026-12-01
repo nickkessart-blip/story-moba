@@ -18,6 +18,7 @@ var _detail_title: Label
 var _detail_tags: Label
 var _detail_desc: Label
 var _detail_reward: Label
+var _detail_quest: Label
 var _detail_best: Label
 var _start: Button
 var _focused := ""
@@ -172,6 +173,12 @@ func _build_details(panel: PanelContainer) -> void:
 	UiStyle.apply_label(_detail_reward, "gold")
 	_details.add_child(_detail_reward)
 
+	_detail_quest = Label.new()
+	_detail_quest.add_theme_font_size_override("font_size", 12)
+	_detail_quest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.apply_label(_detail_quest, "cool")
+	_details.add_child(_detail_quest)
+
 	_detail_best = Label.new()
 	_detail_best.add_theme_font_size_override("font_size", 12)
 	UiStyle.apply_label(_detail_best, "muted")
@@ -192,6 +199,17 @@ func _show_details(id: String) -> void:
 	_detail_tags.text = Catalog.mission_tags(id)
 	_detail_desc.text = Catalog.mission_description(id)
 	_detail_reward.text = "Награда: %d углей" % Catalog.mission_ember_reward(id, 1)
+	var qs := Quests.mission_quest_state(id)
+	var parts: Array[String] = []
+	if int(qs["claimable"]) > 0:
+		parts.append("готово к сдаче: %d (J)" % int(qs["claimable"]))
+	if int(qs["active"]) > 0:
+		parts.append("активных: %d" % int(qs["active"]))
+	if int(qs["available"]) > 0:
+		parts.append("доступно побочных: %d" % int(qs["available"]))
+	_detail_quest.text = "Квесты: " + " · ".join(parts) if not parts.is_empty() else "Квестов для этой локации нет"
+	_detail_quest.add_theme_color_override("font_color",
+		UiStyle.GOLD if int(qs["claimable"]) > 0 else UiStyle.COOL_GRAY)
 	var best := Progress.best_time(id)
 	_detail_best.text = ("Лучшее время: %d с" % int(best)) if best > 0.0 else "Ещё не пройдена"
 	var icon_path := "res://assets/ui/missions/%s.png" % id

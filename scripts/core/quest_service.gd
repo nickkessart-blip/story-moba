@@ -130,6 +130,26 @@ func tracked_id() -> String:
 	return String(_data.get("tracked", ""))
 
 
+## Сводка квестов, привязанных к миссии (для маркеров карты и лагеря).
+func mission_quest_state(mission_id: String) -> Dictionary:
+	var out := {"claimable": 0, "active": 0, "available": 0, "tracked": false}
+	if mission_id == "":
+		return out
+	for def in QuestDB.defs():
+		if def.mission_id != mission_id:
+			continue
+		var st := status(def.id)
+		if st == "completed" and not claimed(def.id):
+			out["claimable"] = int(out["claimable"]) + 1
+		elif st == "active":
+			out["active"] = int(out["active"]) + 1
+		if def.category == QuestDef.Category.SIDE and st == "available":
+			out["available"] = int(out["available"]) + 1
+		if tracked_id() == def.id:
+			out["tracked"] = true
+	return out
+
+
 func tracked_def() -> QuestDef:
 	var id := tracked_id()
 	if id == "":

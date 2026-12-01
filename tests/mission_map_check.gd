@@ -5,9 +5,13 @@ var fails := 0
 
 
 func _ready() -> void:
+	OS.set_environment("QA_READONLY", "1")
 	Game.net_mode = "solo"
 	Game.start_match(1)
 	await get_tree().process_frame
+	Quests.clear_all()
+	Quests.accept("side_artifact")
+	Quests.complete("main_prologue")
 
 	var ui := MissionSelectUI.new()
 	ui.launch_on_select = false
@@ -18,6 +22,14 @@ func _ready() -> void:
 	_check("map node count", ui._map.get_child_count() == Catalog.mission_list().size())
 	_check("map focused", ui._focused == Game.selected_mission_id)
 	_check("detail title", ui._detail_title.text == Catalog.mission_title(ui._focused))
+	var prologue := ui._map._nodes["prologue"] as MapNode
+	var catacombs := ui._map._nodes["catacombs"] as MapNode
+	var cave := ui._map._nodes["sunken_cave"] as MapNode
+	_check("marker claimable", prologue.marker == "!")
+	_check("marker active", catacombs.marker == "◆")
+	_check("marker available", cave.marker == "+")
+	ui._focus("catacombs")
+	_check("detail quest active", ui._detail_quest.text.contains("активных"))
 
 	var closed := [false]
 	ui.closed.connect(func() -> void: closed[0] = true)

@@ -6,6 +6,14 @@
 
 ### Added
 
+- **02.12.2026 — маркеры квестов и waypoint (P0).** `Quests.mission_quest_state`
+  сводит состояние квестов по миссии. На карте узлы получили значки `!`
+  (награда к сдаче), `◆` (активный) и `+` (доступная побочная цель), tooltip и
+  строку «Квесты: …» в деталях. В лагере/руинах над обелиском отслеживаемого или
+  готового квеста появился луч и `Label3D`-маркер; квест в другом регионе
+  помечается `◆` над воротами. `mission_map_check` расширен маркерами,
+  `tests/quest_waypoint_check.tscn` PASS. Скриншоты
+  `docs/screenshots/quest_markers.png`, `quest_waypoints.png`.
 - **02.12.2026 — itemization, вендор и сундук в мире (P0).** Экземпляры предметов
   получили редкость 0–3 и до трёх аффиксов (`+урон`, `+HP`, `−КД`, `+лечение`);
   эффективные статы считаются в `Catalog.item_stats()` / `Inventory.gear_totals()`
@@ -15,7 +23,9 @@
   «Торговец» и «Сундук отряда» — Пробел открывает вкладки «Лавка»/«Сундук»;
   ассортимент (3 расходника + 4 предмета) хранится в профиле и обновляется после
   победы. Дроп боссов/элит в коопе реплицируется как личная копия каждому
-  (`Net.gear_dropped`, валидация предмета). `InventoryUI.start_tab`;
+  (`Net.gear_dropped`, валидация предмета); проверено двумя headless-процессами
+  (`COOP_GEAR_TEST=1`, хост `plate` эпик 3 аффикса → клиент получил копию).
+  `InventoryUI.start_tab`;
   `tests/itemization_check.tscn` PASS,
   inventory/progression/quest/qa PASS, alpha-check 13/13, coop-check 10 PASS.
   Скриншоты `docs/screenshots/vendor_ui.png`, `hub.png`.

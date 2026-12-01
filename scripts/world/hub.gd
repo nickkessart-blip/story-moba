@@ -24,6 +24,7 @@ var _status: Label
 var _prompt_panel: Panel
 var _hero_button: Button
 var _coop_label: Label
+var _gate_marker: Label3D
 
 
 func _ready() -> void:
@@ -40,6 +41,8 @@ func _ready() -> void:
 	_spawn_stash()
 	_spawn_gate()
 	_build_ui()
+	Quests.changed.connect(_refresh_quest)
+	_refresh_quest()
 	Music.play_hub(region == "ruins")
 	Ambience.play_hub(region == "ruins")
 	if OS.get_environment("SHOW_UI") == "shop":
@@ -159,6 +162,43 @@ func _spawn_pylons() -> void:
 		quest_ring.global_position = pos + Vector3(0.0, 0.03, 0.0)
 		quest_ring.visible = false
 		_pylons[_pylons.size() - 1]["ring"] = quest_ring
+
+		# Waypoint: тонкий луч и значок над обелиском выбранного/готового квеста.
+		var beam := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.035
+		cyl.bottom_radius = 0.035
+		cyl.height = 4.6
+		cyl.radial_segments = 6
+		beam.mesh = cyl
+		var beam_mat := StandardMaterial3D.new()
+		beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		beam_mat.albedo_color = Color(1.0, 0.80, 0.34, 0.35)
+		beam_mat.emission_enabled = true
+		beam_mat.emission = Color(1.0, 0.80, 0.34)
+		beam_mat.emission_energy_multiplier = 0.7
+		beam.material_override = beam_mat
+		beam.visible = false
+		add_child(beam)
+		beam.global_position = pos + Vector3(0.0, 3.3, 0.0)
+
+		var marker := Label3D.new()
+		marker.text = "!"
+		marker.font_size = 72
+		marker.outline_size = 16
+		marker.modulate = Color(1.0, 0.84, 0.40)
+		marker.outline_modulate = Color(0.02, 0.02, 0.03, 0.95)
+		marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		marker.pixel_size = 0.016
+		marker.no_depth_test = true
+		marker.visible = false
+		add_child(marker)
+		marker.global_position = pos + Vector3(0.0, 5.4, 0.0)
+
+		_pylons[_pylons.size() - 1]["beam"] = beam
+		_pylons[_pylons.size() - 1]["beam_mat"] = beam_mat
+		_pylons[_pylons.size() - 1]["marker"] = marker
 
 
 func _spawn_npc() -> void:
@@ -308,6 +348,19 @@ func _spawn_gate() -> void:
 	label.pixel_size = 0.006
 	add_child(label)
 	label.global_position = _gate_pos + Vector3(0.0, 3.7, 0.0)
+
+	_gate_marker = Label3D.new()
+	_gate_marker.text = "◆"
+	_gate_marker.font_size = 64
+	_gate_marker.outline_size = 14
+	_gate_marker.modulate = Color(0.50, 0.84, 0.88)
+	_gate_marker.outline_modulate = Color(0.02, 0.02, 0.03, 0.95)
+	_gate_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_gate_marker.pixel_size = 0.014
+	_gate_marker.no_depth_test = true
+	_gate_marker.visible = false
+	add_child(_gate_marker)
+	_gate_marker.global_position = _gate_pos + Vector3(0.0, 5.0, 0.0)
 
 
 func _gate_unlocked() -> bool:
@@ -500,14 +553,38 @@ func _hub_button(text: String, primary := false) -> Button:
 
 
 func _refresh_quest() -> void:
+	var tracked: QuestDef = Quests.tracked_def()
+	var tracked_mission := tracked.mission_id if tracked != null else ""
+	var gold := Color(1.0, 0.80, 0.34)
+	var cyan := Color(0.42, 0.80, 0.84)
 	for pylon in _pylons:
-		var active: bool = pylon["id"] == Game.quest_mission
+		var id: String = pylon["id"]
+		var active: bool = id == Game.quest_mission
+		var qs := Quests.mission_quest_state(id)
+		var claimable := int(qs["claimable"]) > 0
+		var is_tracked := tracked_mission != "" and id == tracked_mission
 		var crystal: MeshInstance3D = pylon["crystal"]
 		var label: Label3D = pylon["label"]
 		var ring: MeshInstance3D = pylon["ring"]
 		crystal.scale = Vector3(1.4, 1.4, 1.4) if active else Vector3.ONE
 		label.modulate = Color(1.0, 0.85, 0.4) if active else pylon["color"]
-		ring.visible = active
+		ring.visible = active or is_tracked or claimable
+
+		var marker: Label3D = pylon.get("marker")
+		var beam: MeshInstance3D = pylon.get("beam")
+		var beam_mat: StandardMaterial3D = pylon.get("beam_mat")
+		if marker != null:
+			marker.visible = claimable or is_tracked
+			marker.text = "!" if claimable else "◆"
+			marker.modulate = gold if claimable else cyan
+		if beam != null:
+			beam.visible = marker != null and marker.visible
+			if beam_mat != null:
+				var tint := gold if claimable else cyan
+				beam_mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.35)
+				beam_mat.emission = tint
+	if _gate_marker != null:
+		_gate_marker.visible = tracked_mission != "" and not _missions.has(tracked_mission)
 
 
 func _open_shop() -> void:

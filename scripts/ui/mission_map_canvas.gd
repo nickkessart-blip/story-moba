@@ -75,6 +75,13 @@ func build(selected_id: String) -> void:
 		if ResourceLoader.exists(icon_path):
 			icon = load(icon_path)
 		node.setup(String(id), icon, Progress.completed(String(id)), String(id) == selected_id)
+		var qs := Quests.mission_quest_state(String(id))
+		if int(qs["claimable"]) > 0:
+			node.set_marker("!", Color(1.0, 0.80, 0.34), "Награды к сдаче: %d (J)" % int(qs["claimable"]))
+		elif int(qs["active"]) > 0:
+			node.set_marker("◆", Color(0.42, 0.80, 0.84), "Активных квестов: %d" % int(qs["active"]))
+		elif int(qs["available"]) > 0:
+			node.set_marker("+", Color(0.52, 0.82, 0.50), "Доступных побочных целей: %d" % int(qs["available"]))
 		node.chosen.connect(_on_chosen)
 		node.focused.connect(_on_focused)
 		add_child(node)

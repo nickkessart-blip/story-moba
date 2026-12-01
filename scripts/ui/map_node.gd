@@ -19,6 +19,9 @@ const SHORT := {
 var mission_id := ""
 var completed := false
 var is_selected := false
+var marker := ""
+var marker_color := Color.WHITE
+var _base_tip := ""
 var _hover := false
 var _icon: TextureRect
 var _name: Label
@@ -79,11 +82,20 @@ func setup(id: String, icon: Texture2D, done: bool, selected: bool) -> void:
 		queue_redraw()
 	)
 	pressed.connect(func() -> void: chosen.emit(mission_id))
-	tooltip_text = "%s — %s" % [Catalog.mission_title(id), Catalog.mission_tags(id)]
+	_base_tip = "%s — %s" % [Catalog.mission_title(id), Catalog.mission_tags(id)]
+	tooltip_text = _base_tip
 
 
 func set_selected(on: bool) -> void:
 	is_selected = on
+	queue_redraw()
+
+
+## Значок квеста на узле: "!" — можно сдать, "◆" — активен, "+" — доступен.
+func set_marker(glyph: String, color: Color, hint := "") -> void:
+	marker = glyph
+	marker_color = color
+	tooltip_text = _base_tip if hint == "" else "%s\n%s" % [_base_tip, hint]
 	queue_redraw()
 
 
@@ -107,3 +119,11 @@ func _draw() -> void:
 	draw_circle(c, RING, Color(0.035, 0.045, 0.050, 0.94))
 	draw_arc(c, RING, 0.0, TAU, 40, ring, 2.0, true)
 	draw_arc(c, RING - 4.0, 0.0, TAU, 32, Color(ring.r, ring.g, ring.b, 0.30), 1.0, true)
+	if marker != "":
+		var bc := Vector2(15.0, 15.0)
+		draw_circle(bc, 10.0, Color(0.030, 0.040, 0.050, 0.96))
+		draw_arc(bc, 10.0, 0.0, TAU, 24, marker_color, 2.0, true)
+		var font := ThemeDB.fallback_font
+		var tw := font.get_string_size(marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(font, bc + Vector2(-tw * 0.5, 5.0), marker,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 13, marker_color)

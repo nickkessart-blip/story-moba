@@ -46,6 +46,17 @@ jobs:
             exit 1
           fi
 
+      - name: Quest markers check
+        run: |
+          ./godot --headless --path . res://tests/mission_map_check.tscn --fixed-fps 60 --quit-after 1200 2>&1 | tee map.log
+          grep -q "QA_MAP PASS" map.log
+          ./godot --headless --path . res://tests/quest_waypoint_check.tscn --fixed-fps 60 --quit-after 600 2>&1 | tee waypoint.log
+          grep -q "QA_QUEST_WAYPOINT PASS" waypoint.log
+          if grep -q "SCRIPT ERROR" map.log waypoint.log; then
+            echo "Script errors during quest marker checks"
+            exit 1
+          fi
+
       - name: Smoke test (30 s simulated)
         run: |
           ./godot --headless --path . res://main.tscn --fixed-fps 60 --quit-after 1800 2>&1 | tee smoke.log

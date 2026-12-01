@@ -71,10 +71,13 @@ $hostText = (Get-Content $hostLog -Raw -ErrorAction SilentlyContinue) + "`n" +
 
 $problems = @()
 if ($clientText -notmatch 'COOP_CHECK PASS') { $problems += 'no COOP_CHECK PASS' }
-if ($clientText -notmatch 'COOP_CHECK PASS') { $problems += 'no COOP_CHECK PASS' }
 if ($clientText -match 'SCRIPT ERROR') { $problems += 'script error (client)' }
 if ($hostText -match 'SCRIPT ERROR') { $problems += 'script error (host)' }
 if ($hostText -notmatch 'NET peer joined') { $problems += 'host saw no peer' }
+if ($env:COOP_GEAR_TEST -eq '1') {
+	if ($hostText -notmatch 'GEAR_TEST host broadcast') { $problems += 'host did not broadcast gear' }
+	if ($clientText -notmatch 'GEAR_TEST client received') { $problems += 'client did not receive gear' }
+}
 
 $checkLine = [regex]::Match($clientText, 'COOP_CHECK[^\r\n]*').Value
 $hostLine = [regex]::Match($hostText, 'COOP_HOST[^\r\n]*').Value
