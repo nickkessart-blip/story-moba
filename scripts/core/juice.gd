@@ -31,6 +31,10 @@ func heal_number(pos: Vector3, amount: float) -> void:
 	damage_number(pos, amount, false, "heal")
 
 
+func loot_number(pos: Vector3, amount: int) -> void:
+	_number_at(pos, "+%d" % amount, Color(1.0, 0.84, 0.36), 0.85, true)
+
+
 func _number_at(pos: Vector3, text: String, color: Color, scale: float, outline: bool) -> void:
 	var parent := get_tree().current_scene
 	if parent == null:

@@ -82,6 +82,8 @@ Fantasy Town; цель «спасти 3 жителей» (`RescueQuest`) даё�
 «Пепел» (деревня); на 100 — свой тайник, в HUD своё название.
 Боевой фидбек: цифры урона (входящий красный, крит золотой), зелёное лечение,
 лёгкая тряска камеры от ударов по герою; `tests/juice_check` PASS.
+Лут: сундуки/элиты роняют 3D-предметы (KayKit Resource/RPG Tools + Fantasy Props),
+автоподбор при подходе, `tests/loot_check` PASS, `docs/screenshots/loot_models.png`.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 

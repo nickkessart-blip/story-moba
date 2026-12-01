@@ -6,6 +6,12 @@
 
 ### Added
 
+- **01.12.2026 — материальный 3D-лут.** `LootDrop`: золотые слитки, самородки,
+  медные слитки, зелье, свиток, факел, фонарь и кирка из KayKit Resource/RPG Tools
+  и Quaternius Fantasy Props. Сундук выбрасывает 3 предмета, элиты/боссы —
+  золото/самородки; автоподбор при подходе, угли идут в `Progress`, зелье лечит
+  на 35 HP. Новый `tests/loot_check.tscn` — PASS; витрина моделей
+  `docs/screenshots/loot_models.png`.
 - **01.12.2026 — Kenney Input Prompts в HUD.** Слоты Q/W/E/R получили
   клавиши-капсы (CC0 input-prompts 1.5) вместо мелкого текста; лицензия и
   `ATTRIBUTION.md` обновлены. Скриншот `docs/screenshots/keycaps.png`.

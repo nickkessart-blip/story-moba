@@ -41,6 +41,7 @@ Godot, графика процедурная. Фоны и музыка взят�
 | `assets_src/thirdparty/village/graveyard/*.glb` | Kenney (kenney.nl): Graveyard Kit 5.0 | **CC0 1.0** | надгробия, кресты, гроб, кованая ограда, камни |
 | `assets_src/thirdparty/village/cart.glb`, `fountain-round.glb` | Kenney (kenney.nl): Fantasy Town Kit 2.0 | **CC0 1.0** | повозка и фонтан/колодец в деревне |
 | `assets_src/thirdparty/environment/nature/*` | Quaternius (quaternius.com): Stylized Nature | **CC0 1.0** | берёзы, сухие деревья, кусты — используются и в деревне |
+| `assets_src/thirdparty/loot/*` | KayKit Resource/RPG Tools (kaylousberg.com) + Quaternius Fantasy Props | **CC0 1.0** | 3D-лут: золото, слитки, зелье, свиток, факел, фонарь, кирка |
 
 CC0 не требует атрибуции; credit оставлен для прозрачности. Точный маппинг
 файлов — `docs/RESOURCE_REPLACEMENT.md`, лицензии паков — в

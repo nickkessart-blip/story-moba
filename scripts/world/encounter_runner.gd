@@ -232,6 +232,22 @@ func _on_died(u: Unit) -> void:
 		EventBus.artifact_charge.emit(_artifact, _artifact_target, _artifact_label)
 		if _artifact >= _artifact_target and not _artifact_cache_spawned:
 			_spawn_artifact_cache()
+	# Элиты иногда роняют золото/зелье; босс — гарантированно.
+	if u is DungeonMinion:
+		var kind := (u as DungeonMinion).kind
+		var chance := 0.0
+		var drops := 0
+		match kind:
+			"keeper":
+				drops = 3
+			"vampire", "ghost":
+				chance = 0.45
+				drops = 1
+		if drops > 0 and (chance <= 0.0 or Game.rng.randf() < chance):
+			for i in drops:
+				var ang := TAU * float(i) / float(drops) + Game.rng.randf_range(-0.4, 0.4)
+				var pos: Vector3 = u.global_position + Vector3(cos(ang) * 0.7, 0.0, sin(ang) * 0.7)
+				LootDrop.spawn(get_parent(), pos, "nugget" if i % 2 == 0 else "gold", Game.rng.randi_range(2, 5))
 	if _remaining <= 0:
 		stage_cleared.emit()
 

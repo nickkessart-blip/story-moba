@@ -137,6 +137,15 @@ func _give_loot() -> void:
 			hero.set_hp(minf(hero.hp + heal, hero.max_hp))
 			reward += " · зелье: +%d HP" % int(heal)
 	_hud_toast("Сундук открыт · " + reward, 5.0)
+	# Материальный лут: 3 предмета разлетаются вокруг сундука и подбираются ногами.
+	var extras := ["gold", "nugget", "potion", "scroll", "torch", "lantern", "pickaxe", "copper"]
+	for i in 3:
+		var ang := TAU * float(i) / 3.0 + Game.rng.randf_range(-0.3, 0.3)
+		var off := Vector3(cos(ang) * 0.95, 0.0, sin(ang) * 0.95)
+		var drop_kind := String(extras[Game.rng.randi_range(0, extras.size() - 1)])
+		if i == 0:
+			drop_kind = "gold"
+		LootDrop.spawn(get_parent(), global_position + off, drop_kind, Game.rng.randi_range(2, 5))
 
 
 func _unlock() -> void:
