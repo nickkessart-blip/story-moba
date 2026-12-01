@@ -25,6 +25,15 @@ var _dash_buff_t := 0.0
 var blink_cd := 0.0
 var _next_action_id := 0
 var _pending_casts: Dictionary = {}
+# Ввод: очередь каста, self-cast по двойному нажатию, пинг по Alt+ЛКМ.
+const CAST_QUEUE_WINDOW := 0.45
+const DOUBLE_TAP_WINDOW := 0.3
+const PING_CD := 1.0
+var queued_index := -1
+var _queue_left := 0.0
+var _last_press_index := -1
+var _last_press_time := -100.0
+var _ping_cd := 0.0
 var _skin_accent := Color.WHITE
 var _skin_vfx := Color.WHITE
 var _skin_ring: MeshInstance3D
@@ -197,6 +206,8 @@ func _process(delta: float) -> void:
 
 
 func _tick_ai(delta: float) -> void:
+	_ping_cd = maxf(_ping_cd - delta, 0.0)
+	_tick_cast_queue(delta)
 	_echo_t = maxf(_echo_t - delta, 0.0)
 	_clone_t = maxf(_clone_t - delta, 0.0)
 	_dash_buff_t = maxf(_dash_buff_t - delta, 0.0)
@@ -357,7 +368,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			_right_click(event.position)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			_pick_target(event.position)
+			# Alt+ЛКМ — пинг для команды, обычный ЛКМ — выбор цели.
+			if event.alt_pressed:
+				_ping(_screen_to_ground(event.position))
+			else:
+				_pick_target(event.position)
 		return
 
 	if event is InputEventKey and not event.echo:
@@ -392,24 +407,99 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 		if event.pressed:
-			if index < abilities.size() and is_ability_unlocked(index) and abilities[index].is_ready() and mana >= abilities[index].def.mana_cost:
+			if index >= abilities.size() or not is_ability_unlocked(index):
+				return
+			var now := Time.get_ticks_msec() / 1000.0
+			# Двойное нажатие той же клавиши — каст в себя (щит/лечение/очищение).
+			if _last_press_index == index and now - _last_press_time <= DOUBLE_TAP_WINDOW:
+				_last_press_index = -1
+				_preview_index = -1
+				if _preview:
+					_preview.clear_shapes()
+				if _cast_with_net(index, global_position):
+					queued_index = -1
+					_queue_left = 0.0
+					Fx.ring(get_parent(), global_position, 1.1, _vfx_color(Color(0.85, 0.95, 1.0)), 0.3)
+					var hud := get_tree().get_first_node_in_group("hud")
+					if hud != null and hud.has_method("toast"):
+						hud.toast("Каст в себя", 1.0)
+				return
+			_last_press_index = index
+			_last_press_time = now
+			if abilities[index].is_ready() and mana >= abilities[index].def.mana_cost:
+				queued_index = -1
+				_queue_left = 0.0
+				_preview_index = index
+				_update_preview()
+			else:
+				# Не готово — короткая очередь, каст сам сработает по КД.
+				queued_index = index
+				_queue_left = CAST_QUEUE_WINDOW
 				_preview_index = index
 				_update_preview()
 		elif _preview_index == index:
-			var aim := _aim_point()
-			var before_mana := mana
-			var before_cd: float = abilities[index].cooldown_left if index < abilities.size() else 0.0
-			if cast_ability(index, aim):
-				if Game.net_mode == "client" and is_local:
-					_next_action_id += 1
-					var aid := _next_action_id
-					_pending_casts[aid] = {"index": index, "mana": before_mana, "cd": before_cd}
-					Net.broadcast_action("cast", [index, aim, aid])
-				else:
-					Net.broadcast_action("cast", [index, aim, 0])
+			_cast_with_net(index, _aim_point())
+			queued_index = -1
+			_queue_left = 0.0
 			_preview_index = -1
 			if _preview:
 				_preview.clear_shapes()
+
+
+## Единая точка каста: локально + подтверждение/бродкаст в коопе.
+func _cast_with_net(index: int, aim: Vector3) -> bool:
+	if index < 0 or index >= abilities.size():
+		return false
+	var before_mana := mana
+	var before_cd: float = abilities[index].cooldown_left
+	if not cast_ability(index, aim):
+		return false
+	if Game.net_mode == "client" and is_local:
+		_next_action_id += 1
+		var aid := _next_action_id
+		_pending_casts[aid] = {"index": index, "mana": before_mana, "cd": before_cd}
+		Net.broadcast_action("cast", [index, aim, aid])
+	else:
+		Net.broadcast_action("cast", [index, aim, 0])
+	return true
+
+
+## Очередь каста: ждёт конца КД/маны не дольше CAST_QUEUE_WINDOW, отменяется станом/смертью.
+func _tick_cast_queue(delta: float) -> void:
+	if queued_index < 0:
+		return
+	if not alive or stun_t > 0.0:
+		queued_index = -1
+		_queue_left = 0.0
+		return
+	_queue_left -= delta
+	if _queue_left <= 0.0:
+		queued_index = -1
+		return
+	if queued_index >= abilities.size() or not is_ability_unlocked(queued_index):
+		queued_index = -1
+		return
+	var ab := abilities[queued_index]
+	if ab.is_ready() and mana >= ab.def.mana_cost:
+		var idx := queued_index
+		queued_index = -1
+		_preview_index = -1
+		if _preview:
+			_preview.clear_shapes()
+		_cast_with_net(idx, _aim_point())
+
+
+## Пинг для команды: Alt+ЛКМ, живёт 3 секунды, реплицируется.
+func _ping(point) -> void:
+	if not alive or _ping_cd > 0.0:
+		return
+	if point == null:
+		return
+	_ping_cd = PING_CD
+	var p: Vector3 = _clamp_point(point, 60.0)
+	PingMarker.spawn(get_parent(), p, team)
+	Sfx.play("cast")
+	Net.broadcast_action("ping", [p])
 
 
 func _try_blink(point: Vector3) -> bool:
@@ -1477,6 +1567,10 @@ func apply_net_action(action: String, data: Array) -> bool:
 		"blink":
 			if data.size() >= 1:
 				return _try_blink(data[0])
+		"ping":
+			if data.size() >= 1:
+				PingMarker.spawn(get_parent(), data[0], team)
+				return true
 	return false
 
 
@@ -1575,6 +1669,8 @@ func _die(killer: Node) -> void:
 	has_move_target = false
 	target = null
 	_preview_index = -1
+	queued_index = -1
+	_queue_left = 0.0
 	if _preview:
 		_preview.clear_shapes()
 	if _target_ring:

@@ -886,8 +886,8 @@ static func mission_tutorial() -> EncounterDef:
 
 	var stages: Array[EncounterStage] = []
 	stages.append(_hinted(_stage("Проверка оружия", 1.0, s1), "ПКМ по манекену — автоатака. Цель подсвечивается кольцом."))
-	stages.append(_hinted(_stage("Способности", 1.5, s2), "Удерживайте Q/W/E/R — увидите радиус и линию. Отпустите — каст."))
-	stages.append(_hinted(_stage("Мини-босс", 1.5, s3), "Красное кольцо — удар по площади. Выйдите из него."))
+	stages.append(_hinted(_stage("Способности", 1.5, s2), "Удерживайте Q/W/E/R — радиус и линия. Отпустите — каст. Двойное нажатие — каст в себя."))
+	stages.append(_hinted(_stage("Мини-босс", 1.5, s3), "Красное кольцо — удар по площади. Выйдите из него. Alt+ЛКМ — пинг команде."))
 	e.stages = stages
 	return e
 

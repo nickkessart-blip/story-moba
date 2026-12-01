@@ -381,6 +381,8 @@ func _process(delta: float) -> void:
 			var ab := player.abilities[i]
 			if player.level < ab.def.unlock_level:
 				_slots[i].text = "L%d" % ab.def.unlock_level
+			elif player.queued_index == i:
+				_slots[i].text = "…"
 			elif ab.cooldown_left > 0.05:
 				_slots[i].text = "%.1f" % ab.cooldown_left
 			else:
