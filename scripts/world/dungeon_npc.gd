@@ -9,6 +9,7 @@ const REACH := 4.2
 signal talked(npc: Node)
 
 @export var model_path := MODEL
+@export var npc_model := ""
 @export var spirit_name := "Пленник"
 @export var variant := "catacombs"
 @export var tint := Color(0.62, 0.82, 1.0)
@@ -19,7 +20,7 @@ signal talked(npc: Node)
 @export var repeat_text := "Спасибо, что не бросил деревню."
 @export var reward_embers := 0
 
-var _avatar: NodeAvatar
+var _avatar: Node3D
 var _ring: MeshInstance3D
 var _near := false
 var _spoke := false
@@ -30,14 +31,27 @@ var _t := 0.0
 func _ready() -> void:
 	if variant == "village":
 		add_to_group("rescue_npc")
-	_avatar = NodeAvatar.new()
-	_avatar.name = "NodeAvatar"
-	_avatar.model_path = model_path
-	_avatar.target_height = 1.55
-	_avatar.hover = 0.08
-	_avatar.autoplay = "idle"
-	_avatar.tint = tint
-	add_child(_avatar)
+	var npc_avatar: NpcAvatar = null
+	if variant == "village":
+		npc_avatar = NpcAvatar.new()
+		npc_avatar.name = "NpcAvatar"
+		add_child(npc_avatar)
+		var npc_id := npc_model if npc_model != "" else "villager_m"
+		if not npc_avatar.setup(npc_id, {"tint": tint, "hair": tint.darkened(0.55)}):
+			npc_avatar.queue_free()
+			npc_avatar = null
+	if npc_avatar != null:
+		_avatar = npc_avatar
+	else:
+		var keeper := NodeAvatar.new()
+		keeper.name = "NodeAvatar"
+		keeper.model_path = model_path
+		keeper.target_height = 1.55
+		keeper.hover = 0.08
+		keeper.autoplay = "idle"
+		keeper.tint = tint
+		add_child(keeper)
+		_avatar = keeper
 
 	var ring_tint := Color(1.0, 0.72, 0.38, 0.40) if variant == "village" else Color(0.55, 0.82, 1.0, 0.38)
 	_ring = Fx.ring_node(1.0, ring_tint)

@@ -515,7 +515,7 @@ static func _npcs(root: Node3D) -> void:
 	var villagers := [
 		{
 			"node": "VillagerMiller", "name": "Мельник Тарн",
-			"pos": Vector3(-10.8, 0.0, -6.3), "tint": Color(1.0, 0.86, 0.66),
+			"pos": Vector3(-10.8, 0.0, -6.3), "tint": Color(1.0, 0.86, 0.66), "model": "villager_m",
 			"a": "Пепел засыпал жернова, но мельница ещё стоит. Барон пришёл с севера, когда сеяли.",
 			"b": "Вампиры боятся света и тесноты. Держись домов, не выходи на открытую площадь.",
 			"hint": "Подсказка: вампиры слабее у стен домов. За бароном — сундук.",
@@ -523,7 +523,7 @@ static func _npcs(root: Node3D) -> void:
 		},
 		{
 			"node": "VillagerHerbalist", "name": "Травница Ойла",
-			"pos": Vector3(-4.6, 0.0, -5.4), "tint": Color(0.86, 1.0, 0.78),
+			"pos": Vector3(-4.6, 0.0, -5.4), "tint": Color(0.86, 1.0, 0.78), "model": "villager_f",
 			"a": "Я спрятала детей в подполе. Скелеты ходят по двору и считают шаги.",
 			"b": "Кости ломаются от любого удара. Зомби медленнее — не дай им окружить тебя.",
 			"hint": "Подсказка: сначала снимай скелетов, потом бей медленных зомби.",
@@ -531,7 +531,7 @@ static func _npcs(root: Node3D) -> void:
 		},
 		{
 			"node": "VillagerSmith", "name": "Кузнец Брен",
-			"pos": Vector3(-16.4, 0.0, -5.9), "tint": Color(1.0, 0.74, 0.62),
+			"pos": Vector3(-16.4, 0.0, -5.9), "tint": Color(1.0, 0.74, 0.62), "model": "villager_m",
 			"a": "Мой горн погас, когда они пришли. Я успел спрятать угли — держи, они тёплые.",
 			"b": "Пепельный барон держит сундук у восточной фермы. Сначала сними его свиту.",
 			"hint": "Подсказка: сундук за бароном на востоке. Открывается по F.",
@@ -544,6 +544,7 @@ static func _npcs(root: Node3D) -> void:
 		npc.variant = "village"
 		npc.spirit_name = String(v["name"])
 		npc.tint = v["tint"]
+		npc.npc_model = String(v.get("model", "villager_m"))
 		npc.reward_embers = int(v["reward"])
 		npc.line_a = String(v["a"])
 		npc.line_b = String(v["b"])

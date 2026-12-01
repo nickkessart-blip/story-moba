@@ -150,6 +150,33 @@ const CONFIGS := {
 		],
 		"scale": 1.05,
 	},
+	"villager_m": {
+		"parts": [
+			{"file": PEASANT_M, "meshes": PEASANT_M_PARTS},
+			{"file": BASE_M, "meshes": ["SuperHero_Male", "Eyebrows", "Eyes"], "crop": HEAD_CROP},
+		],
+		"atlases": {"MI_Peasant": TEX + "grom_peasant_atlas.png"},
+		"skin": KENTA_SKIN,
+		"attack": "Sword_Attack",
+		"scarf": Color(0.0, 0.0, 0.0, 0.0), "eyes": false, "mask": "none",
+		"hair": Color(0.26, 0.18, 0.12),
+		"tint": Color(1.0, 1.0, 1.0),
+		"scale": 0.97,
+	},
+	"villager_f": {
+		"parts": [
+			{"file": PEASANT_F, "meshes": PEASANT_F_PARTS},
+			{"file": BASE_F, "meshes": ["Superhero_Female", "Eyebrows", "Eyes"], "crop": HEAD_CROP},
+			{"file": HAIR_LONG, "meshes": ["Hair_Long"]},
+		],
+		"atlases": {"MI_Peasant": TEX + "mira_peasant_atlas.png"},
+		"skin": FEMALE_SKIN,
+		"attack": "Sword_Attack",
+		"scarf": Color(0.0, 0.0, 0.0, 0.0), "eyes": false, "mask": "none",
+		"hair": Color(0.42, 0.30, 0.18),
+		"tint": Color(1.0, 1.0, 1.0),
+		"scale": 0.97,
+	},
 }
 
 const FADE := 0.16
@@ -177,7 +204,7 @@ var _face_offset := Vector3(0.0, 0.055, 0.13)
 var _accessory: Node3D
 
 
-func build(hero_id: String, skin_index := 0) -> bool:
+func build(hero_id: String, skin_index := 0, overrides: Dictionary = {}) -> bool:
 	var t0 := Time.get_ticks_usec()
 	var base: Dictionary = CONFIGS.get(hero_id, {})
 	if base.is_empty():
@@ -188,6 +215,8 @@ func build(hero_id: String, skin_index := 0) -> bool:
 		var variant: Dictionary = variants[skin_index]
 		for k in variant.keys():
 			cfg[k] = variant[k]
+	for k in overrides.keys():
+		cfg[k] = overrides[k]
 	var parts: Array = cfg["parts"]
 	if parts.is_empty():
 		return false

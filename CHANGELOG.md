@@ -6,6 +6,12 @@
 
 ### Added
 
+- **01.12.2026 — анимированные жители деревни.** `NpcAvatar` (наследник
+  `HeroAvatar`, без `Unit`) собирает CC0-крестьян Quaternius: Male/Female Peasant
+  + голова/волосы + UAL1 Idle. У трёх жителей разные тела и оттенки, они
+  покачиваются и не выглядят одинаковыми keeper'ами. Конфиги `villager_m/f`
+  добавлены в `HeroAvatar.CONFIGS`, `build()` принимает overrides. Скриншот
+  `docs/screenshots/village_npc.png`.
 - **01.12.2026 — текстуры: мипмапы и материалы деревьев.** У всех 3D-текстур
   (`assets/textures`, `assets_src/textures`, `assets_src/thirdparty`) включены
   мипмапы; в проекте — анизотропная фильтрация 4x. Это убрало мерцание/шум на

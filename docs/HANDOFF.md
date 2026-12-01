@@ -70,6 +70,8 @@ Fantasy Town; цель «спасти 3 жителей» (`RescueQuest`) даё�
 Текстуры (01.12.2026): мипмапы включены у всех 3D-текстур, анизотропия 4x;
 листва/кора деревьев разведены по surface index, земля не даёт self-shadow
 полос. Если правишь импорт текстур — не выключай мипмапы обратно.
+Жители (01.12.2026): `NpcAvatar` на Quaternius-крестьянах + UAL1 Idle вместо
+трёх одинаковых keeper'ов; конфиги `villager_m/f` в `HeroAvatar.CONFIGS`.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 
