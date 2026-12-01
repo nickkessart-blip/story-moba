@@ -78,6 +78,7 @@ func _spawn_player() -> void:
 	player.is_local = true
 	add_child(player)
 	player.global_position = Vector3(0.0, 0.0, 2.5)
+	Inventory.apply_to(player)
 
 	camera = CameraRig.new()
 	camera.target = player
@@ -320,7 +321,7 @@ func _build_ui() -> void:
 	_update_status()
 
 	var hint := Label.new()
-	hint.text = "ПКМ — идти · Пробел — войти · K — скины · M — меню"
+	hint.text = "ПКМ — идти · Пробел — войти · I — инвентарь · K — скины · M — меню"
 	hint.position = Vector2(24, 78)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_font_size_override("font_size", 13)
@@ -382,6 +383,10 @@ func _build_hub_menu(root: Control) -> void:
 	mission_button.pressed.connect(_open_missions)
 	box.add_child(mission_button)
 
+	var inventory_button := _hub_button("Инвентарь (I)")
+	inventory_button.pressed.connect(_open_inventory)
+	box.add_child(inventory_button)
+
 	var host_button := _hub_button("Кооп: хост")
 	host_button.pressed.connect(_on_coop_host)
 	box.add_child(host_button)
@@ -438,6 +443,14 @@ func _open_shop() -> void:
 	)
 
 
+func _open_inventory() -> void:
+	var ui := InventoryUI.new()
+	ui.hero = player
+	ui.allow_stash = true
+	ui.allow_vendor = true
+	add_child(ui)
+
+
 func _open_missions() -> void:
 	var select := MissionSelectUI.new()
 	select.launch_on_select = true
@@ -471,6 +484,7 @@ func _replace_player() -> void:
 	player.is_local = true
 	add_child(player)
 	player.global_position = pos
+	Inventory.apply_to(player)
 	if camera != null:
 		camera.target = player
 	old.queue_free()
@@ -586,3 +600,5 @@ func _unhandled_input(event: InputEvent) -> void:
 			_to_menu()
 		KEY_K:
 			_open_shop()
+		KEY_I:
+			_open_inventory()

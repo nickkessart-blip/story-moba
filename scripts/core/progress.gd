@@ -3,9 +3,9 @@ extends Node
 ## Файл user://progress.json. Автолоад: Progress.
 
 const PATH := "user://progress.json"
-const VERSION := 1
+const VERSION := 2
 
-var data: Dictionary = {"version": VERSION, "skins": {}, "missions": {}, "embers": 0, "unlocked": {}}
+var data: Dictionary = {"version": VERSION, "skins": {}, "missions": {}, "embers": 0, "unlocked": {}, "inventory": {}}
 
 
 func _ready() -> void:
@@ -23,6 +23,14 @@ func embers() -> int:
 func add_embers(amount: int) -> void:
 	data["embers"] = embers() + amount
 	_save()
+
+
+func spend_embers(amount: int) -> bool:
+	if amount < 0 or embers() < amount:
+		return false
+	data["embers"] = embers() - amount
+	_save()
+	return true
 
 
 func skin_unlocked(hero_id: String, index: int) -> bool:
@@ -94,9 +102,8 @@ func _load() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	data = parsed
-	if int(data.get("version", 0)) != VERSION:
-		data = {"version": VERSION, "skins": {}, "missions": {}}
-		return
+	if int(data.get("version", 0)) < VERSION:
+		_migrate()
 	if not data.has("skins"):
 		data["skins"] = {}
 	if not data.has("missions"):
@@ -105,6 +112,29 @@ func _load() -> void:
 		data["embers"] = 0
 	if not data.has("unlocked"):
 		data["unlocked"] = {}
+	if not data.has("inventory"):
+		data["inventory"] = {}
+	data["version"] = VERSION
+
+
+## v1 -> v2: не стираем прогресс, только добавляем новые секции.
+func _migrate() -> void:
+	if not data.has("skins"):
+		data["skins"] = {}
+	if not data.has("missions"):
+		data["missions"] = {}
+	if not data.has("embers"):
+		data["embers"] = 0
+	if not data.has("unlocked"):
+		data["unlocked"] = {}
+	if not data.has("inventory"):
+		data["inventory"] = {}
+	data["version"] = VERSION
+	_save()
+
+
+func save_data() -> void:
+	_save()
 
 
 func _save() -> void:

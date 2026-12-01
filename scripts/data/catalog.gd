@@ -723,13 +723,79 @@ static func _with_affix(base: ItemDef) -> ItemDef:
 
 static func item_pool() -> Array[ItemDef]:
 	var out: Array[ItemDef] = []
-	out.append(_item("blade", "Клинок разлома", "Оружие: +12% урона", ItemDef.Slot.WEAPON, 1.12, 0.0, 1.0, 1.0))
-	out.append(_item("hammer", "Тяжёлый молот", "Оружие: +20% урона", ItemDef.Slot.WEAPON, 1.20, 0.0, 1.0, 1.0))
-	out.append(_item("plate", "Панцирь стража", "Броня: +150 HP", ItemDef.Slot.ARMOR, 1.0, 150.0, 1.0, 1.0))
-	out.append(_item("cloak", "Мантия ветра", "Броня: +80 HP", ItemDef.Slot.ARMOR, 1.0, 80.0, 1.0, 1.0))
-	out.append(_item("hourglass", "Часы Оракула", "Талисман: −10% кулдаунов", ItemDef.Slot.TRINKET, 1.0, 0.0, 0.90, 1.0))
-	out.append(_item("ember", "Сердце очага", "Талисман: +20% лечения", ItemDef.Slot.TRINKET, 1.0, 0.0, 1.0, 1.20))
+	out.append(_gear("blade", "Клинок разлома", "Оружие: +12% урона", ItemDef.Slot.WEAPON, 1.12, 0.0, 1.0, 1.0, ItemDef.Rarity.COMMON, 25, ""))
+	out.append(_gear("hammer", "Тяжёлый молот", "Оружие: +20% урона", ItemDef.Slot.WEAPON, 1.20, 0.0, 1.0, 1.0, ItemDef.Rarity.MAGIC, 60, ""))
+	out.append(_gear("plate", "Панцирь стража", "Броня: +150 HP", ItemDef.Slot.ARMOR, 1.0, 150.0, 1.0, 1.0, ItemDef.Rarity.RARE, 75, "res://assets/ui/kenney/relic_heal.png"))
+	out.append(_gear("cloak", "Мантия ветра", "Броня: +80 HP", ItemDef.Slot.ARMOR, 1.0, 80.0, 1.0, 1.0, ItemDef.Rarity.COMMON, 30, "res://assets/ui/kenney/relic_heal.png"))
+	out.append(_gear("hourglass", "Часы Оракула", "Талисман: −10% кулдаунов", ItemDef.Slot.TRINKET, 1.0, 0.0, 0.90, 1.0, ItemDef.Rarity.MAGIC, 55, "res://assets/ui/kenney/relic_cooldown.png"))
+	out.append(_gear("ember", "Сердце очага", "Талисман: +20% лечения", ItemDef.Slot.TRINKET, 1.0, 0.0, 1.0, 1.20, ItemDef.Rarity.RARE, 70, "res://assets/ui/kenney/relic_heal.png"))
 	return out
+
+
+static func consumable_pool() -> Array[ItemDef]:
+	var out: Array[ItemDef] = []
+	var hp := _consumable("potion_hp", "Зелье жизни", "Восстанавливает 40% здоровья.", 18, "res://assets/ui/kenney/ability_team_heal.png")
+	hp.heal_percent = 0.40
+	out.append(hp)
+	var mana := _consumable("potion_mana", "Эликсир маны", "Восстанавливает 60 маны.", 18, "res://assets/ui/kenney/ability_self.png")
+	mana.mana_restore = 60.0
+	out.append(mana)
+	var fire := _consumable("scroll_fire", "Свиток огня", "Урон 120 по площади вокруг героя.", 45, "res://assets/ui/kenney/ability_ground_aoe.png")
+	fire.area_damage = 120.0
+	fire.area_radius = 3.5
+	fire.max_stack = 3
+	out.append(fire)
+	return out
+
+
+static func material_pool() -> Array[ItemDef]:
+	var out: Array[ItemDef] = []
+	var dust := ItemDef.new()
+	dust.id = "relic_dust"
+	dust.title = "Реликтовая пыль"
+	dust.description = "Материал для улучшений."
+	dust.kind = ItemDef.Kind.MATERIAL
+	dust.rarity = ItemDef.Rarity.COMMON
+	dust.icon_path = "res://assets/ui/items/relic_dust.png"
+	dust.price = 5
+	dust.stackable = true
+	dust.max_stack = 99
+	out.append(dust)
+	return out
+
+
+static func item_by_id(id: String) -> ItemDef:
+	for pool in [item_pool(), consumable_pool(), material_pool()]:
+		for it in pool:
+			if it.id == id:
+				return it
+	return null
+
+
+static func vendor_ids() -> Array[String]:
+	return ["blade", "hammer", "plate", "cloak", "hourglass", "ember", "potion_hp", "potion_mana", "scroll_fire"]
+
+
+static func _gear(id: String, title: String, description: String, slot: ItemDef.Slot, damage: float, hp: float, cooldown: float, heal: float, rarity: ItemDef.Rarity, price: int, icon: String) -> ItemDef:
+	var it := _item(id, title, description, slot, damage, hp, cooldown, heal)
+	it.rarity = rarity
+	it.price = price
+	it.icon_path = "res://assets/ui/items/%s.png" % id
+	return it
+
+
+static func _consumable(id: String, title: String, description: String, price: int, icon: String) -> ItemDef:
+	var it := ItemDef.new()
+	it.id = id
+	it.title = title
+	it.description = description
+	it.kind = ItemDef.Kind.CONSUMABLE
+	it.slot = ItemDef.Slot.TRINKET
+	it.price = price
+	it.icon_path = "res://assets/ui/items/%s.png" % id
+	it.stackable = true
+	it.max_stack = 5
+	return it
 
 
 static func _item(id: String, title: String, description: String, slot: ItemDef.Slot, damage: float, hp: float, cooldown: float, heal: float) -> ItemDef:
@@ -887,7 +953,7 @@ static func mission_tutorial() -> EncounterDef:
 
 	var stages: Array[EncounterStage] = []
 	stages.append(_hinted(_stage("Проверка оружия", 1.0, s1), "ПКМ по манекену — автоатака. Цель подсвечивается кольцом."))
-	stages.append(_hinted(_stage("Способности", 1.5, s2), "Удерживайте Q/W/E/R — радиус и линия. Отпустите — каст. Двойное нажатие — каст в себя."))
+	stages.append(_hinted(_stage("Способности", 1.5, s2), "Удерживайте Q/W/E/R — радиус и линия. Отпустите — каст. Двойное нажатие — каст в себя. I — инвентарь, 1/2/3 — расходники."))
 	stages.append(_hinted(_stage("Мини-босс", 1.5, s3), "Красное кольцо — удар по площади. Выйдите из него. Alt+ЛКМ — пинг команде."))
 	e.stages = stages
 	return e

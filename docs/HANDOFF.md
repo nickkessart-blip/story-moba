@@ -90,6 +90,10 @@ PASS, `docs/screenshots/missions_map.png`. Старый грид удалён.
 Полировка (01.12.2026): авто-качество (render scale 0.65–потолок, держит ~60 fps,
 тумблер в настройках), тултипы способностей в HUD (КД/мана/тип),
 `docs/screenshots/hud_polish.png`.
+Инвентарь (01.12.2026): `Inventory` + `InventoryUI` — сетка 24, сундук 60,
+3 слота экипировки, 3 расходника, вендор, сравнение статов, иконки из 3D,
+лут в сумку, `Progress` v2. `tests/inventory_check` PASS; I — открыть,
+1/2/3 — расходники, скриншоты `inventory.png`, `hud_consumables.png`.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 

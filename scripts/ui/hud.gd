@@ -32,6 +32,9 @@ var _slot_panels: Array[Panel] = []
 var _ability_tip: PanelContainer
 var _tip_title: Label
 var _tip_body: Label
+var _consumable_panels: Array[Panel] = []
+var _consumable_icons: Array[TextureRect] = []
+var _consumable_counts: Array[Label] = []
 var _slot_ready: Array[ColorRect] = []
 var _result: Label
 var _toast: Label
@@ -242,6 +245,7 @@ func _ready() -> void:
 		_slot_ready.append(ready_line)
 
 	_build_ability_tooltip(root)
+	_build_consumables(root)
 	_build_boss_bar(root)
 
 	_result = _make_label(root, Vector2.ZERO, Vector2.ZERO, 48)
@@ -422,6 +426,64 @@ func _ability_hint(d: AbilityDef) -> String:
 	if d.radius > 0.5:
 		parts.append("радиус %.1f" % d.radius)
 	return " · ".join(parts)
+
+
+func _build_consumables(root: Control) -> void:
+	for i in InventoryStore.CONSUMABLE_SLOTS:
+		var panel := Panel.new()
+		panel.position = Vector2(742 + i * 56, 640)
+		panel.size = Vector2(50, 50)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_theme_stylebox_override("panel", UiStyle.slot())
+		root.add_child(panel)
+		_consumable_panels.append(panel)
+		var icon := TextureRect.new()
+		icon.position = Vector2(7, 7)
+		icon.size = Vector2(36, 36)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(icon)
+		_consumable_icons.append(icon)
+		var key := Label.new()
+		key.text = str(i + 1)
+		key.position = Vector2(3, 1)
+		key.add_theme_font_size_override("font_size", 11)
+		UiStyle.apply_label(key, "muted")
+		panel.add_child(key)
+		var count := Label.new()
+		count.position = Vector2(0, 32)
+		count.size = Vector2(46, 16)
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.add_theme_font_size_override("font_size", 12)
+		count.add_theme_color_override("font_color", Color(0.96, 0.90, 0.72))
+		count.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		count.add_theme_constant_override("shadow_offset_x", 1)
+		count.add_theme_constant_override("shadow_offset_y", 1)
+		panel.add_child(count)
+		_consumable_counts.append(count)
+	Inventory.changed.connect(_refresh_consumables)
+	_refresh_consumables()
+
+
+func _refresh_consumables() -> void:
+	var slots := Inventory.consumables()
+	for i in _consumable_icons.size():
+		var inst = slots[i] if i < slots.size() else null
+		var icon := _consumable_icons[i]
+		var count := _consumable_counts[i]
+		if inst == null or (inst as Dictionary).is_empty():
+			icon.texture = null
+			count.text = ""
+			_consumable_panels[i].modulate = Color(1, 1, 1, 0.45)
+			continue
+		var def := Inventory.def_of(inst)
+		icon.texture = Inventory.icon_for(inst)
+		_consumable_panels[i].modulate = Color.WHITE
+		if def != null:
+			icon.modulate = Inventory.rarity_color(int(inst.get("rarity", 0)))
+		var qty := int((inst as Dictionary).get("qty", 1))
+		count.text = str(qty) if qty > 1 else ""
 
 
 func _build_boss_bar(root: Control) -> void:

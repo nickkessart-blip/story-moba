@@ -31,6 +31,7 @@ Godot, графика процедурная. Фоны и музыка взят�
 | `assets/ui/kenney/*.png` | Kenney (kenney.nl): game-icons | **CC0 1.0** | системные иконки, реликвии, fallback типов способностей |
 | `assets/ui/cursors/crosshair_aim.png` | Kenney (kenney.nl): crosshair-pack | **CC0 1.0** | прицел при удержании способности |
 | `assets/ui/prompts/*.png` | Kenney (kenney.nl): input-prompts 1.5 | **CC0 1.0** | клавиши Q/W/E/R, F, Space, Alt и мышь для HUD |
+| `assets/ui/items/*.png` | Рендеры моделей KayKit Resource/RPG Tools и Quaternius Fantasy Props | **CC0 1.0** | иконки экипировки и расходников |
 | `assets/ui/missions/*.png` | Kenney (kenney.nl): isometric miniature dungeon/farm/library/bases | **CC0 1.0** | изометрические иконки миссий на карте |
 | `assets/textures/light_masks/*.png` | Kenney (kenney.nl): light-masks-1.0 | **CC0 1.0** | пятна света у костра, фонарей, алтаря |
 | `assets/ui/portraits/*.svg` | оригинальная векторная графика проекта | собственность автора | портреты героев |

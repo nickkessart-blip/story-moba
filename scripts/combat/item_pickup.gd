@@ -93,9 +93,15 @@ func _on_body_entered(body: Node3D) -> void:
 	if not (body is Hero):
 		return
 	var hero := body as Hero
-	if not hero.alive or hero.team != 0 or item == null:
+	if not hero.alive or hero.team != 0 or item == null or not hero.is_local:
 		return
-	hero.apply_item(item)
-	EventBus.item_equipped.emit(item)
+	if not Inventory.add_item(item.id, 1, int(item.rarity)):
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud != null and hud.has_method("toast"):
+			hud.toast("Сумка полна — предмет остался на земле", 3.0)
+		return
+	var hud2 := get_tree().get_first_node_in_group("hud")
+	if hud2 != null and hud2.has_method("toast"):
+		hud2.toast("В сумку: %s" % item.title, 3.0)
 	Sfx.play("level")
 	queue_free()

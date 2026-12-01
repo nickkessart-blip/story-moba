@@ -174,6 +174,8 @@ func _spawn_heroes() -> void:
 	player.spawn_point = Vector3(-12.0, 0.0, 0.0)
 	add_child(player)
 	player.global_position = player.spawn_point
+	if Game.net_mode != "client":
+		Inventory.apply_to(player)
 
 	if Game.net_mode != "solo":
 		player2 = Hero.new()
@@ -185,6 +187,8 @@ func _spawn_heroes() -> void:
 		player2.spawn_point = Vector3(-15.0, 0.0, 0.0)
 		add_child(player2)
 		player2.global_position = player2.spawn_point
+		if Game.net_mode == "client":
+			Inventory.apply_to(player2)
 
 	enemy = Hero.new()
 	enemy.hero_def = Catalog.hero_by_id("kenta")
@@ -377,6 +381,23 @@ func _open_skills() -> void:
 	)
 
 
+func _open_inventory() -> void:
+	if get_tree().paused:
+		return
+	var solo := Game.net_mode == "solo"
+	if solo:
+		get_tree().paused = true
+	var ui := InventoryUI.new()
+	ui.hero = player2 if Game.net_mode == "client" else player
+	ui.allow_stash = false
+	ui.allow_vendor = false
+	add_child(ui)
+	ui.closed.connect(func() -> void:
+		if solo:
+			get_tree().paused = false
+	)
+
+
 func _on_stage_reward(_index: int) -> void:
 	if Game.net_mode != "solo" or player == null:
 		return
@@ -443,6 +464,10 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_I:
+		if Game.state == Game.State.RUNNING and not get_tree().paused:
+			_open_inventory()
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_T:
 		if Game.state == Game.State.RUNNING and Game.net_mode == "solo" and not get_tree().paused:
 			_open_skills()

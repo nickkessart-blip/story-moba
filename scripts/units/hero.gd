@@ -376,6 +376,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventKey and not event.echo:
+		if event.pressed:
+			match event.physical_keycode:
+				KEY_1:
+					Inventory.use_consumable(0, self)
+					return
+				KEY_2:
+					Inventory.use_consumable(1, self)
+					return
+				KEY_3:
+					Inventory.use_consumable(2, self)
+					return
 		var index := -1
 		match event.physical_keycode:
 			KEY_Q:
