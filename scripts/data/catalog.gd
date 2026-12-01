@@ -1080,10 +1080,49 @@ static func sunken_cave_mission() -> EncounterDef:
 	return e
 
 
+## Миссия 12: деревня под пеплом. Нежить → вампир-элита → Пепельный барон и сундук.
+static func ash_village_mission() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"ash_village"
+	e.display_name = "Деревня под пеплом"
+	e.mission_id = "ash_village"
+	e.title = "Деревня под пеплом"
+
+	var s1: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.SKELETON, 5, Vector3(-4.0, 0.0, -1.6), 2.4),
+		_spawn(SpawnDef.Kind.ZOMBIE, 2, Vector3(-5.5, 0.0, 2.4), 1.6),
+	]
+	var s2: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.VAMPIRE, 1, Vector3(0.0, 0.0, 0.0), 0.5, 1, 1.5),
+		_spawn(SpawnDef.Kind.VAMPIRE, 2, Vector3(-3.5, 0.0, 1.8), 1.6, 1, 1.2),
+	]
+	var s3: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.VAMPIRE, 1, Vector3(11.0, 0.0, 0.0), 0.5, 1, 1.9),
+		_spawn(SpawnDef.Kind.SKELETON, 2, Vector3(8.5, 0.0, 1.4), 1.5),
+	]
+
+	var stages: Array[EncounterStage] = []
+	stages.append(_hinted(
+		_stage("Пепельный двор", 1.5, s1),
+		"Нежить поднялась из могильника. Скелеты хрупкие, зомби медленные — не дайте себя окружить."
+	))
+	stages.append(_hinted(
+		_stage("Кровавый вампир", 1.5, s2),
+		"Вампир-элита крепче обычных. Держитесь у домов и снимите свиту по одному."
+	))
+	stages.append(_hinted(
+		_stage("Пепельный барон", 2.0, s3),
+		"Красный круг — удар по площади. После барона откройте сундук у фермы (F)."
+	))
+	e.stages = stages
+	return e
+
+
 static func mission_list() -> Array[String]:
 	return [
 		"prologue", "tutorial", "defense", "escort", "siege", "warden",
 		"oracle", "ritual", "colossus", "catacombs", "sunken_cave",
+		"ash_village",
 	]
 
 
@@ -1092,6 +1131,8 @@ static func mission_ember_reward(id: String, level: int) -> int:
 	var base := 5 if id == "catacombs" else 2
 	if id == "sunken_cave":
 		base = 8
+	elif id == "ash_village":
+		base = 6
 	return base + int(level / 3.0)
 
 
@@ -1117,6 +1158,8 @@ static func mission_title(id: String) -> String:
 			return "Затонувшие катакомбы"
 		"sunken_cave":
 			return "Затопленная пещера"
+		"ash_village":
+			return "Деревня под пеплом"
 		_:
 			return "Прорыв"
 
@@ -1143,6 +1186,8 @@ static func mission_description(id: String) -> String:
 			return "Подземелье: нежить, вампир, хранитель и сундук"
 		"sunken_cave":
 			return "Логово призраков: элита, патриарх и сундук"
+		"ash_village":
+			return "Спасите деревню: нежить, вампир-элита и Пепельный барон"
 		_:
 			return "Волны, элита, босс и башни"
 
@@ -1169,6 +1214,8 @@ static func mission_tags(id: String) -> String:
 			return "подземелье · волны · элита · босс · сундук"
 		"sunken_cave":
 			return "пещера · призраки · элита · босс · сундук"
+		"ash_village":
+			return "деревня · нежить · элита · босс · сундук"
 		_:
 			return "волны · элита · босс · башни"
 
@@ -1195,6 +1242,8 @@ static func mission_by_id(id: String) -> EncounterDef:
 			return catacombs_mission()
 		"sunken_cave":
 			return sunken_cave_mission()
+		"ash_village":
+			return ash_village_mission()
 		_:
 			return encounter_demo()
 
@@ -1249,6 +1298,10 @@ static func dialogue_intro(mission_id: String) -> Array[DialogueLine]:
 			out.append(_line("Мира", "Слышите? Это не эхо. Пещера поёт голосами тех, кто не вернулся."))
 			out.append(_line("Атлас", "Призраки цепляются за тепло. Их касание замедляет — не подпускайте к себе."))
 			out.append(_line("Рин", "Патриарх ждёт в глубине. За ним — сундук, который они стерегут."))
+		"ash_village":
+			out.append(_line("Мира", "Небо багровое третий день. Деревня ещё держится — там кто-то жив."))
+			out.append(_line("Атлас", "Нежить вылезла из могильника. Сначала кости, потом их хозяин."))
+			out.append(_line("Рин", "Пепельный барон ждёт у восточной фермы. За ним — сундук и выжившие."))
 		"defense":
 			out.append(_line("Атлас", "Ядро под нами. Если оно треснет — квартал уйдёт в разлом."))
 			out.append(_line("Рин", "Волны идут каждые несколько секунд. Держим сорок пять."))

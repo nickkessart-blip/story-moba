@@ -39,6 +39,9 @@
     `Unit` прячет `HealthBar3D` при активных овертипах, `OVERTIPS_OFF=1` — fallback.
     HUD читает HP/ману из модели; овертипы в бою и лагере. `tests/overtips_check.tscn`
     PASS (40 юнитов, 19 баров), скриншоты `docs/screenshots/overtips_*.png`.
+11. **«Деревня под пеплом»:** 12-я миссия, `VillageBuilder` на Quaternius RTS/Nature +
+    Kenney Graveyard, профиль `village`, 3 спасённых NPC, сундук и «Пепельный барон».
+    Скриншоты `docs/screenshots/village_*.png`, `alpha-check` — 12/12.
 
 Дальше: PvE-цели из топ-5 Prime World, террейн/дороги,
 крипы/босс на ассетах в бюджете, 64 иконки, геометрические скины в Blender,
@@ -52,8 +55,9 @@ NPC, mission `catacombs`; `alpha-check` проходит все 10 миссий.
 0–100 за убийства, на 100 второй тайник с лутом (`ARTIFACT_CACHE spawned`).
 Сделан ввод: очередь каста 0.45 с, self-cast двойным нажатием, пинг Alt+ЛКМ
 (`tests/input_check` PASS). Кооп-сундуки: открытие синхронизировано
-(`Net.chest_opened`), лут начисляется каждому лично. В работе 11-я миссия
-`sunken_cave` (пещера призраков) на Kenney modular cave + ghost.
+(`Net.chest_opened`), лут начисляется каждому лично. Готовы 11-я миссия
+`sunken_cave` (пещера призраков) и 12-я `ash_village` (деревня под пеплом:
+Ultimate Fantasy RTS + Kenney Graveyard + природа, 3 спасённых жителя).
 Дальше — больше контента: NPC/лут/враги, PvE-цели в других миссиях; затем
 полные Blender-костюмы, террейн/крипы/босс, 64 иконки.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
@@ -67,8 +71,8 @@ NPC, mission `catacombs`; `alpha-check` проходит все 10 миссий.
 
 ## Что работает
 
-- **10 миссий:** Прорыв, Обучение, Оборона, Эскорт, Осада, Страж, Оракул, Ритуал, Колосс,
-  Затонувшие катакомбы.
+- **12 миссий:** Прорыв, Обучение, Оборона, Эскорт, Осада, Страж, Оракул, Ритуал, Колосс,
+  Затонувшие катакомбы, Затопленная пещера, Деревня под пеплом.
 - **16 героев** по мотивам популярных аниме/игр (свои имена и силуэты): Атлас, Кэнта, Рин,
   Мира, Гром, Тень, Варг, Ткач, Багряный, Звёздный, Ассасин, Лис, Жало, Милосердие, Пепел,
   Клинок; 6 основных (Атлас, Кэнта, Рин, Мира, Гром, Тень) имеют разные механические
@@ -305,3 +309,30 @@ docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, STYLE, AUDIO, PERF, SOURCES,
 - **Ассеты:** `assets_src/thirdparty/cave/` (`kit/`, `graveyard/`, лицензии и README).
 - **Осталось:** при желании — отдельная анимация «воя» босса, звук призрака и ручная подстройка
   освещения под конкретный монитор; логика и QA уже закрыты.
+
+
+## 12-я миссия: `ash_village` (01.12.2026)
+
+- **Контент:** `Catalog.ash_village_mission()` — 3 этапа: 5 skeleton + 2 zombie →
+  vampire tier 1.5 + 2 vampire tier 1.2 → босс vampire tier 1.9 «Пепельный барон» + 2 skeleton.
+  Добавлено в `mission_list`, `mission_by_id`, `RUINS_MISSIONS`, `dialogue_intro`;
+  награда `mission_ember_reward` = 6.
+- **Локация:** `VillageBuilder` (`scripts/world/village_builder.gd`) — Quaternius Ultimate Fantasy RTS
+  (6 домов L1–L3, рынок, амбар, мельница, фермерские грядки, частокол, бочки/ящики/брёвна,
+  колодец и повозка из примитивов), Kenney Graveyard (надгробия/кресты/гроб/ограда) и
+  Quaternius Nature (берёзы/сухие деревья/кусты). Статика слита в 3 ArrayMesh по категориям
+  материалов, плюс `VillageCollision` из простых боксов. Ветка только для `ash_village`;
+  профиль `village` (багровый процедурный горизонт, низкое солнце, туман, пепел), камера
+  миссии чуть выше и дальше.
+- **NPC/лут:** `DungeonNpc.variant = "village"` — 3 жителя у домов, разовые +2–3 угля и
+  подсказка (реплики задаются полями `line_a/line_b/hint_text/reward_embers`; катакомбы и
+  пещера не изменены). `LootChest` за бароном, кооп-синхронизация через `Net.chest_opened`.
+  `DungeonMinion.kind = "vampire"` масштабируется через `tier`; tier ≥ 1.85 даёт босс-режим,
+  группу `boss`, имя и слэм — новый kind не добавлен.
+- **Проверки:** `--headless --import` без SCRIPT ERROR; `tests/dungeon_check.tscn` PASS;
+  `MISSION=ash_village QA_AUTO=1` → `ENCOUNTER finished`, errors=0; `alpha-check.ps1` — 12/12
+  `finish=True errors=0`; `coop-check.ps1 10` PASS; `qa_abilities` PASS.
+  Скриншоты: `docs/screenshots/village_start.png`, `village_fight.png`, `village_missions.png`.
+- **Ассеты:** `assets_src/thirdparty/village/` (`*.gltf`, `graveyard/`, лицензии).
+- **Осталось:** ручная подстройка яркости домов под монитор, звук для жителей (сейчас штатные
+  Sfx/Fx), больше вариаций домов; логика и QA закрыты.

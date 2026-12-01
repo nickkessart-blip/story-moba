@@ -13,6 +13,7 @@ func _ready() -> void:
 	await _test_queue_cancels_on_stun()
 	await _test_double_tap_self_cast()
 	await _test_ping()
+	await _test_minimap_ping()
 
 	print("QA_INPUT %s fails=%d" % ["PASS" if fails == 0 else "FAIL", fails])
 	get_tree().quit()
@@ -115,6 +116,25 @@ func _test_ping() -> void:
 	_check("ping cooldown", _count_pings() == pings_after_first)
 	h.queue_free()
 	await get_tree().process_frame
+
+
+func _test_minimap_ping() -> void:
+	var mini := Minimap.new()
+	add_child(mini)
+	await get_tree().process_frame
+	mini.refresh()
+	var center := mini._map(Vector3.ZERO)
+	_check("minimap no ping", not _goldish(mini._image.get_pixel(int(center.x), int(center.y))))
+	PingMarker.spawn(self, Vector3.ZERO, 0)
+	await get_tree().process_frame
+	mini.refresh()
+	_check("minimap ping dot", _goldish(mini._image.get_pixel(int(center.x), int(center.y))))
+	mini.queue_free()
+	await get_tree().process_frame
+
+
+func _goldish(c: Color) -> bool:
+	return c.r > 0.7 and c.g > 0.6 and c.b > 0.4
 
 
 func _count_pings() -> int:

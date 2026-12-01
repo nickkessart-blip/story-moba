@@ -11,6 +11,7 @@ func _ready() -> void:
 
 	_check_catalog()
 	_check_sunken_cave()
+	_check_village()
 	await _check_units()
 	await _check_chest()
 	await _check_chest_unlock()
@@ -18,6 +19,7 @@ func _ready() -> void:
 	await _check_npc()
 	await _check_builder()
 	await _check_cave_builder()
+	await _check_village_builder()
 
 	print("QA_DUNGEON %s fails=%d" % ["PASS" if fails == 0 else "FAIL", fails])
 	get_tree().quit()
@@ -61,6 +63,29 @@ func _check_sunken_cave() -> void:
 			tiers.append(s.tier)
 	_check("cave elite tier", tiers.has(1.6))
 	_check("cave boss tier", tiers.has(3.2))
+
+
+func _check_village() -> void:
+	var e := Catalog.ash_village_mission()
+	_check("village stages", e != null and e.stages.size() == 3)
+	_check("village in list", Catalog.mission_list().has("ash_village"))
+	_check("village title", Catalog.mission_title("ash_village") == "Деревня под пеплом")
+	_check("village reward", Catalog.mission_ember_reward("ash_village", 1) >= 6)
+	_check("village intro", Catalog.dialogue_intro("ash_village").size() >= 2)
+	if e == null or e.stages.size() < 3:
+		return
+	var kinds := {}
+	var tiers: Array[float] = []
+	for st in e.stages:
+		for s in st.spawns:
+			kinds[s.kind] = true
+			tiers.append(s.tier)
+	_check("village skeletons", kinds.has(SpawnDef.Kind.SKELETON))
+	_check("village zombies", kinds.has(SpawnDef.Kind.ZOMBIE))
+	_check("village vampires", kinds.has(SpawnDef.Kind.VAMPIRE))
+	_check("village elite tier", tiers.has(1.5))
+	_check("village vampire tier", tiers.has(1.2))
+	_check("village boss tier", tiers.has(1.9))
 
 
 func _check_units() -> void:
@@ -204,4 +229,46 @@ func _check_cave_builder() -> void:
 	if crystals != null and crystals.mesh != null:
 		_check("cave crystal surfaces", crystals.mesh.get_surface_count() == 1)
 	root.queue_free()
+	await get_tree().process_frame
+
+
+## Деревня: 3 слитых ArrayMesh, сундук, жители и вампир-босс без нового kind.
+func _check_village_builder() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var built := VillageBuilder.build(root)
+	_check("village built", built != null)
+	var buildings := root.find_child("VillageBuildings", true, false) as MeshInstance3D
+	var farm := root.find_child("VillageFarm", true, false) as MeshInstance3D
+	var trees := root.find_child("VillageTrees", true, false) as MeshInstance3D
+	_check("village buildings", buildings != null and buildings.mesh != null and buildings.mesh.get_surface_count() > 0)
+	_check("village farm", farm != null and farm.mesh != null and farm.mesh.get_surface_count() > 0)
+	_check("village trees", trees != null and trees.mesh != null and trees.mesh.get_surface_count() == 2)
+	_check("village chest node", root.find_child("VillageLootChest", true, false) != null)
+	_check("village npcs", root.find_children("Villager*", "", true, false).size() == 3)
+	_check("village collision", root.find_child("VillageCollision", true, false) != null)
+	root.queue_free()
+	await get_tree().process_frame
+
+	var boss := UnitFactory.make("vampire", 1, 1.9)
+	add_child(boss)
+	boss.global_position = Vector3(4.0, 0.0, 0.0)
+	await get_tree().process_frame
+	_check("village boss kind", boss is DungeonMinion and (boss as DungeonMinion).kind == "vampire")
+	_check("village boss name", (boss as DungeonMinion).display_name == "Пепельный барон")
+	_check("village boss group", boss.is_in_group("boss"))
+	_check("village boss hp", boss.max_hp >= 2000.0)
+	boss.queue_free()
+	await get_tree().process_frame
+
+	var npc := DungeonNpc.new()
+	npc.variant = "village"
+	npc.spirit_name = "Тест-житель"
+	npc.reward_embers = 3
+	add_child(npc)
+	await get_tree().process_frame
+	var before := Progress.embers()
+	npc._give_village_reward()
+	_check("village npc reward", Progress.embers() == before + 3)
+	npc.queue_free()
 	await get_tree().process_frame

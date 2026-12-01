@@ -89,3 +89,19 @@
 - QA: `dungeon_check` PASS, `alpha-check` 11/11 `finish=True errors=0`, `coop-check 10` PASS,
   скриншот `docs/screenshots/cave_start.png`.
 - Дальше: звук/вой босса, больше вариаций пещерных пропов, баланс на 2 игрока.
+
+
+## Обновление 01.12.2026: 12-я миссия `ash_village`
+
+- **«Деревня под пеплом»:** спасение деревни от нежити. 3 этапа: 5 skeleton + 2 zombie →
+  vampire tier 1.5 + 2 vampire tier 1.2 → босс «Пепельный барон» (vampire tier 1.9) + 2 skeleton.
+- **Локация:** `VillageBuilder` — Quaternius Ultimate Fantasy RTS (6 домов, рынок, амбар,
+  мельница, ферма, частокол, бочки/ящики/брёвна, колодец, повозка), Kenney Graveyard
+  (надгробия/кресты/гроб/ограда) и Quaternius Nature (деревья/кусты). 3 ArrayMesh +
+  collision-боксы; профиль `village` — багровый горизонт, низкое солнце, туман, пепел.
+- **NPC/лут:** 3 спасённых жителя у домов (+2–3 угля и подсказка каждому, разово),
+  `LootChest` за бароном, награда миссии +6 углей. Новый kind не добавлялся — только `tier`.
+- **QA:** `--headless --import` чисто, `dungeon_check` PASS, `alpha-check` 12/12
+  `finish=True errors=0`, `coop-check 10` PASS, `qa_abilities` PASS;
+  скриншоты `docs/screenshots/village_start.png`, `village_fight.png`, `village_missions.png`.
+- **Дальше:** больше вариаций дворовых пропов, звук жителей, ручная подстройка света.

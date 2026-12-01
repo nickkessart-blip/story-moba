@@ -30,6 +30,7 @@ static func spawn(parent: Node, point: Vector3, ping_team := 0) -> PingMarker:
 
 
 func _ready() -> void:
+	add_to_group("ping")
 	var tint := ALLY_COLOR if team == 0 else ENEMY_COLOR
 	_ring = Fx.ring_node(1.05, tint)
 	_ring.material_override = Fx.ring_material(tint, true)

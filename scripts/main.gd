@@ -121,6 +121,8 @@ func _build_environment() -> void:
 	var profile := "catacombs" if mission == "catacombs" else "arena"
 	if mission == "sunken_cave":
 		profile = "cave"
+	elif mission == "ash_village":
+		profile = "village"
 	var world_env := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	EnvKit.apply_environment(world_env, profile)
 	EnvKit.apply_lights(self, profile)
@@ -129,6 +131,8 @@ func _build_environment() -> void:
 		DungeonBuilder.build(self)
 	elif mission == "sunken_cave":
 		CaveBuilder.build(self)
+	elif mission == "ash_village":
+		VillageBuilder.build(self)
 	else:
 		EnvKit.build_arena_decor(self, mission)
 
@@ -188,6 +192,10 @@ func _spawn_heroes() -> void:
 
 	camera = CameraRig.new()
 	camera.target = player2 if Game.net_mode == "client" else player
+	# Деревня под пеплом — outdoor-локация: чуть выше и дальше, чтобы читались дома.
+	if Game.selected_mission_id == "ash_village":
+		camera.offset = Vector3(0.0, 11.5, 13.0)
+		camera.pitch = -38.0
 	add_child(camera)
 
 

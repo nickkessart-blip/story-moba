@@ -221,6 +221,43 @@ const PROFILES := {
 			Color(0.180, 0.220, 0.208),
 		],
 	},
+	"village": {
+		"sky_top": Color(0.075, 0.030, 0.055),
+		"sky_horizon": Color(0.62, 0.24, 0.14),
+		"sky_curve": 0.11,
+		"ground_horizon": Color(0.20, 0.13, 0.10),
+		"ground_bottom": Color(0.020, 0.014, 0.012),
+		"sun_color": Color(1.0, 0.56, 0.34),
+		"sun_energy": 1.05,
+		"ambient_color": Color(0.52, 0.34, 0.34),
+		"ambient_energy": 0.92,
+		"fog_color": Color(0.30, 0.18, 0.15),
+		"fog_density": 0.016,
+		"fill_color": Color(0.68, 0.38, 0.46),
+		"fill_energy": 0.36,
+		"fire": Color(1.0, 0.52, 0.20),
+		"rune": Color(1.0, 0.42, 0.26),
+		"accent": Color(0.70, 0.14, 0.16),
+		"warm_light_pos": Vector3(1.6, 2.4, 4.6),
+		"warm_light_color": Color(1.0, 0.62, 0.34),
+		"warm_light_range": 11.0,
+		"warm_light_energy": 0.26,
+		"ground_ramp": [
+			Color(0.100, 0.082, 0.066), Color(0.145, 0.118, 0.092),
+			Color(0.200, 0.162, 0.122), Color(0.265, 0.216, 0.162),
+			Color(0.340, 0.282, 0.216),
+		],
+		"wall_ramp": [
+			Color(0.120, 0.100, 0.085), Color(0.175, 0.148, 0.128),
+			Color(0.245, 0.208, 0.178), Color(0.325, 0.278, 0.232),
+			Color(0.420, 0.360, 0.298),
+		],
+		"plaza_ramp": [
+			Color(0.185, 0.158, 0.136), Color(0.265, 0.225, 0.192),
+			Color(0.345, 0.295, 0.250), Color(0.425, 0.368, 0.312),
+			Color(0.510, 0.448, 0.378),
+		],
+	},
 }
 
 static var _mats: Dictionary = {}
@@ -544,6 +581,10 @@ static func foliage_material(profile := "arena", canopy := false) -> ShaderMater
 			top = Color(0.48, 0.58, 0.46)
 			bottom = Color(0.18, 0.26, 0.26)
 			sway = 0.14
+		"village":
+			top = Color(0.48, 0.47, 0.32)
+			bottom = Color(0.17, 0.19, 0.13)
+			sway = 0.12
 		_:
 			top = Color(0.52, 0.64, 0.36)
 			bottom = Color(0.19, 0.28, 0.15)
@@ -1638,7 +1679,10 @@ static func environment(profile: String) -> Environment:
 	var p := _profile(profile)
 	var sky_tex: Texture2D = null
 	var sky_path := "res://assets/textures/sky/sky_morning.png" if profile == "camp" else "res://assets/textures/sky/sky_night.png"
-	if ResourceLoader.exists(sky_path):
+	# Деревня под пеплом — процедурный багровый горизонт вместо ночной панорамы.
+	if profile == "village":
+		sky_path = ""
+	if sky_path != "" and ResourceLoader.exists(sky_path):
 		sky_tex = load(sky_path)
 	var sky := Sky.new()
 	if sky_tex != null:

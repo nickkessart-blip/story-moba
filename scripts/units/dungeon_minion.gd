@@ -70,6 +70,24 @@ func _apply_kind_stats() -> void:
 			body_height = 2.05
 			body_radius = 0.42
 			_xp = 170.0
+			# Элита/босс — тот же kind, отличаются tier. Новый kind не нужен.
+			if tier > 1.01:
+				max_hp *= pow(tier, 1.7)
+				attack_damage *= 1.0 + (tier - 1.0) * 0.35
+				_xp *= tier
+			if tier >= 1.85:
+				_boss_mode = true
+				display_name = "Пепельный барон"
+				max_hp = maxf(max_hp, 2600.0)
+				move_speed = 2.8
+				attack_range = 2.6
+				attack_interval = 1.2
+				body_height = 2.55
+				body_radius = 0.62
+				_slam_radius = 4.8
+				_slam_damage = 36.0
+				_slam_interval = 7.0
+				_telegraph = 1.1
 		"keeper":
 			display_name = "Хранитель катакомб"
 			max_hp = 2600.0

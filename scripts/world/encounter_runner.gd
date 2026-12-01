@@ -73,7 +73,8 @@ func start(from_stage := 0) -> void:
 				await get_tree().process_frame
 
 	# Сундук за боссом: даём время дойти и открыть по F; иначе — авто-фолбэк.
-	if encounter.mission_id == "catacombs" or encounter.mission_id == "sunken_cave":
+	var has_loot := encounter.mission_id in ["catacombs", "sunken_cave", "ash_village"]
+	if has_loot:
 		await _loot_grace()
 
 	EventBus.encounter_finished.emit()

@@ -23,7 +23,7 @@ $env:QA_READONLY = '1'
 $env:QA_AUTO = '1'
 $env:NO_INTRO = '1'
 
-	$missions = @('prologue', 'tutorial', 'defense', 'escort', 'siege', 'warden', 'oracle', 'ritual', 'colossus', 'catacombs', 'sunken_cave')
+	$missions = @('prologue', 'tutorial', 'defense', 'escort', 'siege', 'warden', 'oracle', 'ritual', 'colossus', 'catacombs', 'sunken_cave', 'ash_village')
 $failed = @()
 foreach ($m in $missions) {
 	$env:MISSION = $m

@@ -10,6 +10,12 @@ const REACH := 4.2
 @export var spirit_name := "Пленник"
 @export var variant := "catacombs"
 @export var tint := Color(0.62, 0.82, 1.0)
+## Деревенские жители: реплики/подсказка/разовая награда задаются билдером.
+@export var line_a := ""
+@export var line_b := ""
+@export var hint_text := ""
+@export var repeat_text := "Спасибо, что не бросил деревню."
+@export var reward_embers := 0
 
 var _avatar: NodeAvatar
 var _ring: MeshInstance3D
@@ -29,7 +35,8 @@ func _ready() -> void:
 	_avatar.tint = tint
 	add_child(_avatar)
 
-	_ring = Fx.ring_node(1.0, Color(0.55, 0.82, 1.0, 0.38))
+	var ring_tint := Color(1.0, 0.72, 0.38, 0.40) if variant == "village" else Color(0.55, 0.82, 1.0, 0.38)
+	_ring = Fx.ring_node(1.0, ring_tint)
 	_ring.position.y = 0.03
 	add_child(_ring)
 
@@ -37,7 +44,7 @@ func _ready() -> void:
 	label.text = spirit_name
 	label.font_size = 36
 	label.outline_size = 9
-	label.modulate = Color(0.72, 0.9, 1.0)
+	label.modulate = Color(1.0, 0.88, 0.68) if variant == "village" else Color(0.72, 0.9, 1.0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.006
 	add_child(label)
@@ -74,7 +81,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _talk() -> void:
 	if _spoke:
-		if variant == "cave":
+		if variant == "village":
+			_hud_toast("%s: «%s»" % [spirit_name, repeat_text])
+		elif variant == "cave":
 			_hud_toast("%s: «Патриарх не спит. Сундук ждёт за ним.»" % spirit_name)
 		else:
 			_hud_toast("Пленник: «Сундук за троном. Я предупредил.»")
@@ -87,7 +96,9 @@ func _talk() -> void:
 	var hud := _hud()
 	dlg.finished.connect(func() -> void:
 		get_tree().paused = false
-		if variant == "cave":
+		if variant == "village":
+			_give_village_reward()
+		elif variant == "cave":
 			_hud_toast("Подсказка: сундук за патриархом. Открывается по F.")
 		else:
 			_hud_toast("Подсказка: сундук за троном хранителя. Открывается по F.")
@@ -95,7 +106,12 @@ func _talk() -> void:
 	var lines: Array[DialogueLine] = []
 	var a := DialogueLine.new()
 	var b := DialogueLine.new()
-	if variant == "cave":
+	if variant == "village":
+		a.speaker = spirit_name
+		a.text = line_a if line_a != "" else "Пепел падает третий день. Мы уже не ждали живых."
+		b.speaker = spirit_name
+		b.text = line_b if line_b != "" else "Барон держит сундук на востоке. Сначала сними его свиту."
+	elif variant == "cave":
 		a.speaker = spirit_name
 		a.text = "Я утонул здесь, когда вода ещё была тёплой. Теперь я считаю капли."
 		b.speaker = spirit_name
@@ -110,6 +126,18 @@ func _talk() -> void:
 	if hud != null:
 		hud.set_interact_hint("")
 	dlg.play(lines)
+
+
+## Разовая награда спасённого жителя: угли + подсказка. Прохождение не блокирует.
+func _give_village_reward() -> void:
+	if reward_embers > 0:
+		Progress.add_embers(reward_embers)
+		Sfx.play("level")
+		Fx.spark_burst(get_parent(), global_position + Vector3(0.0, 1.1, 0.0), Color(1.0, 0.72, 0.34), 14, 2.6)
+		var hint := hint_text if hint_text != "" else "Сундук ждёт за боссом."
+		_hud_toast("Житель спасён: +%d угля · %s" % [reward_embers, hint], 5.0)
+	elif hint_text != "":
+		_hud_toast(hint_text, 5.0)
 
 
 func _local_hero() -> Hero:

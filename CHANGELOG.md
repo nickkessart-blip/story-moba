@@ -6,6 +6,18 @@
 
 ### Added
 
+- **01.12.2026 — 12-я миссия `ash_village` («Деревня под пеплом»).** Новая outdoor-локация
+  `VillageBuilder`: 6 домов разного уровня, рынок, амбар, мельница, ферма с пшеницей, частокол,
+  колодец, повозка, бочки/ящики/брёвна из Quaternius Ultimate Fantasy RTS; могильник
+  (надгробия/кресты/гроб/ограда) из Kenney Graveyard; деревья/кусты из уже подключённой
+  Quaternius Nature. Статика слита в 3 ArrayMesh (`VillageBuildings`/`VillageFarm`/`VillageTrees`)
+  по категориям материалов + отдельные collision-боксы. Атмосфера: профиль `village`
+  (пепельно-багровый процедурный горизонт, низкое солнце, туман, пепел). 3 этапа:
+  5 skeleton + 2 zombie → vampire tier 1.5 + 2 vampire tier 1.2 → босс `Пепельный барон`
+  (vampire tier 1.9) + 2 skeleton; 3 спасённых жителя дают +2–3 угля и подсказку,
+  `LootChest` за бароном, награда миссии +6 углей. `tests/dungeon_check.tscn` PASS,
+  `alpha-check.ps1` — 12/12, `coop-check.ps1 10` PASS, `qa_abilities` PASS;
+  скриншоты `docs/screenshots/village_start.png`, `village_fight.png`, `village_missions.png`.
 - **01.12.2026 — 11-я миссия `sunken_cave` («Затопленная пещера»).** CC0 Kenney Modular Cave Kit
   (3 зала/коридора, арка, ворота, решётка, камни) собран `CaveBuilder` в `CaveShell`/`CaveRocks`/
   `CaveCrystals`; тёмно-сине-зелёный профиль `cave`, туман и кристаллы. Новый враг `ghost`
