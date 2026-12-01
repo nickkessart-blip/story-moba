@@ -6,6 +6,15 @@
 
 ### Added
 
+- **01.12.2026 — HUD-овертипы (P0, п.1 Prime World).** `scripts/ui/hud_model.gd` —
+  снимки `unit_id -> hp/max_hp/shield/level/team/alive/is_boss/is_hero`, сигнал
+  `changed(unit_id)` только при реальном изменении, очистка по смерти/деспавну.
+  `scripts/ui/overtips.gd` — один `Control._draw` на все бары: `unproject_position`,
+  отсечение за камерой, сортировка по глубине, лимит 64, HP + второй сегмент щита,
+  имя/уровень у героя/босса, pixel snap. `Unit` прячет `HealthBar3D`, продолжая его
+  обновлять; `OVERTIPS_OFF=1` — полный fallback. HUD читает HP/ману из модели;
+  овертипы есть в бою и лагере. `tests/overtips_check.tscn` PASS (40 юнитов, 19 баров,
+  отсечение за камерой, fallback). Скриншоты `docs/screenshots/overtips_*.png`.
 - **01.12.2026 — 10-я миссия «Затонувшие катакомбы».** Подземный срез из уже
   скачанных CC0: KayKit Dungeon (пол/стены/арка/колонны/факелы/сундук) слит в
   3 ArrayMesh, Kenney Graveyard (skeleton/zombie/vampire/keeper) на `NodeAvatar`

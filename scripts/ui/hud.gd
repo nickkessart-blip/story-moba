@@ -44,11 +44,25 @@ var _boss_name: Label
 var _boss_bar: ProgressBar
 var _boss: Unit
 var _boss_scan := 0.0
+var _model: HudModel
+var _overtips: Overtips
 
 
 func _ready() -> void:
 	layer = 10
 	add_to_group("hud")
+
+	# Модель и овертипы создаются раньше HUD-root: бары рисуются под панелями.
+	_model = HudModel.new()
+	_model.name = "HudModel"
+	add_child(_model)
+	if Overtips.is_enabled():
+		_overtips = Overtips.new()
+		_overtips.name = "Overtips"
+		_overtips.model = _model
+		_overtips.player = player
+		add_child(_overtips)
+		_overtips.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -309,13 +323,14 @@ func _build_boss_bar(root: Control) -> void:
 func _process(delta: float) -> void:
 	_ui_time += delta
 
-	if player != null and is_instance_valid(player):
-		var hp_target := clampf(player.hp / maxf(player.max_hp, 1.0), 0.0, 1.0)
-		var mana_target := clampf(player.mana / maxf(player.max_mana, 1.0), 0.0, 1.0)
+	var snap := _player_snapshot()
+	if not snap.is_empty():
+		var hp_target := clampf(float(snap.get("hp", 0.0)) / maxf(float(snap.get("max_hp", 1.0)), 1.0), 0.0, 1.0)
+		var mana_target := clampf(float(snap.get("mana", 0.0)) / maxf(float(snap.get("max_mana", 1.0)), 1.0), 0.0, 1.0)
 		var k := clampf(delta * 10.0, 0.0, 1.0)
 		_hp.value = lerpf(_hp.value, hp_target, k)
 		_mana.value = lerpf(_mana.value, mana_target, k)
-		_update_danger(delta, hp_target if player.alive else 1.0)
+		_update_danger(delta, hp_target if bool(snap.get("alive", true)) else 1.0)
 		_update_slot_fills()
 	else:
 		_update_danger(delta, 1.0)
@@ -344,8 +359,9 @@ func _process(delta: float) -> void:
 	var hero_name := "Hero"
 	if player.hero_def:
 		hero_name = player.hero_def.display_name
-	_hp_text.text = "%s   %d / %d" % [hero_name, int(player.hp), int(player.max_hp)]
-	_mana_text.text = "MANA   %d / %d" % [int(player.mana), int(player.max_mana)]
+	snap = _player_snapshot()
+	_hp_text.text = "%s   %d / %d" % [hero_name, int(float(snap.get("hp", player.hp))), int(float(snap.get("max_hp", player.max_hp)))]
+	_mana_text.text = "MANA   %d / %d" % [int(float(snap.get("mana", player.mana))), int(float(snap.get("max_mana", player.max_mana)))]
 	_level.text = "LVL %d   XP %d / %d" % [player.level, int(player.xp), int(player.xp_to_next)]
 	_skill.text = "Очки: %d" % player.skill_points
 	_xp.value = maxf(player.xp / maxf(player.xp_to_next, 1.0), 0.02)
@@ -362,6 +378,23 @@ func _process(delta: float) -> void:
 				_slots[i].text = "%.1f" % ab.cooldown_left
 			else:
 				_slots[i].text = ""
+
+
+## HUD читает HP/ману/щит из HudModel, а не дергает юнита каждый кадр.
+func _player_snapshot() -> Dictionary:
+	if player == null or not is_instance_valid(player):
+		return {}
+	if _model != null:
+		var info := _model.info(player.net_id)
+		if not info.is_empty():
+			return info
+	return {
+		"hp": player.hp,
+		"max_hp": player.max_hp,
+		"mana": player.mana,
+		"max_mana": player.max_mana,
+		"alive": player.alive,
+	}
 
 
 func _update_danger(delta: float, hp_target: float) -> void:
@@ -411,7 +444,10 @@ func _update_boss(delta: float) -> void:
 
 	_boss_root.visible = true
 	_boss_name.text = _boss_title(_boss)
-	var ratio := clampf(_boss.hp / maxf(_boss.max_hp, 1.0), 0.0, 1.0)
+	var info := _model.info(_boss.net_id) if _model != null else {}
+	var hp := float(info.get("hp", _boss.hp))
+	var max_hp := float(info.get("max_hp", _boss.max_hp))
+	var ratio := clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
 	_boss_bar.value = lerpf(_boss_bar.value, ratio, clampf(delta * 8.0, 0.0, 1.0))
 
 
@@ -419,13 +455,18 @@ func _find_boss() -> void:
 	if _boss != null and is_instance_valid(_boss) and _boss.alive:
 		return
 	_boss = null
-	for n in get_tree().get_nodes_in_group("units"):
-		if n is Boss or n is Colossus or (n is Unit and (n as Unit).is_in_group("boss")):
-			var u := n as Unit
-			if u.alive:
-				_boss = u
-				_boss_bar.value = 1.0
-				return
+	if _model == null:
+		return
+	_model.scan_now()
+	for id in _model.units:
+		var info: Dictionary = _model.units[id]
+		if not bool(info.get("alive", false)) or not bool(info.get("is_boss", false)):
+			continue
+		var u := _model.unit_ref(id)
+		if u != null:
+			_boss = u
+			_boss_bar.value = 1.0
+			return
 
 
 func _boss_title(unit: Unit) -> String:

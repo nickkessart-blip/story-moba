@@ -269,6 +269,17 @@ func _talk() -> void:
 
 
 func _build_ui() -> void:
+	if Overtips.is_enabled():
+		var bars_layer := CanvasLayer.new()
+		bars_layer.layer = 8
+		add_child(bars_layer)
+		var model := HudModel.new()
+		bars_layer.add_child(model)
+		var overtips := Overtips.new()
+		overtips.model = model
+		overtips.player = player
+		bars_layer.add_child(overtips)
+
 	var layer := CanvasLayer.new()
 	layer.layer = 10
 	add_child(layer)

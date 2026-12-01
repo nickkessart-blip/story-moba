@@ -44,6 +44,7 @@ var hover_height := 0.0
 var lock_facing := false
 
 var _bar: HealthBar3D
+var _bar_hidden := false
 var _anim_t := 0.0
 
 # Обёртки визуала: yaw/подпрыгивание и squash/наклон.
@@ -150,6 +151,10 @@ func _ready() -> void:
 	_bar.position = Vector3(0.0, body_height + 0.55, 0.0)
 	_bar.set_team_color(team)
 	_bar.set_ratio(1.0)
+	# Овертипы — общий экранный слой; 3D-бар остаётся для логики/запаса,
+	# но прячется, пока активен Overtips. OVERTIPS_OFF=1 возвращает его.
+	_bar_hidden = bool(Engine.get_meta("overtips_active", false))
+	_bar.visible = not _bar_hidden
 	if not (self is Hero):
 		_bar.set_compact(true)
 
@@ -716,7 +721,7 @@ func _reset_visual_state() -> void:
 	if _flash_on:
 		_set_flash(false)
 	if _bar:
-		_bar.visible = true
+		_bar.visible = not _bar_hidden
 	if _ground_decal:
 		_ground_decal.visible = true
 		_ground_decal.scale = _decal_scale
@@ -818,6 +823,13 @@ func apply_remote_alive(value: bool) -> void:
 	else:
 		collision_layer = 0
 		_begin_death_visual()
+
+
+## HUD/овертипы скрывают 3D-бар, не отключая его обновление.
+func set_3d_bar_hidden(value: bool) -> void:
+	_bar_hidden = value
+	if _bar != null:
+		_bar.visible = not value and not _dying
 
 
 func _exit_tree() -> void:
