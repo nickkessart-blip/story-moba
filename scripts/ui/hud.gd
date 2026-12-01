@@ -24,6 +24,7 @@ var _slot_ready: Array[ColorRect] = []
 var _result: Label
 var _toast: Label
 var _modifier: Label
+var _artifact_label: Label
 var _toast_time := 0.0
 var _acc := 0.0
 var _summary: Control
@@ -101,6 +102,12 @@ func _ready() -> void:
 	_modifier = _make_label(root, Vector2(16, 106), Vector2(392, 18), 13)
 	UiStyle.apply_label(_modifier, "gold")
 	_modifier.visible = false
+
+	_artifact_label = _make_label(root, Vector2(700, 62), Vector2(300, 20), 14)
+	UiStyle.apply_label(_artifact_label, "gold")
+	_artifact_label.visible = Game.selected_mission_id == "catacombs"
+	_artifact_label.text = "Артефакт 0/100"
+	EventBus.artifact_charge.connect(_on_artifact_charge)
 
 	_level = _make_label(root, Vector2(24, 540), Vector2(300, 22), 16)
 	UiStyle.apply_label(_level, "gold")
@@ -492,6 +499,16 @@ func _on_stage(index: int, total: int, title: String) -> void:
 
 func _on_hint(text: String) -> void:
 	_hint.text = text
+
+
+func _on_artifact_charge(value: int, target: int) -> void:
+	if _artifact_label == null:
+		return
+	_artifact_label.visible = Game.selected_mission_id == "catacombs"
+	if value >= target:
+		_artifact_label.text = "Артефакт заряжен — тайник открыт"
+	else:
+		_artifact_label.text = "Артефакт %d/%d" % [value, target]
 
 
 func _glyph(index: int) -> String:

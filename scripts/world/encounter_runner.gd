@@ -15,17 +15,26 @@ var _encounter_id := 0
 var _stage_id := 0
 static var _next_encounter_id := 0
 var _qa_auto := false
+var _artifact := 0
+var _artifact_target := 100
+var _artifact_active := false
+var _artifact_cache_spawned := false
+var _artifact_cache: LootChest
 
 
 func _ready() -> void:
 	_next_encounter_id += 1
 	_encounter_id = _next_encounter_id
 	_qa_auto = OS.get_environment("QA_AUTO") == "1"
+	_artifact_active = encounter != null and encounter.mission_id == "catacombs"
+	if _artifact_active:
+		EventBus.artifact_charge.emit(0, _artifact_target)
 
 
 func start(from_stage := 0) -> void:
 	if encounter == null:
 		return
+	_artifact_active = encounter.mission_id == "catacombs"
 	if Game.net_mode == "client":
 		return
 	await get_tree().create_timer(1.0).timeout
@@ -179,8 +188,37 @@ func _on_died(u: Unit) -> void:
 	if int(u.get_meta("stage_id", -1)) != _stage_id:
 		return
 	_remaining -= 1
+	if _artifact_active and u.team != 0:
+		var gain := 10
+		if u is DungeonMinion:
+			match (u as DungeonMinion).kind:
+				"vampire":
+					gain = 25
+				"keeper":
+					gain = 40
+				_:
+					gain = 10
+		_artifact = mini(_artifact + gain, _artifact_target)
+		EventBus.artifact_charge.emit(_artifact, _artifact_target)
+		if _artifact >= _artifact_target and not _artifact_cache_spawned:
+			_spawn_artifact_cache()
 	if _remaining <= 0:
 		stage_cleared.emit()
+
+
+## Тайник за полный заряд артефакта: второй сундук, не связанный с боссом.
+func _spawn_artifact_cache() -> void:
+	_artifact_cache_spawned = true
+	print("ARTIFACT_CACHE spawned at charge=%d" % _artifact)
+	_artifact_cache = LootChest.new()
+	_artifact_cache.name = "ArtifactCache"
+	_artifact_cache.unlocked = true
+	add_child(_artifact_cache)
+	_artifact_cache.position = Vector3(-5.6, 0.075, 3.2)
+	_artifact_cache._unlock()
+	var hud := get_tree().get_first_node_in_group("hud")
+	if hud != null and hud.has_method("toast"):
+		hud.toast("Артефакт заряжен: тайник открыт", 5.0)
 
 
 ## Финал осады: башни становятся уязвимыми и этап держится, пока жива

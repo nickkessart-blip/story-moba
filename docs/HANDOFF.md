@@ -48,9 +48,11 @@ Windows-билд альфы.
 Kenney Graveyard, `NodeAvatar`, `DungeonMinion`, `DungeonBuilder`, `LootChest`,
 NPC, mission `catacombs`; `alpha-check` проходит все 10 миссий.
 Сделано: HUD-овертипы/`HudModel` по Prime World (`tests/overtips_check` PASS,
-`docs/screenshots/overtips_*.png`). Дальше P0 — PvE-цель/заряд артефакта и
-ввод (очередь каста/self-cast/пинги). Кооп-сундук разблокируется по реплицированной
-смерти keeper, но открытие/лут пока локальные у каждого клиента.
+`docs/screenshots/overtips_*.png`). Добавлен заряд артефакта в катакомбах:
+0–100 за убийства, на 100 второй тайник с лутом (`ARTIFACT_CACHE spawned`).
+Дальше P0 — ввод (очередь каста/self-cast/пинги), затем больше контента.
+Кооп-сундук разблокируется по реплицированной смерти keeper, но открытие/лут
+пока локальные у каждого клиента.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 
