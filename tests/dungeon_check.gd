@@ -269,7 +269,7 @@ func _check_village_builder() -> void:
 	var trees := root.find_child("VillageTrees", true, false) as MeshInstance3D
 	_check("village buildings", buildings != null and buildings.mesh != null and buildings.mesh.get_surface_count() > 0)
 	_check("village farm", farm != null and farm.mesh != null and farm.mesh.get_surface_count() > 0)
-	_check("village trees", trees != null and trees.mesh != null and trees.mesh.get_surface_count() == 2)
+	_check("village trees", trees != null and trees.mesh != null and trees.mesh.get_surface_count() >= 2)
 	_check("village chest node", root.find_child("VillageLootChest", true, false) != null)
 	_check("village npcs", root.find_children("Villager*", "", true, false).size() == 3)
 	_check("village collision", root.find_child("VillageCollision", true, false) != null)

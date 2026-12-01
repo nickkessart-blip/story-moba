@@ -1793,6 +1793,9 @@ static func apply_base_style(arena_root: Node, profile: String) -> void:
 		var ground_mesh := ground.get_node_or_null("Mesh") as MeshInstance3D
 		if ground_mesh != null:
 			ground_mesh.material_override = ground_material(profile)
+			# Земля принимает тени, но сама не должна их отбрасывать: иначе
+			# на плоскости появляются полосы self-shadow acne от карты теней.
+			ground_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for wall_name in ["WallNorth", "WallSouth", "WallEast", "WallWest"]:
 		var wall := arena_root.find_child(wall_name, true, false)
 		if wall == null:

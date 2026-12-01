@@ -29,6 +29,8 @@ func _process(delta: float) -> void:
 
 
 func _scan() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
 	for n in get_tree().get_nodes_in_group("rescue_npc"):
 		if _seen.has(n) or not is_instance_valid(n):
 			continue

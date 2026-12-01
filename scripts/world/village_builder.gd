@@ -33,7 +33,6 @@ static func build(parent: Node3D) -> Node3D:
 	_houses(tools)
 	_market_and_props(tools)
 	_farm(tools)
-	_graveyard(tools)
 	_trees(tools)
 	_backdrop(tools)
 	_ground(tools)
@@ -42,8 +41,9 @@ static func build(parent: Node3D) -> Node3D:
 		"wood", "wood_light", "stone", "stone_light", "cloth", "metal", "misc",
 	], true)
 	_commit(root, "VillageFarm", tools, ["crop", "ground"], false)
-	_commit(root, "VillageTrees", tools, ["bark", "leaves"], false)
+	_commit(root, "VillageTrees", tools, ["bark", "bark_dark", "leaves"], false)
 
+	_detailed_props(root)
 	_collision(root)
 	_lights(root)
 	_chest(root)
@@ -91,16 +91,6 @@ static func _market_and_props(tools: Dictionary) -> void:
 	_put(tools, DIR + "Logs.gltf", Vector3(-17.2, 0.0, -6.0), 0.4, 1.9)
 	_put(tools, DIR + "Logs.gltf", Vector3(16.9, 0.0, 3.6), -0.25, 1.7)
 
-	# Колодец/фонтан и повозка — готовые CC0-модели Kenney Fantasy Town,
-	# а не примитивы: так силуэт и материалы совпадают с остальной деревней.
-	_put(tools, DIR + "fountain-round.glb", Vector3(1.6, 0.0, 4.6), 0.35, 1.9)
-	_put(tools, DIR + "cart.glb", Vector3(-16.6, 0.0, -3.3), 0.32, 2.0)
-	# Забор вокруг фермы.
-	for x in [10.8, 12.3, 13.8, 15.3, 16.8]:
-		_put(tools, GRAVE + "fence.glb", Vector3(x, 0.0, -3.5), 0.0, 1.6)
-	_put(tools, GRAVE + "fence.glb", Vector3(10.2, 0.0, -4.5), PI * 0.5, 1.6)
-	_put(tools, GRAVE + "fence.glb", Vector3(17.3, 0.0, -4.5), PI * 0.5, 1.6)
-
 
 static func _farm(tools: Dictionary) -> void:
 	for z in [-5.9, -4.5]:
@@ -108,8 +98,18 @@ static func _farm(tools: Dictionary) -> void:
 		_put(tools, DIR + "Farm_FirstAge_Level1_Wheat.gltf", Vector3(14.0, 0.015, z), 0.0, 4.8)
 
 
-static func _graveyard(tools: Dictionary) -> void:
-	# Могильник в северо-западном углу: надгробия, кресты, гроб и кованая ограда.
+## Текстурированные модели (Kenney) не сливаем: у них общий colormap, и
+## перекраска в cel-материал по категории убивает рисунок. Держим их отдельными
+## нодами с оригинальным albedo, чтобы дерево/камень/повозка читались.
+static func _detailed_props(root: Node3D) -> void:
+	var holder := Node3D.new()
+	holder.name = "VillageProps"
+	root.add_child(holder)
+
+	_asset(holder, DIR + "fountain-round.glb", Vector3(1.6, 0.0, 4.6), 0.35, 1.9)
+	_asset(holder, DIR + "fountain-round-detail.glb", Vector3(1.6, 0.0, 4.6), 0.35, 1.9)
+	_asset(holder, DIR + "cart.glb", Vector3(-16.6, 0.0, -3.3), 0.32, 2.0)
+
 	var graves := [
 		["grave.glb", Vector3(-19.45, 0.0, -11.1), 0.10, 1.5],
 		["gravestone-cross.glb", Vector3(-18.7, 0.0, -11.2), -0.15, 1.8],
@@ -117,15 +117,37 @@ static func _graveyard(tools: Dictionary) -> void:
 		["gravestone-broken.glb", Vector3(-19.4, 0.0, -10.1), 0.30, 1.8],
 		["cross-wood.glb", Vector3(-18.7, 0.0, -10.2), -0.2, 1.7],
 		["gravestone-decorative.glb", Vector3(-18.0, 0.0, -10.1), 0.0, 1.6],
+		["coffin.glb", Vector3(-17.5, 0.0, -11.3), 0.55, 1.5],
 	]
 	for g in graves:
-		_put(tools, GRAVE + String(g[0]), g[1], float(g[2]), float(g[3]))
-	_put(tools, GRAVE + "coffin.glb", Vector3(-17.5, 0.0, -11.3), 0.55, 1.5)
-	_put(tools, GRAVE + "rocks.glb", Vector3(-17.3, 0.0, -10.0), 0.4, 1.8)
+		_asset(holder, GRAVE + String(g[0]), g[1], float(g[2]), float(g[3]))
 
+	for x in [10.8, 12.3, 13.8, 15.3, 16.8]:
+		_asset(holder, GRAVE + "fence.glb", Vector3(x, 0.0, -3.5), 0.0, 1.6)
+	_asset(holder, GRAVE + "fence.glb", Vector3(10.2, 0.0, -4.5), PI * 0.5, 1.6)
+	_asset(holder, GRAVE + "fence.glb", Vector3(17.3, 0.0, -4.5), PI * 0.5, 1.6)
+
+	_asset(holder, GRAVE + "rocks.glb", Vector3(-17.3, 0.0, -10.0), 0.4, 1.8)
 	for x in [-19.9, -18.4, -16.9]:
-		_put(tools, GRAVE + "iron-fence.glb", Vector3(x, 0.0, -11.8), 0.0, 1.9)
-	_put(tools, GRAVE + "iron-fence.glb", Vector3(-16.4, 0.0, -10.9), PI * 0.5, 1.9)
+		_asset(holder, GRAVE + "iron-fence.glb", Vector3(x, 0.0, -11.8), 0.0, 1.9)
+	_asset(holder, GRAVE + "iron-fence.glb", Vector3(-16.4, 0.0, -10.9), PI * 0.5, 1.9)
+
+
+static func _asset(parent: Node3D, path: String, pos: Vector3, yaw := 0.0, scale := 1.0) -> void:
+	var ps := load(path) as PackedScene
+	if ps == null:
+		push_warning("VillageBuilder: missing " + path)
+		return
+	var inst := ps.instantiate() as Node3D
+	if inst == null:
+		return
+	parent.add_child(inst)
+	inst.position = pos
+	inst.rotation.y = yaw
+	inst.scale = Vector3.ONE * scale
+	NodeAvatar.dress_meshes(inst, Color.WHITE)
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func _trees(tools: Dictionary) -> void:
@@ -268,7 +290,23 @@ static func _collect(tools: Dictionary, node: Node, xf: Transform3D, path: Strin
 					mat = mi.mesh.surface_get_material(s)
 				if mat == null:
 					mat = mi.material_override
-				var cat := _category(_material_name(mat), path)
+				var mat_name := _material_name(mat)
+				if mat is BaseMaterial3D:
+					var albedo := (mat as BaseMaterial3D).albedo_texture
+					if albedo != null:
+						mat_name += " " + albedo.resource_path.get_file()
+				var cat := ""
+				var fname := path.get_file().to_lower()
+				# У импортированных деревьев материалы иногда теряются: surface 0 — кора,
+				# surface 1 — листва. Это стабильнее, чем пустой material name.
+				if fname.begins_with("birch") or fname.begins_with("maple"):
+					cat = "leaves" if s == 1 else "bark"
+				elif fname.begins_with("deadtree") or fname.begins_with("normaltree"):
+					cat = "bark_dark"
+				elif fname.begins_with("bush"):
+					cat = "leaves"
+				else:
+					cat = _category(mat_name, path)
 				var st := _tool(tools, cat)
 				st.append_from(mi.mesh, s, t)
 	for c in node.get_children():
@@ -301,6 +339,10 @@ static func _material_name(mat: Material) -> String:
 ## поэтому там категория берётся из имени файла.
 static func _category(mat_name: String, path: String) -> String:
 	var n := mat_name.to_lower()
+	var fname := path.get_file().to_lower()
+	# Мёртвые/обычные деревья не должны использовать белую берёзовую кору.
+	if fname.contains("deadtree") or n.contains("normal"):
+		return "bark_dark"
 	if n.contains("leaf"):
 		return "leaves"
 	if n.contains("bark"):
@@ -383,6 +425,8 @@ static func _material(cat: String) -> ShaderMaterial:
 			m = Cel.material("paint", Color(0.46, 0.39, 0.31), 0.45, 1.40, false, 3.0, 0.12, true, Vector2.ONE, true, true, true)
 		"bark":
 			m = Cel.textured(load(NAT + "textures/birch_bark.jpg") as Texture2D, Color(0.82, 0.72, 0.60), 0.90, false, 0.0, true)
+		"bark_dark":
+			m = Cel.textured(load(NAT + "textures/normal_bark.jpg") as Texture2D, Color(0.52, 0.45, 0.40), 0.94, false, 0.0, true)
 		"leaves":
 			m = Cel.textured(load(NAT + "textures/birch_leaves.png") as Texture2D, Color(0.66, 0.66, 0.50), 0.92, false, 0.0, true, 0.35)
 		_:
