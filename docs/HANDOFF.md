@@ -87,6 +87,9 @@ Fantasy Town; цель «спасти 3 жителей» (`RescueQuest`) даё�
 Карта миссий (01.12.2026): интерактивная карта вместо сетки — континент,
 дороги, 13 узлов с иконками, hover-детали и запуск; `tests/mission_map_check`
 PASS, `docs/screenshots/missions_map.png`. Старый грид удалён.
+Полировка (01.12.2026): авто-качество (render scale 0.65–потолок, держит ~60 fps,
+тумблер в настройках), тултипы способностей в HUD (КД/мана/тип),
+`docs/screenshots/hud_polish.png`.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 

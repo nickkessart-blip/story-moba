@@ -18,6 +18,12 @@ var minimap := true
 var fog := true
 var shadows := true
 var render_scale := 0.9
+var auto_scale := true
+
+var _fps_avg := 60.0
+var _scale_timer := 0.0
+var _scale_ceiling := 0.9
+const SCALE_FLOOR := 0.65
 
 
 func _ready() -> void:
@@ -30,13 +36,53 @@ func _ready() -> void:
 		fog = false
 	if OS.get_environment("SHADOWS_OFF") == "1":
 		shadows = false
+	if OS.get_environment("AUTO_SCALE_OFF") == "1" or OS.get_environment("CAPTURE") != "":
+		auto_scale = false
 	if OS.get_environment("QA_LOW_PARTICLES") == "1":
 		particles = 0.5
 	var qa_fps := OS.get_environment("QA_FPS")
 	if qa_fps != "" and qa_fps.is_valid_int():
 		fps_cap = clampi(qa_fps.to_int(), 0, 240)
+	_scale_ceiling = render_scale
 	_ensure_buses()
 	_apply()
+
+
+## Авто-качество: держим ~60 fps, мягко меняя 3D-масштаб в диапазоне 0.65–потолок.
+func _process(delta: float) -> void:
+	if not auto_scale:
+		return
+	if DisplayServer.get_name().to_lower() == "headless":
+		return
+	var fps := float(Engine.get_frames_per_second())
+	if fps <= 1.0:
+		return
+	_fps_avg = lerpf(_fps_avg, fps, clampf(delta * 0.6, 0.0, 1.0))
+	_scale_timer += delta
+	if _scale_timer < 2.0:
+		return
+	_scale_timer = 0.0
+	var cur := render_scale
+	if _fps_avg < 56.0 and cur > SCALE_FLOOR + 0.001:
+		render_scale = maxf(cur - 0.05, SCALE_FLOOR)
+		_apply_scale()
+	elif _fps_avg > 59.0 and cur < _scale_ceiling - 0.001:
+		render_scale = minf(cur + 0.03, _scale_ceiling)
+		_apply_scale()
+
+
+func _apply_scale() -> void:
+	var vp := get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = render_scale
+
+
+func set_auto_scale(enabled: bool) -> void:
+	auto_scale = enabled
+	if not enabled:
+		render_scale = _scale_ceiling
+		_apply_scale()
+	_save()
 
 
 func set_music(value: float) -> void:
@@ -94,6 +140,7 @@ func set_shadows(enabled: bool) -> void:
 
 func set_render_scale(value: float) -> void:
 	render_scale = clampf(value, 0.5, 1.0)
+	_scale_ceiling = render_scale
 	_apply()
 	_save()
 
@@ -111,6 +158,7 @@ func apply_preset(low: bool) -> void:
 		shadows = true
 		particles = 1.0
 		fps_cap = 0
+	_scale_ceiling = render_scale
 	_apply()
 	_save()
 
@@ -167,9 +215,12 @@ func _load() -> void:
 	fog = bool(data.get("fog", true))
 	shadows = bool(data.get("shadows", true))
 	render_scale = clampf(float(data.get("render_scale", render_scale)), 0.5, 1.0)
+	auto_scale = bool(data.get("auto_scale", true))
+	_scale_ceiling = render_scale
 	if int(data.get("version", 1)) < 2:
 		# v2: lit-сцена дороже для GT 620M — один раз мягко снижаем 3D-масштаб.
 		render_scale = minf(render_scale, 0.9)
+	_scale_ceiling = render_scale
 
 
 func _save() -> void:
@@ -190,5 +241,6 @@ func _save() -> void:
 		"fog": fog,
 		"shadows": shadows,
 		"render_scale": render_scale,
+		"auto_scale": auto_scale,
 	}, "\t"))
 	f.close()

@@ -28,6 +28,10 @@ var _skill: Label
 var _xp: ProgressBar
 var _slots: Array[Label] = []
 var _slot_fills: Array[ColorRect] = []
+var _slot_panels: Array[Panel] = []
+var _ability_tip: PanelContainer
+var _tip_title: Label
+var _tip_body: Label
 var _slot_ready: Array[ColorRect] = []
 var _result: Label
 var _toast: Label
@@ -154,6 +158,7 @@ func _ready() -> void:
 			able_color = player.abilities[i].def.color
 		panel.add_theme_stylebox_override("panel", UiStyle.slot())
 		root.add_child(panel)
+		_slot_panels.append(panel)
 
 		# Вертикальная заливка кулдауна: растёт сверху вниз.
 		var fill := ColorRect.new()
@@ -236,6 +241,7 @@ func _ready() -> void:
 		panel.add_child(ready_line)
 		_slot_ready.append(ready_line)
 
+	_build_ability_tooltip(root)
 	_build_boss_bar(root)
 
 	_result = _make_label(root, Vector2.ZERO, Vector2.ZERO, 48)
@@ -315,6 +321,109 @@ func _make_bar(parent: Control, pos: Vector2, size: Vector2, color: Color) -> Pr
 	return bar
 
 
+func _build_ability_tooltip(root: Control) -> void:
+	_ability_tip = PanelContainer.new()
+	UiStyle.apply_container(_ability_tip, "card")
+	_ability_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ability_tip.visible = false
+	root.add_child(_ability_tip)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 3)
+	_ability_tip.add_child(vb)
+	_tip_title = Label.new()
+	_tip_title.add_theme_font_size_override("font_size", 15)
+	UiStyle.apply_label(_tip_title, "gold")
+	vb.add_child(_tip_title)
+	_tip_body = Label.new()
+	_tip_body.add_theme_font_size_override("font_size", 12)
+	UiStyle.apply_label(_tip_body, "cool")
+	vb.add_child(_tip_body)
+
+
+func _update_ability_tooltip() -> void:
+	if _ability_tip == null or player == null or not is_instance_valid(player):
+		return
+	var mouse := get_viewport().get_mouse_position()
+	var index := -1
+	for i in _slot_panels.size():
+		if _slot_panels[i].get_global_rect().has_point(mouse):
+			index = i
+			break
+	if index < 0 or index >= player.abilities.size():
+		_ability_tip.visible = false
+		return
+	var ab := player.abilities[index]
+	var d := ab.def
+	_tip_title.text = "%s  [%s]" % [d.display_name, ["Q", "W", "E", "R"][index]]
+	_tip_body.text = "КД %.1f с · мана %d\n%s" % [d.cooldown, int(d.mana_cost), _ability_hint(d)]
+	_ability_tip.visible = true
+	_ability_tip.reset_size()
+	var vp := get_viewport().get_visible_rect().size
+	var w := _ability_tip.size.x
+	var h := _ability_tip.size.y
+	var panel := _slot_panels[index]
+	var pos := Vector2(panel.global_position.x + 28.0 - w * 0.5, panel.global_position.y - h - 10.0)
+	pos.x = clampf(pos.x, 8.0, maxf(8.0, vp.x - w - 8.0))
+	pos.y = maxf(8.0, pos.y)
+	_ability_tip.global_position = pos
+
+
+func _ability_hint(d: AbilityDef) -> String:
+	var parts: Array[String] = []
+	match d.behavior:
+		AbilityDef.Behavior.ZONE, AbilityDef.Behavior.PLACE:
+			parts.append("зона")
+		AbilityDef.Behavior.LINE:
+			parts.append("линия")
+		AbilityDef.Behavior.CONE:
+			parts.append("конус")
+		AbilityDef.Behavior.LEAP:
+			parts.append("рывок")
+		AbilityDef.Behavior.SHIELD:
+			parts.append("щит")
+		AbilityDef.Behavior.HEAL:
+			parts.append("лечение")
+		AbilityDef.Behavior.PARRY:
+			parts.append("парирование")
+		AbilityDef.Behavior.DECOY, AbilityDef.Behavior.SUMMON:
+			parts.append("приманка")
+		AbilityDef.Behavior.CLEANSE:
+			parts.append("очищение")
+		AbilityDef.Behavior.TAUNT:
+			parts.append("провокация")
+		AbilityDef.Behavior.MARK:
+			parts.append("метка")
+		AbilityDef.Behavior.CHAIN:
+			parts.append("цепь")
+		AbilityDef.Behavior.BOOMERANG:
+			parts.append("бумеранг")
+		AbilityDef.Behavior.PUSH:
+			parts.append("толчок")
+		AbilityDef.Behavior.EXECUTE:
+			parts.append("добивание")
+		_:
+			match d.cast_type:
+				AbilityDef.CastType.PROJECTILE:
+					parts.append("снаряд")
+				AbilityDef.CastType.GROUND_AOE:
+					parts.append("по площади")
+				AbilityDef.CastType.SELF:
+					parts.append("на себя")
+				AbilityDef.CastType.TEAM_HEAL:
+					parts.append("групповое лечение")
+				_:
+					parts.append("способность")
+	if d.damage > 0.0:
+		parts.append("урон %d" % int(d.damage))
+	if d.heal > 0.0:
+		parts.append("лечение %d" % int(d.heal))
+	if d.shield > 0.0:
+		parts.append("щит %d" % int(d.shield))
+	if d.radius > 0.5:
+		parts.append("радиус %.1f" % d.radius)
+	return " · ".join(parts)
+
+
 func _build_boss_bar(root: Control) -> void:
 	_boss_root = Control.new()
 	_boss_root.position = Vector2(0, 60)
@@ -364,6 +473,7 @@ func _process(delta: float) -> void:
 		_mana.value = lerpf(_mana.value, mana_target, k)
 		_update_danger(delta, hp_target if bool(snap.get("alive", true)) else 1.0)
 		_update_slot_fills()
+		_update_ability_tooltip()
 	else:
 		_update_danger(delta, 1.0)
 	_update_boss(delta)

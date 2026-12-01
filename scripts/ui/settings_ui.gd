@@ -15,6 +15,7 @@ var _particles_toggle: CheckButton
 var _minimap_toggle: CheckButton
 var _fog_toggle: CheckButton
 var _shadows_toggle: CheckButton
+var _auto_toggle: CheckButton
 
 
 func _ready() -> void:
@@ -155,6 +156,15 @@ func _ready() -> void:
 	box.add_child(shadows)
 	_shadows_toggle = shadows
 
+	var auto_quality := CheckButton.new()
+	auto_quality.text = "Авто-качество (держать 60 fps)"
+	auto_quality.button_pressed = Settings.auto_scale
+	auto_quality.add_theme_font_size_override("font_size", 16)
+	UiStyle.apply_check(auto_quality)
+	auto_quality.toggled.connect(func(on: bool) -> void: Settings.set_auto_scale(on))
+	box.add_child(auto_quality)
+	_auto_toggle = auto_quality
+
 	var preset_row := HBoxContainer.new()
 	preset_row.add_theme_constant_override("separation", 8)
 	var preset_label := Label.new()
@@ -271,6 +281,8 @@ func _sync_controls() -> void:
 		_fog_toggle.set_pressed_no_signal(Settings.fog)
 	if _shadows_toggle != null:
 		_shadows_toggle.set_pressed_no_signal(Settings.shadows)
+	if _auto_toggle != null:
+		_auto_toggle.set_pressed_no_signal(Settings.auto_scale)
 
 
 func _scale_index(value: float) -> int:
