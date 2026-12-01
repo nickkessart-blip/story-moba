@@ -17,6 +17,8 @@ var _pylons: Array[Dictionary] = []
 var _near := ""
 var _npc_pos := Vector3(-4.0, 0.0, 3.5)
 var _gate_pos := Vector3(0.0, 0.0, -11.0)
+var _vendor_pos := Vector3(7.4, 0.0, 8.4)
+var _stash_pos := Vector3(-7.6, 0.0, 4.4)
 var _prompt: Label
 var _status: Label
 var _prompt_panel: Panel
@@ -34,6 +36,8 @@ func _ready() -> void:
 	_build_environment()
 	_spawn_pylons()
 	_spawn_npc()
+	_spawn_vendor()
+	_spawn_stash()
 	_spawn_gate()
 	_build_ui()
 	Music.play_hub(region == "ruins")
@@ -44,6 +48,10 @@ func _ready() -> void:
 		_open_missions.call_deferred()
 	elif OS.get_environment("SHOW_UI") == "character":
 		_open_character.call_deferred()
+	elif OS.get_environment("SHOW_UI") == "vendor":
+		_open_vendor.call_deferred()
+	elif OS.get_environment("SHOW_UI") == "stash":
+		_open_stash.call_deferred()
 	Net.connected.connect(_on_net_connected)
 	Net.connection_failed.connect(_on_net_connection_failed)
 
@@ -179,6 +187,65 @@ func _spawn_npc() -> void:
 	label.pixel_size = 0.006
 	root.add_child(label)
 	label.position = Vector3(0.0, 2.25, 0.0)
+
+
+## Торговец у рынка: открывает вкладку «Лавка» по Пробелу.
+func _spawn_vendor() -> void:
+	var root := Node3D.new()
+	root.name = "Vendor"
+	add_child(root)
+	root.global_position = _vendor_pos
+
+	var avatar := NpcAvatar.new()
+	root.add_child(avatar)
+	if not avatar.setup("villager_f", {"tint": Color(1.0, 0.86, 0.64), "hair": Color(0.30, 0.20, 0.12)}):
+		avatar.queue_free()
+
+	var ring := Fx.ring_node(0.95, Color(1.0, 0.78, 0.34, 0.38))
+	ring.position.y = 0.03
+	root.add_child(ring)
+
+	var label := Label3D.new()
+	label.text = "Торговец"
+	label.font_size = 40
+	label.outline_size = 10
+	label.modulate = Color(1.0, 0.84, 0.48)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.006
+	root.add_child(label)
+	label.position = Vector3(0.0, 2.15, 0.0)
+
+
+## Сундук отряда: открывает вкладку «Сундук» по Пробелу.
+func _spawn_stash() -> void:
+	var root := Node3D.new()
+	root.name = "Stash"
+	add_child(root)
+	root.global_position = _stash_pos
+
+	var ps := load("res://assets_src/thirdparty/dungeon/chest_gold.gltf") as PackedScene
+	if ps != null:
+		var model := ps.instantiate() as Node3D
+		if model != null:
+			root.add_child(model)
+			NodeAvatar.dress_meshes(model, Color(1.0, 0.94, 0.82))
+			model.scale = Vector3.ONE * 1.1
+			for n in model.find_children("*", "MeshInstance3D", true, false):
+				(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var ring := Fx.ring_node(1.05, Color(0.55, 0.82, 1.0, 0.36))
+	ring.position.y = 0.03
+	root.add_child(ring)
+
+	var label := Label3D.new()
+	label.text = "Сундук отряда"
+	label.font_size = 38
+	label.outline_size = 10
+	label.modulate = Color(0.66, 0.86, 1.0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.006
+	root.add_child(label)
+	label.position = Vector3(0.0, 1.75, 0.0)
 
 
 ## Запасной вариант, если .bbmodel ещё не собран/не читается: три примитива.
@@ -459,6 +526,24 @@ func _open_character() -> void:
 	add_child(ui)
 
 
+func _open_vendor() -> void:
+	var ui := InventoryUI.new()
+	ui.hero = player
+	ui.allow_stash = false
+	ui.allow_vendor = true
+	ui.start_tab = InventoryUI.TAB_VENDOR
+	add_child(ui)
+
+
+func _open_stash() -> void:
+	var ui := InventoryUI.new()
+	ui.hero = player
+	ui.allow_stash = true
+	ui.allow_vendor = false
+	ui.start_tab = InventoryUI.TAB_STASH
+	add_child(ui)
+
+
 func _open_inventory() -> void:
 	var ui := InventoryUI.new()
 	ui.hero = player
@@ -579,6 +664,10 @@ func _process(_delta: float) -> void:
 		near = "gate"
 	elif player.global_position.distance_to(_npc_pos) < 3.0:
 		near = "npc"
+	elif player.global_position.distance_to(_vendor_pos) < 3.0:
+		near = "vendor"
+	elif player.global_position.distance_to(_stash_pos) < 3.0:
+		near = "stash"
 	else:
 		var best := 3.0
 		for pylon in _pylons:
@@ -596,6 +685,10 @@ func _process(_delta: float) -> void:
 				_prompt.text = "Пробел — в руины" if _gate_unlocked() else "Нужно пройти 4 миссии"
 			"npc":
 				_prompt.text = "Пробел — поговорить со Смотрителем"
+			"vendor":
+				_prompt.text = "Пробел — торговец: снаряжение и зелья"
+			"stash":
+				_prompt.text = "Пробел — сундук отряда"
 			"":
 				pass
 			_:
@@ -614,6 +707,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_tree().change_scene_to_file(_gate_target())
 			elif _near == "npc":
 				_talk()
+			elif _near == "vendor":
+				_open_vendor()
+			elif _near == "stash":
+				_open_stash()
 			elif _near != "" and _near != "gate":
 				_start_mission(_near)
 		KEY_M:

@@ -776,6 +776,121 @@ static func vendor_ids() -> Array[String]:
 	return ["blade", "hammer", "plate", "cloak", "hourglass", "ember", "potion_hp", "potion_mana", "scroll_fire"]
 
 
+static func vendor_consumable_ids() -> Array[String]:
+	return ["potion_hp", "potion_mana", "scroll_fire"]
+
+
+# --- Аффиксы предметов -------------------------------------------------------
+
+const AFFIXES := [
+	{"id": "dmg", "stat": "damage", "min": 4, "max": 10},
+	{"id": "hp", "stat": "hp", "min": 15, "max": 45},
+	{"id": "cd", "stat": "cooldown", "min": 3, "max": 7},
+	{"id": "heal", "stat": "heal", "min": 4, "max": 10},
+]
+
+
+static func rarity_name(rarity: int) -> String:
+	return ["Обычный", "Магический", "Редкий", "Эпический"][clampi(rarity, 0, 3)]
+
+
+static func affix_count(rarity: int) -> int:
+	return clampi(rarity, 0, 3)
+
+
+## Редкость дропа: обычный 50%, магический 32%, редкий 15%, эпический 3%.
+## luck сдвигает шкалу в сторону старших редкостей (элиты/боссы).
+static func roll_rarity(luck := 0.0) -> int:
+	var roll := Game.rng.randf() * 100.0 - luck
+	if roll < 3.0:
+		return ItemDef.Rarity.EPIC
+	if roll < 18.0:
+		return ItemDef.Rarity.RARE
+	if roll < 50.0:
+		return ItemDef.Rarity.MAGIC
+	return ItemDef.Rarity.COMMON
+
+
+static func roll_affixes(rarity: int, rng: RandomNumberGenerator = null) -> Array:
+	var random := rng if rng != null else Game.rng
+	var count := affix_count(rarity)
+	var out: Array = []
+	var used: Array[String] = []
+	while out.size() < count:
+		var spec: Dictionary = AFFIXES[random.randi_range(0, AFFIXES.size() - 1)]
+		var id := String(spec["id"])
+		if used.has(id):
+			continue
+		used.append(id)
+		var value := random.randi_range(int(spec["min"]), int(spec["max"]))
+		out.append({"id": id, "stat": String(spec["stat"]), "value": value})
+	return out
+
+
+static func affix_text(affix: Dictionary) -> String:
+	var value := int(affix.get("value", 0))
+	match String(affix.get("id", "")):
+		"dmg":
+			return "+%d%% урона" % value
+		"hp":
+			return "+%d HP" % value
+		"cd":
+			return "−%d%% КД" % value
+		"heal":
+			return "+%d%% лечения" % value
+	return ""
+
+
+## Эффективные статы экземпляра: база ItemDef + аффиксы.
+static func item_stats(def: ItemDef, affixes: Array) -> Dictionary:
+	var out := {
+		"damage": def.damage, "hp": def.hp,
+		"cooldown": def.cooldown, "heal": def.heal,
+	}
+	for raw in affixes:
+		if raw == null or not raw is Dictionary:
+			continue
+		var affix: Dictionary = raw
+		var value := int(affix.get("value", 0))
+		match String(affix.get("stat", "")):
+			"damage":
+				out["damage"] = float(out["damage"]) + float(value) / 100.0
+			"hp":
+				out["hp"] = float(out["hp"]) + float(value)
+			"cooldown":
+				out["cooldown"] = maxf(0.5, float(out["cooldown"]) * (1.0 - float(value) / 100.0))
+			"heal":
+				out["heal"] = float(out["heal"]) + float(value) / 100.0
+	return out
+
+
+## Экземпляр случайного снаряжения для дропа. luck — сдвиг к редким.
+static func random_gear_instance(luck := 0.0) -> Dictionary:
+	var pool := item_pool()
+	var def: ItemDef = pool[Game.rng.randi_range(0, pool.size() - 1)]
+	var rarity := roll_rarity(luck)
+	return {
+		"id": def.id, "qty": 1, "rarity": rarity,
+		"affixes": roll_affixes(rarity),
+	}
+
+
+## Витрина торговца: без обычных предметов, 1–3 аффикса.
+static func random_vendor_offer() -> Dictionary:
+	var pool := item_pool()
+	var def: ItemDef = pool[Game.rng.randi_range(0, pool.size() - 1)]
+	var rarity := ItemDef.Rarity.MAGIC
+	var roll := Game.rng.randf()
+	if roll < 0.18:
+		rarity = ItemDef.Rarity.EPIC
+	elif roll < 0.55:
+		rarity = ItemDef.Rarity.RARE
+	return {
+		"id": def.id, "qty": 1, "rarity": rarity,
+		"affixes": roll_affixes(rarity),
+	}
+
+
 static func _gear(id: String, title: String, description: String, slot: ItemDef.Slot, damage: float, hp: float, cooldown: float, heal: float, rarity: ItemDef.Rarity, price: int, icon: String) -> ItemDef:
 	var it := _item(id, title, description, slot, damage, hp, cooldown, heal)
 	it.rarity = rarity

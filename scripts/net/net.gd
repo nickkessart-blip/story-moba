@@ -11,6 +11,7 @@ signal connection_failed
 signal action_received(sender: int, action: String, data: Array)
 signal cast_result(action_id: int, accepted: bool, mana: float, index: int, cooldown_left: float)
 signal chest_opened(chest_name: String)
+signal gear_dropped(pos: Vector3, inst: Dictionary)
 
 const PORT := 27015
 const SNAP_INTERVAL := 0.05        # 20 Гц
@@ -449,6 +450,48 @@ func rpc_chest_open(chest_name: String) -> void:
 	if chest_name.is_empty() or chest_name.length() > 64:
 		return
 	chest_opened.emit(chest_name)
+
+
+## Личный дроп с боссов/элит: хост бросает предмет, клиент создаёт свою копию.
+## Аффиксы валидируются, чтобы RPC не мог подсунуть произвольный предмет.
+const GEAR_AFFIX_STATS := {"dmg": "damage", "hp": "hp", "cd": "cooldown", "heal": "heal"}
+
+
+func broadcast_gear_drop(pos: Vector3, inst: Dictionary) -> void:
+	if not is_host or multiplayer.multiplayer_peer == null:
+		return
+	rpc_gear_drop.rpc(pos, inst)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_gear_drop(pos: Vector3, inst: Dictionary) -> void:
+	var clean := _sanitize_gear(inst)
+	if clean.is_empty():
+		return
+	gear_dropped.emit(pos, clean)
+
+
+func _sanitize_gear(inst: Dictionary) -> Dictionary:
+	if inst.is_empty():
+		return {}
+	var def := Catalog.item_by_id(String(inst.get("id", "")))
+	if def == null or def.kind != ItemDef.Kind.GEAR:
+		return {}
+	var rarity := clampi(int(inst.get("rarity", def.rarity)), 0, 3)
+	var affixes: Array = []
+	var raw = inst.get("affixes", [])
+	if raw is Array:
+		for a in raw:
+			if not a is Dictionary:
+				continue
+			var aid := String((a as Dictionary).get("id", ""))
+			if not GEAR_AFFIX_STATS.has(aid):
+				continue
+			var value := clampi(int((a as Dictionary).get("value", 0)), 0, 100)
+			affixes.append({"id": aid, "stat": String(GEAR_AFFIX_STATS[aid]), "value": value})
+			if affixes.size() >= 3:
+				break
+	return {"id": def.id, "qty": 1, "rarity": rarity, "affixes": affixes}
 
 
 ## Хост подтверждает/отклоняет каст клиента: action_id, мана и КД после каста.

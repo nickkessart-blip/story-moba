@@ -9,16 +9,16 @@ docs/PRIME_WORLD_DEEP.md, CHANGELOG.md. Затем git status, git log --oneline
 
 Текущее состояние: 13 миссий, 6 героев, 3 скина, интерактивная карта,
 HUD-овертипы, 3D-лут, инвентарь с сеткой/сундуком/вендором, журнал квестов,
-постоянная прогрессия героя (уровень/XP/очки/таланты 3×3) и экран персонажа (C).
+постоянная прогрессия героя (уровень/XP/очки/таланты 3×3), экран персонажа (C),
+редкости/аффиксы, вендор-NPC и сундук в мире.
 Godot 4.7.2, GDScript, GL Compatibility, GT 620M, 1280×720.
 Релиз: 1.0, portable + installer. Контент: 6 героев/13 миссий полировать,
 к 1.0 добавить 2 героя и 2 биома. Лут личный у каждого.
 
 Не ломать alpha-check 13/13, coop-check, net-касты, скины и карту.
-Следующий P0: редкости/аффиксы и лут-таблицы, вендор-NPC и сундук в мире,
-маркеры квестов на карте. Затем release hardening: export presets,
-Windows portable+installer, версия, локализация RU/EN, контроллер,
-achievements/cloud, ручной плейтест.
+Следующий P0: маркеры квестов на карте и waypoint в мире, затем PvE-цели
+и release hardening: export presets, Windows portable+installer, версия,
+локализация RU/EN, контроллер, achievements/cloud, ручной плейтест.
 Отвечай по-русски, кратко и честно; не выдумывай проверки.
 ```
 
@@ -40,6 +40,8 @@ achievements/cloud, ручной плейтест.
 - Журнал квестов: 13 глав + 6 побочных, HUD-трекер.
 - Постоянная прогрессия: `Progress` v3 (`heroes`), уровень 1–15 и таланты
   3×3 сохраняются; экран персонажа (C) со статами и экипировкой.
+- Itemization: редкости 0–3, 0–3 аффикса, эффективные статы, цены по редкости;
+  торговец и сундук отряда стоят в лагере/руинах.
 - Кооп на 2, net-касты с accept/reject, личный лут.
 
 ## Управление
@@ -59,8 +61,9 @@ achievements/cloud, ручной плейтест.
 - `scripts/combat/loot_drop.gd` — 3D-лут.
 - `scripts/core/progress.gd` — profile v3 (inventory + quests + heroes в одном JSON).
 - `scripts/ui/character_ui.gd` — экран персонажа C (статы/экипировка/таланты).
+- `scripts/core/inventory_store.gd` — аффиксы, эффективные статы, лавка.
 - `tests/inventory_check.tscn`, `tests/quest_check.tscn`,
-  `tests/progression_check.tscn`.
+  `tests/progression_check.tscn`, `tests/itemization_check.tscn`.
 - `assets/ui/items/*.png` — иконки предметов (рендер 3D-моделей).
 - `docs/screenshots/inventory.png`, `hud_consumables.png`,
   `quest_journal.png`, `hud_quest_tracker.png`, `missions_map.png`.
@@ -73,6 +76,7 @@ $G='C:\Users\user\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 & $G --headless --path . res://tests/inventory_check.tscn --fixed-fps 60 --quit-after 1500
 & $G --headless --path . res://tests/quest_check.tscn --fixed-fps 60 --quit-after 1500
 & $G --headless --path . res://tests/progression_check.tscn --fixed-fps 60 --quit-after 1500
+& $G --headless --path . res://tests/itemization_check.tscn --fixed-fps 60 --quit-after 1200
 & $G --headless --path . res://tests/qa_abilities.tscn --fixed-fps 60 --quit-after 1500
 & $G --headless --path . res://tests/dungeon_check.tscn --fixed-fps 60 --quit-after 1500
 & $G --headless --path . res://tests/mission_map_check.tscn --fixed-fps 60 --quit-after 1500
@@ -80,15 +84,15 @@ $G='C:\Users\user\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 .\coop-check.ps1 10
 ```
 
-Последний прогон: inventory/quest/progression/qa/juice PASS; alpha 13/13;
-coop PASS. Перед релизом обязательно повторить вручную.
+Последний прогон: inventory/quest/progression/itemization/qa/juice PASS;
+alpha 13/13; coop PASS. Перед релизом обязательно повторить вручную.
 
 ## Следующие задачи по приоритету
 
 1. ~~Постоянная прогрессия~~ — сделано: `Progress` v3, экран C, таланты 3×3,
    сохранение при спавне/этапе/конце матча.
-2. **Itemization:** редкости/аффиксы/сеты, лут-таблицы, сравнение в тултипе,
-   вендор-NPC и сундук в мире (не только вкладки UI).
+2. ~~Itemization~~ — сделано: редкости/аффиксы, цены, вендор-NPC и сундук в мире.
+   Осталось: сеты, лут-таблицы по источникам, крафт/улучшение (после EA).
 3. **Квесты:** маркеры на карте, waypoint в мире, несколько побочных NPC,
    награды XP/таланты, ежедневные контракты после EA.
 4. **Релиз 1.0:** export presets, portable ZIP + installer, версия, иконка,
@@ -100,7 +104,7 @@ coop PASS. Перед релизом обязательно повторить �
 
 - Инвентарь/квесты/прогрессия личные; торговли и сетевой синхронизации предметов нет.
 - Уровень/таланты в коопе не синхронизируются: каждый видит свой профиль.
-- Вендор/сундук пока вкладки UI, а не NPC/объекты в мире.
+- Вендор и сундук уже NPC/объекты в лагере и руинах; торговли между игроками нет.
 - `VERSION` 0.1.0; Windows portable/installer ещё не собраны.
 - Ручной плейтест и баланс новых систем не проводились.
 - Prime World: `C:\Games\PrimeWorld` — только референс, код/ассеты не копировать.

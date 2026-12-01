@@ -851,9 +851,13 @@ func _die(killer: Node) -> void:
 	if Game.net_mode != "client" and (self is Boss or self is Oracle or self is Colossus or (self is Minion and (self as Minion).tier >= 4.0)):
 		if not (self is Minion) or Game.rng.randf() < 0.5:
 			var gear := ItemPickup.new()
-			gear.item = Catalog.random_item()
+			var luck := 18.0 if self is Boss else 10.0
+			var inst := Catalog.random_gear_instance(luck)
+			gear.instance = inst
 			get_parent().add_child(gear)
 			gear.global_position = global_position + Vector3(0.0, 0.3, 0.0)
+			if Game.net_mode == "host":
+				Net.broadcast_gear_drop(gear.global_position, inst)
 		if self is Boss:
 			var heal_drop := Pickup.new()
 			heal_drop.heal = 250.0

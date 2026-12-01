@@ -146,6 +146,12 @@ func _give_loot() -> void:
 		if i == 0:
 			drop_kind = "gold"
 		LootDrop.spawn(get_parent(), global_position + off, drop_kind, Game.rng.randi_range(2, 5))
+	# Шанс на снаряжение с аффиксами рядом с сундуком.
+	if Game.rng.randf() < 0.55:
+		var gear := ItemPickup.new()
+		gear.instance = Catalog.random_gear_instance(14.0)
+		get_parent().add_child(gear)
+		gear.global_position = global_position + Vector3(1.35, 0.2, 0.0)
 
 
 func _unlock() -> void:

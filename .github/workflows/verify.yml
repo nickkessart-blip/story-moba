@@ -37,6 +37,15 @@ jobs:
             exit 1
           fi
 
+      - name: Itemization check
+        run: |
+          ./godot --headless --path . res://tests/itemization_check.tscn --fixed-fps 60 --quit-after 1200 2>&1 | tee itemization.log
+          grep -q "QA_ITEMIZATION PASS" itemization.log
+          if grep -q "SCRIPT ERROR" itemization.log; then
+            echo "Script errors during itemization check"
+            exit 1
+          fi
+
       - name: Smoke test (30 s simulated)
         run: |
           ./godot --headless --path . res://main.tscn --fixed-fps 60 --quit-after 1800 2>&1 | tee smoke.log

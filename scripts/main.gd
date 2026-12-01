@@ -31,6 +31,7 @@ func _ready() -> void:
 	EventBus.stage_reward.connect(_on_stage_reward)
 	Net.action_received.connect(_on_net_action)
 	Net.peer_left.connect(_on_peer_left)
+	Net.gear_dropped.connect(_on_gear_dropped)
 	_spawn_encounter()
 	_build_hud()
 	Net.mark_in_game()
@@ -360,6 +361,14 @@ func _on_net_action(sender: int, action: String, data: Array) -> void:
 		if idx >= 0 and idx < hero.abilities.size():
 			cd = hero.abilities[idx].cooldown_left
 		Net.send_cast_result(sender, int(data[2]), ok, hero.mana, idx, cd)
+
+
+## Клиент получает личную копию дропа с босса/элиты; подбирает только свой герой.
+func _on_gear_dropped(pos: Vector3, inst: Dictionary) -> void:
+	var gear := ItemPickup.new()
+	gear.instance = inst
+	add_child(gear)
+	gear.global_position = pos + Vector3(0.0, 0.3, 0.0)
 
 
 func _on_peer_left(_id: int) -> void:

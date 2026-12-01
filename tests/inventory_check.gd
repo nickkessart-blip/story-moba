@@ -104,6 +104,7 @@ func _test_ui(hero: Hero) -> void:
 	_check("inventory stash tab", ui._grid.get_child_count() >= 60)
 	ui._switch_tab(InventoryUI.TAB_VENDOR)
 	await get_tree().process_frame
-	_check("inventory vendor tab", ui._grid.get_child_count() >= 9)
+	_check("inventory vendor tab", ui._grid.get_child_count() >= 7
+		and ui._grid.get_child_count() == Inventory.vendor_stock().size())
 	ui.queue_free()
 	await get_tree().process_frame

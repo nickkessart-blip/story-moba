@@ -13,6 +13,7 @@ const SLOT_NAMES := {"weapon": "Оружие", "armor": "Броня", "trinket":
 var hero: Hero
 var allow_stash := false
 var allow_vendor := false
+var start_tab := TAB_BAG
 var _tab := TAB_BAG
 var _selected_inst: Dictionary = {}
 var _selected_source := ""
@@ -38,6 +39,12 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	_tab = start_tab
+	if _tab == TAB_STASH and not allow_stash:
+		_tab = TAB_BAG
+	if _tab == TAB_VENDOR and not allow_vendor:
+		_tab = TAB_BAG
+
 	var bg := ColorRect.new()
 	bg.color = Color(0.010, 0.014, 0.018, 0.88)
 	add_child(bg)
@@ -86,7 +93,6 @@ func _build() -> void:
 	UiStyle.apply_label(_status, "muted")
 	box.add_child(_status)
 
-	_tab = TAB_BAG
 	_refresh_all()
 
 
@@ -295,10 +301,13 @@ func _refresh_grid() -> void:
 	for c in _grid.get_children():
 		c.queue_free()
 	if _tab == TAB_VENDOR:
-		for def_id in Catalog.vendor_ids():
-			var def := Catalog.item_by_id(def_id)
+		var stock := Inventory.vendor_stock()
+		for i in stock.size():
+			var inst: Dictionary = (stock[i] as Dictionary).duplicate(true)
+			inst["vendor_index"] = i
+			var def := Inventory.def_of(inst)
 			if def != null:
-				_grid.add_child(_make_item_button(def, {"id": def_id, "qty": 1, "rarity": int(def.rarity)}, "vendor"))
+				_grid.add_child(_make_item_button(def, inst, "vendor"))
 		return
 	var arr := Inventory.bag() if _tab == TAB_BAG else Inventory.stash()
 	var limit := InventoryStore.BAG_SIZE if _tab == TAB_BAG else InventoryStore.STASH_SIZE
@@ -326,7 +335,7 @@ func _make_item_button(def: ItemDef, inst: Dictionary, source: String) -> Contro
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_stylebox_override("normal", UiStyle.slot_tint(Inventory.rarity_color(int(inst.get("rarity", def.rarity)))))
-	b.tooltip_text = def.title
+	b.tooltip_text = Inventory.display_title(inst)
 	var icon := TextureRect.new()
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -375,14 +384,17 @@ func _refresh_details() -> void:
 		return
 	_detail_name.text = def.title
 	_detail_name.add_theme_color_override("font_color", Inventory.rarity_color(int(_selected_inst.get("rarity", def.rarity))))
+	var rarity := int(_selected_inst.get("rarity", def.rarity))
 	_detail_meta.text = "%s · %s%s" % [
 		"Экипировка" if def.kind == ItemDef.Kind.GEAR else ("Расходник" if def.kind == ItemDef.Kind.CONSUMABLE else "Материал"),
-		["Обычный", "Магический", "Редкий", "Эпический"][int(_selected_inst.get("rarity", def.rarity))],
+		Catalog.rarity_name(rarity),
 		(" · %d шт." % int(_selected_inst.get("qty", 1))) if int(_selected_inst.get("qty", 1)) > 1 else "",
 	]
-	_detail_stats.text = _def_stats(def)
+	_detail_stats.text = _inst_stats(def, _selected_inst)
+	if _selected_source == "vendor":
+		_detail_stats.text += "\n\nЦена: %d углей" % Inventory.price_of(_selected_inst)
 	if def.kind == ItemDef.Kind.GEAR:
-		_detail_stats.text += _compare_gear(def)
+		_detail_stats.text += _compare_gear(_selected_inst)
 	_detail_desc.text = def.description
 	var uid := int(_selected_inst.get("uid", -1))
 	if _selected_source == "bag":
@@ -399,7 +411,8 @@ func _refresh_details() -> void:
 		_add_action("Забрать", func() -> void: _withdraw(uid))
 		_add_action("Продать", func() -> void: _sell(uid))
 	elif _selected_source == "vendor":
-		_add_action("Купить · %d" % def.price, func() -> void: _buy(def.id))
+		var index := int(_selected_inst.get("vendor_index", -1))
+		_add_action("Купить · %d" % Inventory.price_of(_selected_inst), func() -> void: _buy_vendor(index))
 
 
 func _add_action(text: String, cb: Callable) -> void:
@@ -411,21 +424,26 @@ func _add_action(text: String, cb: Callable) -> void:
 	_actions.add_child(b)
 
 
-func _compare_gear(def: ItemDef) -> String:
-	var key: String = SLOT_KEYS[int(def.slot)]
-	var inst = Inventory.equipped().get(key)
-	if inst == null or (inst as Dictionary).is_empty():
-		return "\n\nСейчас: пусто"
-	var cur := Inventory.def_of(inst)
-	if cur == null:
+func _compare_gear(inst: Dictionary) -> String:
+	var def := Inventory.def_of(inst)
+	if def == null:
 		return ""
-	var dd := int(round((def.damage - cur.damage) * 100.0))
-	var dh := int(round(def.hp - cur.hp))
-	var dc := int(round((def.cooldown - cur.cooldown) * 100.0))
-	return "\n\nНадето: %s\nУрон %+d%% · HP %+d · КД %+d%%" % [cur.title, dd, dh, dc]
+	var key: String = SLOT_KEYS[int(def.slot)]
+	var cur = Inventory.equipped().get(key)
+	if cur == null or (cur as Dictionary).is_empty():
+		return "\n\nСейчас: пусто"
+	var cur_def := Inventory.def_of(cur)
+	if cur_def == null:
+		return ""
+	var a := Inventory.stats_of(inst)
+	var b := Inventory.stats_of(cur)
+	var dd := roundi((float(a["damage"]) - float(b["damage"])) * 100.0)
+	var dh := roundi(float(a["hp"]) - float(b["hp"]))
+	var dc := roundi((float(a["cooldown"]) - float(b["cooldown"])) * 100.0)
+	return "\n\nНадето: %s\nУрон %+d%% · HP %+d · КД %+d%%" % [cur_def.title, dd, dh, dc]
 
 
-func _def_stats(def: ItemDef) -> String:
+func _inst_stats(def: ItemDef, inst: Dictionary) -> String:
 	var lines: Array[String] = []
 	if def.kind == ItemDef.Kind.CONSUMABLE:
 		if def.heal_percent > 0.0:
@@ -435,21 +453,24 @@ func _def_stats(def: ItemDef) -> String:
 		if def.area_damage > 0.0:
 			lines.append("Урон по площади: %d (R %.1f)" % [int(def.area_damage), def.area_radius])
 	else:
-		if not is_equal_approx(def.damage, 1.0):
-			lines.append("Урон: %+d%%" % int((def.damage - 1.0) * 100.0))
-		if def.hp > 0.0:
-			lines.append("HP: +%d" % int(def.hp))
-		if not is_equal_approx(def.cooldown, 1.0):
-			lines.append("КД: %+d%%" % int((def.cooldown - 1.0) * 100.0))
-		if not is_equal_approx(def.heal, 1.0):
-			lines.append("Лечение: %+d%%" % int((def.heal - 1.0) * 100.0))
+		var s := Inventory.stats_of(inst)
+		if not is_equal_approx(float(s["damage"]), 1.0):
+			lines.append("Урон: %+d%%" % roundi((float(s["damage"]) - 1.0) * 100.0))
+		if float(s["hp"]) > 0.0:
+			lines.append("HP: +%d" % roundi(float(s["hp"])))
+		if not is_equal_approx(float(s["cooldown"]), 1.0):
+			lines.append("КД: %+d%%" % roundi((float(s["cooldown"]) - 1.0) * 100.0))
+		if not is_equal_approx(float(s["heal"]), 1.0):
+			lines.append("Лечение: %+d%%" % roundi((float(s["heal"]) - 1.0) * 100.0))
+		for affix in Inventory.affix_lines(inst):
+			lines.append("◆ " + affix)
 	return "\n".join(lines) if not lines.is_empty() else "Без бонусов"
 
 
 func _activate(def: ItemDef, inst: Dictionary, source: String) -> void:
 	var uid := int(inst.get("uid", -1))
 	if source == "vendor":
-		_buy(def.id)
+		_buy_vendor(int(inst.get("vendor_index", -1)))
 	elif source == "bag" and def.kind == ItemDef.Kind.GEAR:
 		_equip(uid)
 	elif source == "bag" and def.kind == ItemDef.Kind.CONSUMABLE:
@@ -508,6 +529,8 @@ func _sell(uid: int) -> void:
 	_status.text = "Продано." if Inventory.sell(uid) else "Не удалось продать."
 func _buy(def_id: String) -> void:
 	_status.text = "Куплено." if Inventory.buy(def_id) else "Не хватает углей или места."
+func _buy_vendor(index: int) -> void:
+	_status.text = "Куплено." if Inventory.buy_vendor(index) else "Не хватает углей или места."
 
 
 func _button(text: String, min_size: Vector2, primary: bool) -> Button:

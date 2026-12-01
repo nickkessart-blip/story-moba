@@ -4,9 +4,16 @@ extends Area3D
 ## Cel-материалы, без PBR; предмет читается на тёмной арене.
 
 var item: ItemDef
+var instance: Dictionary = {}
 
 
 func _ready() -> void:
+	if instance.is_empty() and item != null:
+		instance = {"id": item.id, "qty": 1, "rarity": int(item.rarity), "affixes": []}
+	if not instance.is_empty():
+		var def := Catalog.item_by_id(String(instance.get("id", "")))
+		if def != null:
+			item = def
 	collision_layer = 0
 	collision_mask = 1
 	monitoring = true
@@ -73,7 +80,7 @@ func _ready() -> void:
 
 	if item != null:
 		var label := Label3D.new()
-		label.text = item.title
+		label.text = Inventory.display_title(instance)
 		label.font_size = 36
 		label.outline_size = 10
 		label.modulate = color
@@ -95,13 +102,13 @@ func _on_body_entered(body: Node3D) -> void:
 	var hero := body as Hero
 	if not hero.alive or hero.team != 0 or item == null or not hero.is_local:
 		return
-	if not Inventory.add_item(item.id, 1, int(item.rarity)):
+	if not Inventory.add_instance(instance):
 		var hud := get_tree().get_first_node_in_group("hud")
 		if hud != null and hud.has_method("toast"):
 			hud.toast("Сумка полна — предмет остался на земле", 3.0)
 		return
 	var hud2 := get_tree().get_first_node_in_group("hud")
 	if hud2 != null and hud2.has_method("toast"):
-		hud2.toast("В сумку: %s" % item.title, 3.0)
+		hud2.toast("В сумку: %s" % Inventory.display_title(instance), 3.0)
 	Sfx.play("level")
 	queue_free()

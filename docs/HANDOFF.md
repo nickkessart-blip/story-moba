@@ -49,6 +49,27 @@
     сумерки). «Хранитель цитадели» (keeper tier 2.0), заряд-цель «Печати», дух у ворот,
     сундук за боссом. `alpha-check` — 13/13, скриншот `docs/screenshots/citadel_start.png`.
 
+## 02.12.2026 — itemization, вендор и сундук в мире (P0)
+
+- **Аффиксы:** экземпляр предмета хранит `rarity` и `affixes`; редкость 0–3 даёт
+  0/1/2/3 аффикса (`+урон`, `+HP`, `−КД`, `+лечение`). `Catalog.item_stats()` +
+  `Inventory.gear_totals()` считают эффективные статы; `Hero.apply_equipment()`
+  применяет их к урону/HP/КД/лечению. Старые сейвы и предметы без аффиксов читаются.
+- **Дроп:** `Unit._die` для боссов/элит бросает `ItemPickup` с экземпляром
+  (luck 10–18), сундук — 55% шанс на снаряжение рядом. Редкости: 50/32/15/3%.
+  `ItemPickup` сохраняет аффиксы, показывает первую строку в подписи.
+  В коопе дроп с босса/элиты реплицируется (`Net.gear_dropped`, RPC authority,
+  валидация id/редкости/аффиксов): у каждого игрока своя копия предмета.
+- **Цены:** покупка и продажа масштабируются редкостью (×1 / ×1.6 / ×2.3 / ×3.4).
+- **Вендор и сундук в мире:** в лагере/руинах стоят «Торговец» и «Сундук отряда»;
+  Пробел открывает вкладку «Лавка» / «Сундук». Ассортимент — 3 расходника +
+  4 предмета с аффиксами, хранится в `Progress.data["vendor"]`, обновляется после
+  победы; `SHOW_UI=vendor/stash` для скриншотов. `InventoryUI.start_tab`.
+- **Проверки:** `tests/itemization_check.tscn` PASS (аффиксы, статы, цены, лавка,
+  UI, подбор); `inventory_check`, `progression_check`, `quest_check`, `qa_abilities`
+  PASS; `alpha-check` 13/13; `coop-check.ps1 10` PASS.
+- Скриншоты: `docs/screenshots/vendor_ui.png`, `stash_ui.png`, обновлён `hub.png`.
+
 ## 02.12.2026 — постоянная прогрессия и экран персонажа (P0)
 
 - **`Progress` v3:** секция `heroes[id] = {level, xp, points, talents}`; миграция
@@ -64,8 +85,8 @@
   `qa_abilities`, `juice_check` PASS; `alpha-check` 13/13; `coop-check.ps1 10` PASS.
 - Скриншот: `docs/screenshots/character_screen.png`.
 
-Дальше: itemization (редкости/аффиксы, вендор-NPC и сундук в мире), маркеры квестов
-на карте, затем PvE-цели, террейн/дороги, 64 иконки, Windows-билд альфы.
+Дальше: маркеры квестов на карте и waypoint в мире, затем PvE-цели,
+террейн/дороги, 64 иконки, Windows-билд альфы.
 
 **Текущий контент-спринт:** 10-я миссия `catacombs` готова: KayKit Dungeon +
 Kenney Graveyard, `NodeAvatar`, `DungeonMinion`, `DungeonBuilder`, `LootChest`,
@@ -218,6 +239,7 @@ CC0 Universal Animation Library. Пайплайн героев станет skin
 .\boss-gym.bat                    # гимназия босса
 .\run.bat res://tests/qa_abilities.tscn   # проверка уникальных механик
 .\run.bat res://tests/progression_check.tscn  # профиль героя, таланты, экран C
+.\run.bat res://tests/itemization_check.tscn  # редкости, аффиксы, лавка, дроп
 ```
 
 Переменные окружения:

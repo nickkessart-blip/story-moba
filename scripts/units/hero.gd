@@ -329,6 +329,20 @@ func apply_modifier(modifier: Dictionary) -> void:
 			_bar.set_ratio(1.0)
 
 
+## Суммарные бонусы снаряжения (с аффиксами) считает Inventory.
+func apply_equipment(stats: Dictionary) -> void:
+	var was_full := hp >= max_hp - 0.5
+	item_damage = float(stats.get("damage", 1.0))
+	item_hp = float(stats.get("hp", 0.0))
+	item_cooldown = float(stats.get("cooldown", 1.0))
+	item_heal = float(stats.get("heal", 1.0))
+	if hero_def != null:
+		max_hp = hero_def.max_hp * modifier_hp * skill_hp + item_hp
+		hp = max_hp if was_full else minf(hp, max_hp)
+		if _bar:
+			_bar.set_ratio(hp / maxf(max_hp, 1.0))
+
+
 func apply_item(item: ItemDef) -> void:
 	var was_full := hp >= max_hp - 0.5
 	equipment[item.slot] = item
