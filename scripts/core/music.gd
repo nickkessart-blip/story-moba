@@ -44,6 +44,7 @@ const MISSION_TRACKS := {
 	"oracle": BATTLE_SWAMP,
 	"ritual": RITUAL,
 	"colossus": BATTLE_ICE,
+	"catacombs": BATTLE_STONE,
 }
 
 var _player_a: AudioStreamPlayer

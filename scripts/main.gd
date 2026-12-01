@@ -111,16 +111,22 @@ func _force_end() -> void:
 
 
 ## Арена: процедурное небо/туман, камень, дорожки, стены, факелы и пропы.
-## Декор — только меши и MultiMesh без коллизий, проходы и спавны свободны.
+## Для «Затонувших катакомб» — отдельный тёмный профиль и DungeonBuilder;
+## остальные миссии идут по старому пути без изменений.
 func _build_environment() -> void:
 	var arena := get_node_or_null("Arena")
 	if arena == null:
 		return
+	var mission := Game.selected_mission_id
+	var profile := "catacombs" if mission == "catacombs" else "arena"
 	var world_env := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
-	EnvKit.apply_environment(world_env, "arena")
-	EnvKit.apply_lights(self, "arena")
-	EnvKit.apply_base_style(arena, "arena")
-	EnvKit.build_arena_decor(self, Game.selected_mission_id)
+	EnvKit.apply_environment(world_env, profile)
+	EnvKit.apply_lights(self, profile)
+	EnvKit.apply_base_style(arena, profile)
+	if mission == "catacombs":
+		DungeonBuilder.build(self)
+	else:
+		EnvKit.build_arena_decor(self, mission)
 
 
 func _warmup() -> void:
@@ -370,7 +376,7 @@ func _on_match_ended_progress(winner: int) -> void:
 		Game.new_game_intro = false
 		Game.after_tutorial = true
 	if winner == 0:
-		Progress.add_embers(2 + int(player.level / 3.0))
+		Progress.add_embers(Catalog.mission_ember_reward(Game.selected_mission_id, player.level))
 	Progress.record(
 		Game.selected_mission_id,
 		"victory" if winner == 0 else "defeat",

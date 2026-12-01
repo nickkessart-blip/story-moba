@@ -6,6 +6,12 @@
 
 ### Added
 
+- **01.12.2026 — 10-я миссия «Затонувшие катакомбы».** Подземный срез из уже
+  скачанных CC0: KayKit Dungeon (пол/стены/арка/колонны/факелы/сундук) слит в
+  3 ArrayMesh, Kenney Graveyard (skeleton/zombie/vampire/keeper) на `NodeAvatar`
+  с node-анимациями. 3 этапа: волны → элита-вампир → хранитель; NPC-пленник,
+  сундук с 8–15 углями и реликвией/зельем, HUD-подсказки, награда +5 углей.
+  `tests/dungeon_check.tscn` PASS, `alpha-check.ps1` PASS на 10 миссиях.
 - **01.12.2026 — Blender-аксессуары скинов.** В Blender 3.6 (MCP) собраны
   `kenta_mask`, `rin_goggles`, `mira_circlet`, `grom_helm`, `ten_collar` (GLB,
   low-poly); крепятся к `HeadRoot` и следуют за костью Head. Палитры скинов 1/2

@@ -67,5 +67,5 @@ func _update_low_hp(delta: float) -> void:
 
 func _on_unit_died(unit: Node, _killer: Node) -> void:
 	# Только боссы: обычные крипы и башни не должны дёргать камеру.
-	if unit is Boss or unit is Colossus:
+	if unit is Boss or unit is Colossus or (unit is Unit and (unit as Unit).is_in_group("boss")):
 		_trauma = maxf(_trauma, 0.72)

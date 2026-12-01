@@ -63,11 +63,33 @@ func start(from_stage := 0) -> void:
 			while Game.choice_pending and is_inside_tree():
 				await get_tree().process_frame
 
+	# Сундук за боссом: даём время дойти и открыть по F; иначе — авто-фолбэк.
+	if encounter.mission_id == "catacombs":
+		await _loot_grace()
+
 	EventBus.encounter_finished.emit()
 	print("ENCOUNTER finished")
 	_clear_marker()
 	Net.broadcast_finish(0)
 	Game.end_match(0)
+
+
+## Пауза после хранителя: 15 секунд на сундук. QA_AUTO открывает сразу,
+## чтобы alpha-check не ждал; если игрок не успел — сундук открывается сам.
+func _loot_grace() -> void:
+	var chest = get_tree().get_first_node_in_group("loot_chest")
+	if chest == null:
+		return
+	if _qa_auto:
+		if not chest.opened:
+			chest._open()
+		return
+	var elapsed := 0.0
+	while is_inside_tree() and is_instance_valid(chest) and not chest.opened and elapsed < 15.0:
+		await get_tree().create_timer(0.25).timeout
+		elapsed += 0.25
+	if is_instance_valid(chest) and not chest.opened and chest.unlocked:
+		chest._open()
 
 
 func _set_marker(stage: EncounterStage) -> void:
@@ -231,5 +253,13 @@ func _kind_name(kind: SpawnDef.Kind) -> String:
 			return "dummy"
 		SpawnDef.Kind.ELITE:
 			return "elite"
+		SpawnDef.Kind.SKELETON:
+			return "skeleton"
+		SpawnDef.Kind.ZOMBIE:
+			return "zombie"
+		SpawnDef.Kind.VAMPIRE:
+			return "vampire"
+		SpawnDef.Kind.KEEPER:
+			return "keeper"
 		_:
 			return "minion"

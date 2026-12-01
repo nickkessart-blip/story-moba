@@ -1,0 +1,131 @@
+class_name DungeonNpc
+extends Node3D
+## Дух-пленник у входа в катакомбы: две реплики и подсказка про сундук.
+## Никакой боевой логики и коллизии — только взаимодействие по F.
+
+const MODEL := "res://assets_src/thirdparty/dungeon/character-keeper.glb"
+const REACH := 4.2
+
+var _avatar: NodeAvatar
+var _ring: MeshInstance3D
+var _near := false
+var _spoke := false
+var _last_hint := ""
+var _t := 0.0
+
+
+func _ready() -> void:
+	_avatar = NodeAvatar.new()
+	_avatar.name = "NodeAvatar"
+	_avatar.model_path = MODEL
+	_avatar.target_height = 1.55
+	_avatar.hover = 0.08
+	_avatar.autoplay = "idle"
+	_avatar.tint = Color(0.62, 0.82, 1.0)
+	add_child(_avatar)
+
+	_ring = Fx.ring_node(1.0, Color(0.55, 0.82, 1.0, 0.38))
+	_ring.position.y = 0.03
+	add_child(_ring)
+
+	var label := Label3D.new()
+	label.text = "Пленник"
+	label.font_size = 36
+	label.outline_size = 9
+	label.modulate = Color(0.72, 0.9, 1.0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.006
+	add_child(label)
+	label.position = Vector3(0.0, 1.85, 0.0)
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _avatar != null:
+		_avatar.position.y = 0.08 + sin(_t * 1.7) * 0.06
+	if _ring != null:
+		var pulse := 1.0 + sin(_t * 1.9) * 0.05
+		_ring.scale = Vector3(pulse, 1.0, pulse)
+		_ring.rotation.y += delta * 0.22
+
+	var hero := _local_hero()
+	var near := hero != null and hero.global_position.distance_to(global_position) <= REACH
+	_near = near
+	var hint := ""
+	if near:
+		hint = "F — поговорить с пленником"
+	if hint != _last_hint:
+		_set_hint(hint)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _near:
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if event.keycode != KEY_F:
+		return
+	_talk()
+
+
+func _talk() -> void:
+	if _spoke:
+		_hud_toast("Пленник: «Сундук за троном. Я предупредил.»")
+		return
+	_spoke = true
+	_set_hint("")
+	var dlg := DialogueUI.new()
+	get_tree().current_scene.add_child(dlg)
+	get_tree().paused = true
+	var hud := _hud()
+	dlg.finished.connect(func() -> void:
+		get_tree().paused = false
+		_hud_toast("Подсказка: сундук за троном хранителя. Открывается по F.")
+	)
+	var lines: Array[DialogueLine] = []
+	var a := DialogueLine.new()
+	a.speaker = "Пленник"
+	a.text = "Я слышал, как хранитель считает шаги. Он не любит, когда их сбивают."
+	lines.append(a)
+	var b := DialogueLine.new()
+	b.speaker = "Пленник"
+	b.text = "Сундук за его троном. Крышка поддастся, когда кости утихнут."
+	lines.append(b)
+	if hud != null:
+		hud.set_interact_hint("")
+	dlg.play(lines)
+
+
+func _local_hero() -> Hero:
+	for n in get_tree().get_nodes_in_group("units"):
+		if n is Hero:
+			var h := n as Hero
+			if h.is_player and h.is_local and h.alive:
+				return h
+	return null
+
+
+func _set_hint(text: String) -> void:
+	_last_hint = text
+	var hud := _hud()
+	if hud != null:
+		hud.set_interact_hint(text)
+
+
+func _hud_toast(text: String, seconds := 4.0) -> void:
+	var hud := _hud()
+	if hud != null:
+		hud.toast(text, seconds)
+
+
+func _hud() -> Hud:
+	return get_tree().get_first_node_in_group("hud") as Hud
+
+
+func _exit_tree() -> void:
+	if _last_hint != "":
+		_last_hint = ""
+		var hud := _hud()
+		if hud != null:
+			hud.set_interact_hint("")
+
+

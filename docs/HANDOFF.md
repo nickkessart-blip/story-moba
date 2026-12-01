@@ -26,19 +26,22 @@
 6. **Скины 1/2** — палитровые варианты на CC0-геометрии + Blender-аксессуары
    (мемпо Кэнты, очки Рин, венец Миры, рогатый шлем Грома, воротник Тени);
    все 3 скина грузятся. Полностью скелетные костюмы — следующий Blender-проход.
-7. **Альфа-прогон:** `alpha-check.ps1` + `QA_AUTO` — все 9 миссий доходят до
+7. **Альфа-прогон:** `alpha-check.ps1` + `QA_AUTO` — все 10 миссий доходят до
    `ENCOUNTER finished` без ошибок; финансовая/сюжетная часть не проверялась.
 8. **Prime World deep study:** `docs/PRIME_WORLD_DEEP.md` (HUD, овертипы, статусы,
    эффект-лист, PvE-цели, ввод, топ-5 задач).
+9. **«Затонувшие катакомбы»:** 10-я миссия, KayKit Dungeon + Kenney Graveyard,
+   `NodeAvatar`/`DungeonMinion`, NPC-пленник, сундук с лутом, HUD-подсказки;
+   скриншоты `docs/screenshots/dungeon_*.png`, `tests/dungeon_check.tscn` PASS.
 
 Дальше: HUD/овертипы или PvE-цели из топ-5 Prime World, террейн/дороги,
 крипы/босс на ассетах в бюджете, 64 иконки, геометрические скины в Blender,
 Windows-билд альфы.
 
 **Текущий контент-спринт:** `docs/CONTENT_SPRINT.md` — 10-я миссия «Затонувшие
-катакомбы» из KayKit Dungeon/Kenney/Quaternius: враги, NPC, сундуки, лут.
-Ассеты уже копируются в `assets_src/thirdparty/dungeon/`; код в работе:
-`NodeAvatar`, `DungeonMinion`, `DungeonBuilder`, `LootChest`, mission `catacombs`.
+катакомбы» готова: KayKit Dungeon + Kenney Graveyard, `NodeAvatar`,
+`DungeonMinion`, `DungeonBuilder`, `LootChest`, NPC, mission `catacombs`.
+Ассеты — `assets_src/thirdparty/dungeon/` (CC0 + License).
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 
@@ -46,11 +49,12 @@ Windows-билд альфы.
 
 - Godot 4.7.2, GDScript, рендерер **GL Compatibility** (GT 620M, без Vulkan).
 - 2.5D top-down MOBA с авторскими миссиями, сюжетом и RPG-слоем.
-- Цель — публичная альфа: 9 миссий, 6 героев, 3 босса, кооп 2 игрока, Windows-билд.
+- Цель — публичная альфа: 10 миссий, 6 героев, 3 босса, кооп 2 игрока, Windows-билд.
 
 ## Что работает
 
-- **9 миссий:** Прорыв, Обучение, Оборона, Эскорт, Осада, Страж, Оракул, Ритуал, Колосс.
+- **10 миссий:** Прорыв, Обучение, Оборона, Эскорт, Осада, Страж, Оракул, Ритуал, Колосс,
+  Затонувшие катакомбы.
 - **16 героев** по мотивам популярных аниме/игр (свои имена и силуэты): Атлас, Кэнта, Рин,
   Мира, Гром, Тень, Варг, Ткач, Багряный, Звёздный, Ассасин, Лис, Жало, Милосердие, Пепел,
   Клинок; 6 основных (Атлас, Кэнта, Рин, Мира, Гром, Тень) имеют разные механические
@@ -140,7 +144,7 @@ CC0 Universal Animation Library. Пайплайн героев станет skin
 .\editor.bat                      # редактор
 .\verify.bat                      # импорт + 30 с headless
 .\coop-check.bat 12               # хост+клиент на 127.0.0.1, 12 с статистики
-.\alpha-check.ps1 -Frames 1200    # все 9 миссий headless до ENCOUNTER finished
+.\alpha-check.ps1 -Frames 1200    # все 10 миссий headless до ENCOUNTER finished
 .\boss-gym.bat                    # гимназия босса
 .\run.bat res://tests/qa_abilities.tscn   # проверка уникальных механик
 ```
@@ -263,4 +267,4 @@ docs/          GDD, ROADMAP, ALPHA_PLAN, TECH, ART, STYLE, AUDIO, PERF, SOURCES,
   текущая закрывает этап, башни уязвимы и победа по живым). Space-блик:
   `tests/blink_check.tscn` PASS.
 - Кооп-касты: `tests/net_cast_check.tscn` PASS (accept/reject, откат маны/КД).
-  `alpha-check.ps1` — все 9 миссий `finish=True errors=0`.
+  `alpha-check.ps1` — все 10 миссий `finish=True errors=0`.

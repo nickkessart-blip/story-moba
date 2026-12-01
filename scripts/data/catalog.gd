@@ -1003,8 +1003,53 @@ static func mission_colossus() -> EncounterDef:
 	return e
 
 
+## Миссия 10: подземелье. Волны нежити → элита-вампир → хранитель и сундук.
+static func catacombs_mission() -> EncounterDef:
+	var e := EncounterDef.new()
+	e.id = &"catacombs"
+	e.display_name = "Затонувшие катакомбы"
+	e.mission_id = "catacombs"
+	e.title = "Затонувшие катакомбы"
+
+	var s1: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.SKELETON, 4, Vector3(-7.5, 0.0, -1.4), 2.0),
+		_spawn(SpawnDef.Kind.ZOMBIE, 2, Vector3(-9.0, 0.0, 2.0), 1.6),
+	]
+	var s2: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.VAMPIRE, 1, Vector3(-5.0, 0.0, 0.0), 0.5),
+		_spawn(SpawnDef.Kind.SKELETON, 2, Vector3(-8.0, 0.0, 1.2), 1.5),
+		_spawn(SpawnDef.Kind.ZOMBIE, 1, Vector3(-9.0, 0.0, -1.4), 1.2),
+	]
+	var s3: Array[SpawnDef] = [
+		_spawn(SpawnDef.Kind.KEEPER, 1, Vector3(-3.0, 0.0, 0.0), 0.5),
+		_spawn(SpawnDef.Kind.SKELETON, 2, Vector3(-7.0, 0.0, 1.4), 1.5),
+	]
+
+	var stages: Array[EncounterStage] = []
+	stages.append(_hinted(
+		_stage("Затопленный придел", 1.5, s1),
+		"Нежить поднимается из воды. Бейте по одному, не стойте в толпе."
+	))
+	stages.append(_hinted(
+		_stage("Кровавый вампир", 1.5, s2),
+		"Вампир — элита. Скелеты прикрывают его с флангов."
+	))
+	stages.append(_hinted(
+		_stage("Хранитель катакомб", 2.0, s3),
+		"Красный круг — удар по площади. После хранителя откройте сундук (F)."
+	))
+	e.stages = stages
+	return e
+
+
 static func mission_list() -> Array[String]:
-	return ["prologue", "tutorial", "defense", "escort", "siege", "warden", "oracle", "ritual", "colossus"]
+	return ["prologue", "tutorial", "defense", "escort", "siege", "warden", "oracle", "ritual", "colossus", "catacombs"]
+
+
+## Награда за победу: базовая + бонус подземелья + уровень героя.
+static func mission_ember_reward(id: String, level: int) -> int:
+	var base := 5 if id == "catacombs" else 2
+	return base + int(level / 3.0)
 
 
 static func mission_title(id: String) -> String:
@@ -1025,6 +1070,8 @@ static func mission_title(id: String) -> String:
 			return "Ритуал"
 		"colossus":
 			return "Колосс"
+		"catacombs":
+			return "Затонувшие катакомбы"
 		_:
 			return "Прорыв"
 
@@ -1047,6 +1094,8 @@ static func mission_description(id: String) -> String:
 			return "Удержать алтарь, затем Оракул"
 		"colossus":
 			return "Третий босс с рывком"
+		"catacombs":
+			return "Подземелье: нежить, вампир, хранитель и сундук"
 		_:
 			return "Волны, элита, босс и башни"
 
@@ -1069,6 +1118,8 @@ static func mission_tags(id: String) -> String:
 			return "удержание · босс"
 		"colossus":
 			return "босс · рывок"
+		"catacombs":
+			return "подземелье · волны · элита · босс · сундук"
 		_:
 			return "волны · элита · босс · башни"
 
@@ -1091,6 +1142,8 @@ static func mission_by_id(id: String) -> EncounterDef:
 			return mission_ritual()
 		"colossus":
 			return mission_colossus()
+		"catacombs":
+			return catacombs_mission()
 		_:
 			return encounter_demo()
 
@@ -1138,6 +1191,9 @@ static func dialogue_intro(mission_id: String) -> Array[DialogueLine]:
 			out.append(_line("Гром", "Этот точно не пройдёт через ворота. Снесём его."))
 			out.append(_line("Рин", "Он бьёт рывком по метке. Синий круг — уходи."))
 			out.append(_line("Атлас", "Держим дистанцию и бьём после рывка."))
+		"catacombs":
+			out.append(_line("Рин", "Затонувшие катакомбы. Держись сухого камня — вода тянет вниз."))
+			out.append(_line("Атлас", "Сначала кости, потом вампир. Хранитель ждёт у сундука."))
 		"defense":
 			out.append(_line("Атлас", "Ядро под нами. Если оно треснет — квартал уйдёт в разлом."))
 			out.append(_line("Рин", "Волны идут каждые несколько секунд. Держим сорок пять."))

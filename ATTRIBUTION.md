@@ -16,7 +16,7 @@
 
 ## Ассеты
 
-Внешние ассеты: только **Kenney CC0 1.0** (список ниже); геометрия мира — примитивы
+Внешние ассеты: **CC0 1.0** (Kenney, KayKit, Quaternius); геометрия мира — примитивы
 Godot, графика процедурная. Фоны и музыка взяты из личных репозиториев автора
 (генерированы для его же проектов) — см. ниже.
 
@@ -33,6 +33,8 @@ Godot, графика процедурная. Фоны и музыка взят�
 | `assets/textures/light_masks/*.png` | Kenney (kenney.nl): light-masks-1.0 | **CC0 1.0** | пятна света у костра, фонарей, алтаря |
 | `assets/ui/portraits/*.svg` | оригинальная векторная графика проекта | собственность автора | портреты героев |
 | `assets/ui/menu_keyart.jpg` | иллюстрация из личного репозитория автора Triglav (`assets/ui/menu.jpg`, сгенерирована по `ART_PROMPTS.json`) | собственность автора | фон меню и выбора миссий |
+| `assets_src/thirdparty/dungeon/character-*.glb` | Kenney (kenney.nl): Graveyard Kit 5.0 | **CC0 1.0** | skeleton/zombie/vampire/keeper/ghost, node-анимации |
+| `assets_src/thirdparty/dungeon/*.gltf` | Kay Lousberg (kaylousberg.com): KayKit Dungeon Pack 1.1 | **CC0 1.0** | пол, стены, арка, колонна, факел, сундук, лестница |
 
 CC0 не требует атрибуции; credit оставлен для прозрачности. Точный маппинг
 файлов — `docs/RESOURCE_REPLACEMENT.md`, лицензии паков — в

@@ -13,6 +13,8 @@ var _mana_text: Label
 var _time: Label
 var _objective: Label
 var _hint: Label
+var _mission: Label
+var _interact: Label
 var _level: Label
 var _skill: Label
 var _xp: ProgressBar
@@ -46,6 +48,7 @@ var _boss_scan := 0.0
 
 func _ready() -> void:
 	layer = 10
+	add_to_group("hud")
 
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -71,6 +74,10 @@ func _ready() -> void:
 	_objective = _make_label(root, Vector2(16, 40), Vector2(392, 26), 17)
 	UiStyle.apply_label(_objective, "gold")
 	_objective.text = ""
+
+	_mission = _make_label(root, Vector2(16, 15), Vector2(392, 20), 13)
+	UiStyle.apply_label(_mission, "muted")
+	_mission.text = Catalog.mission_title(Game.selected_mission_id).to_upper()
 
 	_hint = _make_label(root, Vector2(16, 68), Vector2(392, 38), 14)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -195,6 +202,11 @@ func _ready() -> void:
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiStyle.apply_label(_toast, "gold")
 	_toast.visible = false
+
+	_interact = _make_label(root, Vector2(340, 596), Vector2(600, 28), 17)
+	_interact.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiStyle.apply_label(_interact, "gold")
+	_interact.visible = false
 
 	_build_summary(root)
 	_best_before = Progress.best_time(Game.selected_mission_id)
@@ -408,7 +420,7 @@ func _find_boss() -> void:
 		return
 	_boss = null
 	for n in get_tree().get_nodes_in_group("units"):
-		if n is Boss or n is Colossus:
+		if n is Boss or n is Colossus or (n is Unit and (n as Unit).is_in_group("boss")):
 			var u := n as Unit
 			if u.alive:
 				_boss = u
@@ -472,6 +484,27 @@ func _on_item_equipped(item: ItemDef) -> void:
 func set_modifier(text: String) -> void:
 	_modifier.text = text
 	_modifier.visible = text != ""
+
+
+## Подсказка взаимодействия (сундук/NPC). Пустая строка — скрыть.
+func set_interact_hint(text: String) -> void:
+	if _interact == null:
+		return
+	_interact.text = text
+	_interact.visible = text != ""
+
+
+## Короткий тост в верхней части HUD (лут, сундук, подсказки).
+func toast(text: String, seconds := 3.0) -> void:
+	if _toast == null:
+		return
+	if text == "":
+		_toast.visible = false
+		_toast_time = 0.0
+		return
+	_toast.text = text
+	_toast.visible = true
+	_toast_time = maxf(seconds, 0.5)
 
 
 func _on_match_ended(winner_team: int) -> void:
@@ -556,7 +589,7 @@ func _show_summary(winner_team: int) -> void:
 	if player != null and is_instance_valid(player):
 		lines.append("Уровень: %d" % player.level)
 	if won:
-		lines.append("Угли: +%d" % (2 + int((player.level if player != null else 1) / 3.0)))
+		lines.append("Угли: +%d" % Catalog.mission_ember_reward(Game.selected_mission_id, player.level if player != null else 1))
 	if won and _best_before <= 0.0:
 		lines.append("Первая победа в миссии")
 	elif won and float(t) < _best_before:

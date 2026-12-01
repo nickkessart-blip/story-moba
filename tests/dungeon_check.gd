@@ -1,0 +1,153 @@
+extends Node3D
+## QA-проверка контента катакомб: каталог, фабрика врагов, аватары, сундук.
+
+var fails := 0
+
+
+func _ready() -> void:
+	Game.net_mode = "solo"
+	Game.start_match(1)
+	await get_tree().process_frame
+
+	_check_catalog()
+	await _check_units()
+	await _check_chest()
+	await _check_chest_unlock()
+	await _check_npc()
+	await _check_builder()
+
+	print("QA_DUNGEON %s fails=%d" % ["PASS" if fails == 0 else "FAIL", fails])
+	get_tree().quit()
+
+
+func _check(name: String, ok: bool) -> void:
+	if not ok:
+		fails += 1
+		print("QA_DUNGEON_FAIL ", name)
+
+
+func _check_catalog() -> void:
+	var e := Catalog.catacombs_mission()
+	_check("catacombs stages", e != null and e.stages.size() == 3)
+	_check("catacombs in list", Catalog.mission_list().has("catacombs"))
+	_check("catacombs title", Catalog.mission_title("catacombs") == "Затонувшие катакомбы")
+	if e == null or e.stages.size() < 3:
+		return
+	var kinds := {}
+	for st in e.stages:
+		for s in st.spawns:
+			kinds[s.kind] = true
+	_check("catacombs skeletons", kinds.has(SpawnDef.Kind.SKELETON))
+	_check("catacombs zombies", kinds.has(SpawnDef.Kind.ZOMBIE))
+	_check("catacombs vampire", kinds.has(SpawnDef.Kind.VAMPIRE))
+	_check("catacombs keeper", kinds.has(SpawnDef.Kind.KEEPER))
+
+
+func _check_units() -> void:
+	for kind in ["skeleton", "zombie", "vampire", "keeper"]:
+		var u := UnitFactory.make(String(kind), 1)
+		add_child(u)
+		u.global_position = Vector3(0.0, 0.0, 0.0)
+		await get_tree().process_frame
+		_check("%s type" % kind, u is DungeonMinion)
+		_check("%s hp" % kind, u.max_hp > 100.0)
+		var avatar := u.find_child("NodeAvatar", true, false) as NodeAvatar
+		_check("%s avatar" % kind, avatar != null)
+		if avatar != null:
+			_check("%s model" % kind, avatar.model != null)
+			_check("%s animplayer" % kind, avatar.ap != null)
+			if avatar.ap != null:
+				var list := avatar.ap.get_animation_list()
+				_check("%s idle anim" % kind, list.has("idle"))
+				_check("%s die anim" % kind, list.has("die"))
+		u.queue_free()
+		await get_tree().process_frame
+
+
+func _check_chest() -> void:
+	var hero := Hero.new()
+	hero.hero_def = Catalog.hero_by_id("kenta")
+	hero.team = 0
+	hero.is_player = true
+	hero.is_local = true
+	add_child(hero)
+	hero.global_position = Vector3.ZERO
+	await get_tree().process_frame
+
+	var hud := Hud.new()
+	hud.player = hero
+	add_child(hud)
+	await get_tree().process_frame
+
+	var chest := LootChest.new()
+	chest.unlocked = true
+	add_child(chest)
+	chest.global_position = Vector3(1.0, 0.0, 0.0)
+	await get_tree().create_timer(0.1).timeout
+	_check("chest hint", hud._interact.visible and hud._interact.text.contains("F"))
+
+	var before := Progress.embers()
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_F
+	ev.pressed = true
+	chest._unhandled_input(ev)
+	await get_tree().create_timer(0.2).timeout
+	_check("chest opened", chest.opened)
+	_check("chest embers", Progress.embers() > before)
+	_check("chest lid anim", chest._lid != null)
+	hud.queue_free()
+	chest.queue_free()
+	await get_tree().process_frame
+
+
+## Печать сундука снимается смертью keeper'а — проверяем связку через EventBus.
+func _check_chest_unlock() -> void:
+	var chest := LootChest.new()
+	add_child(chest)
+	chest.global_position = Vector3(6.0, 0.0, 0.0)
+	var keeper := UnitFactory.make("keeper", 1)
+	add_child(keeper)
+	keeper.global_position = Vector3(6.0, 0.0, 0.0)
+	await get_tree().process_frame
+	_check("chest locked", not chest.unlocked)
+	keeper.take_damage(999999.0, null)
+	await get_tree().create_timer(0.15).timeout
+	_check("chest unlocked by keeper", chest.unlocked)
+	chest.queue_free()
+	await get_tree().process_frame
+
+
+## NPC: две реплики, пауза и подсказка про сундук.
+func _check_npc() -> void:
+	var npc := DungeonNpc.new()
+	add_child(npc)
+	await get_tree().process_frame
+	npc._talk()
+	_check("npc spoke", npc._spoke)
+	_check("npc paused", get_tree().paused)
+	get_tree().paused = false
+	for c in get_children():
+		if c is DialogueUI:
+			c.queue_free()
+	npc.queue_free()
+	await get_tree().process_frame
+
+
+func _check_builder() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var built := DungeonBuilder.build(root)
+	_check("dungeon built", built != null)
+	_check("dungeon floor", root.find_child("DungeonFloor", true, false) != null)
+	_check("dungeon walls", root.find_child("DungeonWalls", true, false) != null)
+	_check("dungeon torches", root.find_child("DungeonTorches", true, false) != null)
+	_check("dungeon chest node", root.find_child("BossLootChest", true, false) != null)
+	_check("dungeon npc node", root.find_child("CaptiveSpirit", true, false) != null)
+	var floor := root.find_child("DungeonFloor", true, false) as MeshInstance3D
+	if floor != null and floor.mesh != null:
+		_check("floor merged surfaces", floor.mesh.get_surface_count() == 1)
+	var walls := root.find_child("DungeonWalls", true, false) as MeshInstance3D
+	if walls != null and walls.mesh != null:
+		_check("walls merged surfaces", walls.mesh.get_surface_count() == 1)
+	root.queue_free()
+	await get_tree().process_frame

@@ -72,7 +72,7 @@ func _ready() -> void:
 	box.add_child(rule)
 
 	_grid = GridContainer.new()
-	_grid.columns = 3
+	_grid.columns = 4
 	_grid.add_theme_constant_override("h_separation", 14)
 	_grid.add_theme_constant_override("v_separation", 14)
 	box.add_child(_grid)

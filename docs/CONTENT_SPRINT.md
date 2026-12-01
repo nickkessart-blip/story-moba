@@ -1,5 +1,9 @@
 # CONTENT SPRINT — подземелье, враги, NPC, лут (01.12.2026)
 
+**Статус: сделано.** Миссия `catacombs` проходится (`QA_AUTO` → `ENCOUNTER finished`,
+`alpha-check.ps1` на 10 миссиях), сундук/NPC/лут работают, скриншоты —
+`docs/screenshots/dungeon_*.png`, тест — `tests/dungeon_check.tscn`.
+
 Цель: нарастить играбельный контент из уже скачанных ассетов, не дожидаясь Blender/интернета.
 Ограничение: GL Compatibility, GT 620M, 40+ юнитов, лимит чата близко.
 

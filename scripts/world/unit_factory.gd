@@ -34,6 +34,14 @@ static func make(kind: String, team: int, tier := 1.0) -> Unit:
 			var es := EscortUnit.new()
 			es.team = team
 			return es
+		"skeleton", "zombie", "vampire", "keeper":
+			var d := DungeonMinion.new()
+			d.team = team
+			d.kind = kind
+			d.tier = 1.0
+			d.body_color = Color.WHITE
+			d.path = _march(team)
+			return d
 		_:
 			var m := Minion.new()
 			m.team = team
