@@ -30,12 +30,14 @@ Godot, графика процедурная. Фоны и музыка взят�
 | `assets/audio/sfx/*.ogg` | Kenney (kenney.nl): ui-audio, impact-sounds, rpg-audio, music-jingles | **CC0 1.0** | клик, удар, шаг, каст, лечение, смерть, стингер уровня |
 | `assets/ui/kenney/*.png` | Kenney (kenney.nl): game-icons | **CC0 1.0** | системные иконки, реликвии, fallback типов способностей |
 | `assets/ui/cursors/crosshair_aim.png` | Kenney (kenney.nl): crosshair-pack | **CC0 1.0** | прицел при удержании способности |
+| `assets/ui/prompts/*.png` | Kenney (kenney.nl): input-prompts 1.5 | **CC0 1.0** | клавиши Q/W/E/R, F, Space, Alt и мышь для HUD |
 | `assets/textures/light_masks/*.png` | Kenney (kenney.nl): light-masks-1.0 | **CC0 1.0** | пятна света у костра, фонарей, алтаря |
 | `assets/ui/portraits/*.svg` | оригинальная векторная графика проекта | собственность автора | портреты героев |
 | `assets/ui/menu_keyart.jpg` | иллюстрация из личного репозитория автора Triglav (`assets/ui/menu.jpg`, сгенерирована по `ART_PROMPTS.json`) | собственность автора | фон меню и выбора миссий |
 | `assets_src/thirdparty/dungeon/character-*.glb` | Kenney (kenney.nl): Graveyard Kit 5.0 | **CC0 1.0** | skeleton/zombie/vampire/keeper/ghost, node-анимации |
 | `assets_src/thirdparty/dungeon/*.gltf` | Kay Lousberg (kaylousberg.com): KayKit Dungeon Pack 1.1 | **CC0 1.0** | пол, стены, арка, колонна, факел, сундук, лестница |
 | `assets_src/thirdparty/village/*.gltf` | Quaternius (quaternius.com): Ultimate Fantasy RTS (Aug 2022) | **QAL Standard / CC0 1.0** (в поставке `License_Standard.txt` и `LICENSE_quaternius_rts.txt`) | дома, рынок, амбар, мельница, ферма, частокол, бочки/ящики/брёвна, дальние горы |
+| `assets_src/thirdparty/citadel/*.gltf` | Quaternius (quaternius.com): Ultimate Fantasy RTS (Aug 2022) | **QAL Standard / CC0 1.0** (`LICENSE_quaternius_rts.txt`) | храм, ратуша, зубчатые стены, ворота, сторожевые башни, чудо, разрушенные дома, камни, сосны, бочки/ящики финальной цитадели |
 | `assets_src/thirdparty/village/graveyard/*.glb` | Kenney (kenney.nl): Graveyard Kit 5.0 | **CC0 1.0** | надгробия, кресты, гроб, кованая ограда, камни |
 | `assets_src/thirdparty/village/cart.glb`, `fountain-round.glb` | Kenney (kenney.nl): Fantasy Town Kit 2.0 | **CC0 1.0** | повозка и фонтан/колодец в деревне |
 | `assets_src/thirdparty/environment/nature/*` | Quaternius (quaternius.com): Stylized Nature | **CC0 1.0** | берёзы, сухие деревья, кусты — используются и в деревне |

@@ -94,6 +94,11 @@ func tracked_count() -> int:
 	return units.size()
 
 
+## Публичный сброс записи: нужен при выходе кооп-игрока, пока сцена жива.
+func forget(unit_id: int) -> void:
+	_remove(unit_id)
+
+
 func _refresh(u: Unit, force := false) -> void:
 	var id := u.net_id
 	var next := _snapshot(u)

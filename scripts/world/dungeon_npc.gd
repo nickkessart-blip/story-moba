@@ -63,6 +63,8 @@ func _ready() -> void:
 	label.font_size = 36
 	label.outline_size = 9
 	label.modulate = Color(1.0, 0.88, 0.68) if variant == "village" else Color(0.72, 0.9, 1.0)
+	if variant == "citadel":
+		label.modulate = Color(0.62, 0.94, 0.90)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.006
 	add_child(label)
@@ -103,6 +105,8 @@ func _talk() -> void:
 			_hud_toast("%s: «%s»" % [spirit_name, repeat_text])
 		elif variant == "cave":
 			_hud_toast("%s: «Патриарх не спит. Сундук ждёт за ним.»" % spirit_name)
+		elif variant == "citadel":
+			_hud_toast("%s: «Печати держат цитадель. Сундук ждёт за хранителем.»" % spirit_name)
 		else:
 			_hud_toast("Пленник: «Сундук за троном. Я предупредил.»")
 		return
@@ -119,6 +123,8 @@ func _talk() -> void:
 			talked.emit(self)
 		elif variant == "cave":
 			_hud_toast("Подсказка: сундук за патриархом. Открывается по F.")
+		elif variant == "citadel":
+			_hud_toast("Подсказка: сундук за Хранителем цитадели. Печати открывают тайник у стены.")
 		else:
 			_hud_toast("Подсказка: сундук за троном хранителя. Открывается по F.")
 	)
@@ -135,6 +141,11 @@ func _talk() -> void:
 		a.text = "Я утонул здесь, когда вода ещё была тёплой. Теперь я считаю капли."
 		b.speaker = spirit_name
 		b.text = "Патриарх держит сундук на дне зала. Сними его — и печать спадёт."
+	elif variant == "citadel":
+		a.speaker = spirit_name
+		a.text = "Я держал эти ворота, когда они ещё были живыми. Теперь держу только память."
+		b.speaker = spirit_name
+		b.text = "Кровавые стражи падут первыми. Хранитель цитадели стережёт сундук за двором."
 	else:
 		a.speaker = "Пленник"
 		a.text = "Я слышал, как хранитель считает шаги. Он не любит, когда их сбивают."

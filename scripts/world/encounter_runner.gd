@@ -51,6 +51,11 @@ func _configure_artifact() -> void:
 			_artifact_active = true
 			_artifact_label = "Пепел"
 			_artifact_cache_pos = Vector3(-2.4, 0.075, 2.6)
+		"citadel":
+			_artifact_active = true
+			_artifact_label = "Печати"
+			# У юго-западной стены, вне коллизий домов и зубцов.
+			_artifact_cache_pos = Vector3(-17.6, 0.075, 7.6)
 
 
 func start(from_stage := 0) -> void:
@@ -95,7 +100,7 @@ func start(from_stage := 0) -> void:
 				await get_tree().process_frame
 
 	# Сундук за боссом: даём время дойти и открыть по F; иначе — авто-фолбэк.
-	var has_loot := encounter.mission_id in ["catacombs", "sunken_cave", "ash_village"]
+	var has_loot := encounter.mission_id in ["catacombs", "sunken_cave", "ash_village", "citadel"]
 	if has_loot:
 		await _loot_grace()
 

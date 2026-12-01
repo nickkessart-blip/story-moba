@@ -47,6 +47,7 @@ const MISSION_TRACKS := {
 	"catacombs": BATTLE_STONE,
 	"sunken_cave": BATTLE_SWAMP,
 	"ash_village": RITUAL,
+	"citadel": BATTLE_ICE,
 }
 
 var _player_a: AudioStreamPlayer

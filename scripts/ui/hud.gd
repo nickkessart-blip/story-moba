@@ -6,6 +6,14 @@ extends CanvasLayer
 
 var player: Hero
 
+## Клавиши-капсы Kenney (CC0) для панели способностей.
+const KEYCAPS := {
+	"Q": preload("res://assets/ui/prompts/key_q.png"),
+	"W": preload("res://assets/ui/prompts/key_w.png"),
+	"E": preload("res://assets/ui/prompts/key_e.png"),
+	"R": preload("res://assets/ui/prompts/key_r.png"),
+}
+
 var _hp: ProgressBar
 var _mana: ProgressBar
 var _hp_text: Label
@@ -164,6 +172,18 @@ func _ready() -> void:
 		key_label.add_theme_font_size_override("font_size", 11)
 		UiStyle.apply_label(key_label, "muted")
 		panel.add_child(key_label)
+
+		var keycap := TextureRect.new()
+		keycap.texture = KEYCAPS.get(keys[i], null)
+		keycap.position = Vector2(2, 2)
+		keycap.size = Vector2(15, 15)
+		keycap.modulate = Color(0.82, 0.86, 0.92)
+		keycap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		keycap.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		keycap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(keycap)
+		if keycap.texture != null:
+			key_label.visible = false
 
 		var icon := TextureRect.new()
 		if player != null and i < player.abilities.size():

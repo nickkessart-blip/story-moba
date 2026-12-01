@@ -39,9 +39,15 @@
     `Unit` прячет `HealthBar3D` при активных овертипах, `OVERTIPS_OFF=1` — fallback.
     HUD читает HP/ману из модели; овертипы в бою и лагере. `tests/overtips_check.tscn`
     PASS (40 юнитов, 19 баров), скриншоты `docs/screenshots/overtips_*.png`.
+    Клавиши слотов — Kenney input-prompts капсы (`docs/screenshots/keycaps.png`).
 11. **«Деревня под пеплом»:** 12-я миссия, `VillageBuilder` на Quaternius RTS/Nature +
     Kenney Graveyard, профиль `village`, 3 спасённых NPC, сундук и «Пепельный барон».
     Скриншоты `docs/screenshots/village_*.png`, `alpha-check` — 12/12.
+12. **«Павшая цитадель»:** 13-я, финальная миссия. `CitadelBuilder` на Quaternius RTS
+    (Temple/TownCenter/WallTowers/WatchTower/Wonder/Houses/Rock/Pine) — 4 ArrayMesh,
+    зубчатые стены, ворота с башнями, жаровни; профиль `citadel` (фиолетово-бирюзовые
+    сумерки). «Хранитель цитадели» (keeper tier 2.0), заряд-цель «Печати», дух у ворот,
+    сундук за боссом. `alpha-check` — 13/13, скриншот `docs/screenshots/citadel_start.png`.
 
 Дальше: PvE-цели из топ-5 Prime World, террейн/дороги,
 крипы/босс на ассетах в бюджете, 64 иконки, геометрические скины в Blender,
@@ -65,8 +71,8 @@ Ultimate Fantasy RTS + Kenney Graveyard + природа, 3 спасённых �
 настройках; ground/road/plaza освещаются, юниты остаются painted. Солнце:
 1 split, 1024, max 30 м. Деревня: повозка/фонтан заменены CC0-моделями Kenney
 Fantasy Town; цель «спасти 3 жителей» (`RescueQuest`) даёт HUD-счётчик и
-дополнительный тайник. Ориентир FPS: пролог ~83, деревня ~68, пещера ~54,
-катакомбы ~63 при render_scale 0.9.
+дополнительный тайник. Ориентир FPS: пролог ~83, деревня ~58–68, пещера ~54,
+катакомбы ~63, цитадель ~55 при render_scale 0.9.
 Текстуры (01.12.2026): мипмапы включены у всех 3D-текстур, анизотропия 4x;
 листва/кора деревьев разведены по surface index, земля не даёт self-shadow
 полос. Если правишь импорт текстур — не выключай мипмапы обратно.

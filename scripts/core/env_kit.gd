@@ -258,6 +258,43 @@ const PROFILES := {
 			Color(0.510, 0.448, 0.378),
 		],
 	},
+	"citadel": {
+		"sky_top": Color(0.030, 0.028, 0.075),
+		"sky_horizon": Color(0.205, 0.145, 0.300),
+		"sky_curve": 0.15,
+		"ground_horizon": Color(0.120, 0.110, 0.185),
+		"ground_bottom": Color(0.010, 0.012, 0.022),
+		"sun_color": Color(0.74, 0.78, 1.0),
+		"sun_energy": 0.82,
+		"ambient_color": Color(0.34, 0.34, 0.54),
+		"ambient_energy": 0.78,
+		"fog_color": Color(0.155, 0.185, 0.285),
+		"fog_density": 0.022,
+		"fill_color": Color(0.42, 0.58, 0.86),
+		"fill_energy": 0.36,
+		"fire": Color(1.0, 0.56, 0.24),
+		"rune": Color(0.34, 0.86, 0.82),
+		"accent": Color(0.56, 0.18, 0.36),
+		"warm_light_pos": Vector3(-13.8, 1.4, 0.0),
+		"warm_light_color": Color(1.0, 0.58, 0.28),
+		"warm_light_range": 12.0,
+		"warm_light_energy": 0.18,
+		"ground_ramp": [
+			Color(0.065, 0.068, 0.098), Color(0.098, 0.102, 0.142),
+			Color(0.140, 0.144, 0.185), Color(0.192, 0.196, 0.232),
+			Color(0.255, 0.252, 0.288),
+		],
+		"wall_ramp": [
+			Color(0.085, 0.085, 0.108), Color(0.128, 0.126, 0.160),
+			Color(0.180, 0.176, 0.210), Color(0.242, 0.235, 0.268),
+			Color(0.320, 0.308, 0.345),
+		],
+		"plaza_ramp": [
+			Color(0.155, 0.150, 0.190), Color(0.222, 0.216, 0.258),
+			Color(0.295, 0.286, 0.330), Color(0.372, 0.360, 0.402),
+			Color(0.455, 0.440, 0.482),
+		],
+	},
 }
 
 static var _mats: Dictionary = {}
@@ -271,7 +308,7 @@ static var _envs: Dictionary = {}
 static func _lit_profile(profile: String) -> bool:
 	# Lit-земля/дороги только на улице: в подземельях свет дают факелы,
 	# а ambient-шейдер без теней просто вымывает темноту.
-	return profile in ["arena", "camp", "ruins", "village"]
+	return profile in ["arena", "camp", "ruins", "village", "citadel"]
 
 
 static func _profile(id: String) -> Dictionary:
@@ -1698,6 +1735,9 @@ static func environment(profile: String) -> Environment:
 	# Деревня под пеплом — процедурный багровый горизонт вместо ночной панорамы.
 	if profile == "village":
 		sky_path = ""
+	# Цитадель нежити — процедурные фиолетово-бирюзовые сумерки, не ночная панорама.
+	if profile == "citadel":
+		sky_path = ""
 	if sky_path != "" and ResourceLoader.exists(sky_path):
 		sky_tex = load(sky_path)
 	var sky := Sky.new()
@@ -1754,7 +1794,7 @@ static func apply_lights(root: Node, profile: String) -> void:
 		sun.light_energy = p["sun_energy"]
 		# Тени только на улице: в подземельях свет дают факелы, а карта теней
 		# там стоит дорого и почти не читается.
-		var outdoor := profile in ["arena", "camp", "ruins", "village"]
+		var outdoor := profile in ["arena", "camp", "ruins", "village", "citadel"]
 		sun.shadow_enabled = Settings.shadows and outdoor
 		if sun.shadow_enabled:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL

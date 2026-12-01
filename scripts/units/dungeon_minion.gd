@@ -99,6 +99,20 @@ func _apply_kind_stats() -> void:
 			body_radius = 0.82
 			_xp = 620.0
 			_boss_mode = true
+			# Элита цитадели (tier 1.2) крепче обычного хранителя, а финальный
+			# tier 2.0 — «Хранитель цитадели». Катакомбы остаются tier 1.0.
+			if tier > 1.01:
+				max_hp *= 1.0 + (tier - 1.0) * 0.9
+				attack_damage *= 1.0 + (tier - 1.0) * 0.3
+				_xp *= tier
+			if tier >= 1.9:
+				display_name = "Хранитель цитадели"
+				max_hp = maxf(max_hp, 4200.0)
+				body_height = 2.95
+				body_radius = 0.92
+				_slam_radius = 5.4
+				_slam_damage = 46.0
+				_slam_interval = 6.5
 		"ghost":
 			display_name = "Призрак"
 			max_hp = 110.0

@@ -12,6 +12,7 @@ func _ready() -> void:
 	_check_catalog()
 	_check_sunken_cave()
 	_check_village()
+	_check_citadel()
 	await _check_units()
 	await _check_chest()
 	await _check_chest_unlock()
@@ -21,6 +22,8 @@ func _ready() -> void:
 	await _check_builder()
 	await _check_cave_builder()
 	await _check_village_builder()
+	await _check_citadel_builder()
+	await _check_citadel_artifact()
 
 	print("QA_DUNGEON %s fails=%d" % ["PASS" if fails == 0 else "FAIL", fails])
 	get_tree().quit()
@@ -87,6 +90,33 @@ func _check_village() -> void:
 	_check("village elite tier", tiers.has(1.5))
 	_check("village vampire tier", tiers.has(1.2))
 	_check("village boss tier", tiers.has(1.9))
+
+
+## Миссия 13: каталог, этапы, тиры и финальный босс цитадели.
+func _check_citadel() -> void:
+	var e := Catalog.citadel_mission()
+	_check("citadel stages", e != null and e.stages.size() == 3)
+	_check("citadel in list", Catalog.mission_list().has("citadel"))
+	_check("citadel list size", Catalog.mission_list().size() == 13)
+	_check("citadel title", Catalog.mission_title("citadel") == "Павшая цитадель")
+	_check("citadel reward", Catalog.mission_ember_reward("citadel", 1) >= 7)
+	_check("citadel intro", Catalog.dialogue_intro("citadel").size() >= 2)
+	_check("citadel by id", Catalog.mission_by_id("citadel") != null)
+	if e == null or e.stages.size() < 3:
+		return
+	var kinds := {}
+	var tiers: Array[float] = []
+	for st in e.stages:
+		for s in st.spawns:
+			kinds[s.kind] = true
+			tiers.append(s.tier)
+	_check("citadel skeletons", kinds.has(SpawnDef.Kind.SKELETON))
+	_check("citadel zombies", kinds.has(SpawnDef.Kind.ZOMBIE))
+	_check("citadel vampires", kinds.has(SpawnDef.Kind.VAMPIRE))
+	_check("citadel keepers", kinds.has(SpawnDef.Kind.KEEPER))
+	_check("citadel vampire tier", tiers.has(1.3))
+	_check("citadel keeper elite tier", tiers.has(1.2))
+	_check("citadel boss tier", tiers.has(2.0))
 
 
 func _check_units() -> void:
@@ -297,4 +327,62 @@ func _check_village_builder() -> void:
 	npc._give_village_reward()
 	_check("village npc reward", Progress.embers() == before + 3)
 	npc.queue_free()
+	await get_tree().process_frame
+
+
+## Цитадель: 4 слитых ArrayMesh, коллизии, сундук, дух у ворот и финальный босс.
+func _check_citadel_builder() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var built := CitadelBuilder.build(root)
+	_check("citadel built", built != null)
+	var stone := root.find_child("CitadelStone", true, false) as MeshInstance3D
+	var wood := root.find_child("CitadelWood", true, false) as MeshInstance3D
+	var nature := root.find_child("CitadelNature", true, false) as MeshInstance3D
+	var rubble := root.find_child("CitadelRubble", true, false) as MeshInstance3D
+	_check("citadel stone mesh", stone != null and stone.mesh != null and stone.mesh.get_surface_count() > 0)
+	_check("citadel wood mesh", wood != null and wood.mesh != null and wood.mesh.get_surface_count() > 0)
+	_check("citadel nature mesh", nature != null and nature.mesh != null and nature.mesh.get_surface_count() >= 2)
+	_check("citadel rubble mesh", rubble != null and rubble.mesh != null and rubble.mesh.get_surface_count() > 0)
+	_check("citadel collision", root.find_child("CitadelCollision", true, false) != null)
+	_check("citadel braziers", root.find_child("CitadelBraziers", true, false) != null)
+	_check("citadel chest node", root.find_child("CitadelLootChest", true, false) != null)
+	_check("citadel npc node", root.find_child("CitadelGhost", true, false) != null)
+	root.queue_free()
+	await get_tree().process_frame
+
+	var boss := UnitFactory.make("keeper", 1, 2.0)
+	add_child(boss)
+	boss.global_position = Vector3(4.0, 0.0, 0.0)
+	await get_tree().process_frame
+	_check("citadel boss kind", boss is DungeonMinion and (boss as DungeonMinion).kind == "keeper")
+	_check("citadel boss name", (boss as DungeonMinion).display_name == "Хранитель цитадели")
+	_check("citadel boss group", boss.is_in_group("boss"))
+	_check("citadel boss hp", boss.max_hp >= 4200.0)
+	boss.queue_free()
+	await get_tree().process_frame
+
+
+## Заряд-цель «Печати»: тайник появляется по полному заряду у стены.
+func _check_citadel_artifact() -> void:
+	var enc := EncounterRunner.new()
+	enc.encounter = Catalog.citadel_mission()
+	add_child(enc)
+	await get_tree().process_frame
+	_check("citadel artifact active", enc._artifact_active)
+	_check("citadel artifact label", enc._artifact_label == "Печати")
+	_check("citadel artifact cache pos", absf(enc._artifact_cache_pos.x) < 19.0 and absf(enc._artifact_cache_pos.z) < 11.0)
+	enc._artifact = 90
+	var u := UnitFactory.make("skeleton", 1)
+	add_child(u)
+	u.set_meta("encounter_id", enc._encounter_id)
+	u.set_meta("stage_id", enc._stage_id)
+	u.global_position = Vector3(4.0, 0.0, 0.0)
+	await get_tree().process_frame
+	enc._on_died(u)
+	await get_tree().process_frame
+	_check("citadel artifact charge", enc._artifact >= enc._artifact_target)
+	_check("citadel artifact cache", enc._artifact_cache_spawned and enc.find_child("ArtifactCache", true, false) != null)
+	u.queue_free()
+	enc.queue_free()
 	await get_tree().process_frame

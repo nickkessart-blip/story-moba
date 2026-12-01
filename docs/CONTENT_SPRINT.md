@@ -105,3 +105,25 @@
   `finish=True errors=0`, `coop-check 10` PASS, `qa_abilities` PASS;
   скриншоты `docs/screenshots/village_start.png`, `village_fight.png`, `village_missions.png`.
 - **Дальше:** больше вариаций дворовых пропов, звук жителей, ручная подстройка света.
+
+
+## Обновление 01.12.2026: 13-я миссия `citadel` (финал)
+
+- **«Павшая цитадель»:** 3 этапа — 4 skeleton + 2 zombie → 2 vampire tier 1.3 +
+  keeper tier 1.2 → «Хранитель цитадели» (keeper tier 2.0) + 2 skeleton.
+- **Локация:** `CitadelBuilder` — Temple/TownCenter/WallTowers/WatchTower/Wonder/
+  Houses/Rock_Group/Resource_PineTree_Group из Ultimate Fantasy RTS, плюс бочки/ящики
+  и Kenney-камни. Зубчатый периметр, ворота с двумя башнями, две сторожевые башни,
+  пять разрушенных домов, жаровни. Статика — 4 ArrayMesh (`CitadelStone/Wood/Nature/Rubble`),
+  коллизии зданий и стен — отдельный `CitadelCollision`.
+- **Профиль `citadel`:** холодная луна, фиолетово-бирюзовый туман, тёмно-синие тени;
+  камера чуть выше (`offset y=14.5`, `pitch -43`). Остальные 12 миссий не менялись.
+- **Цели и лут:** заряд-цель «Печати» (100 заряда → `ArtifactCache` у юго-западной
+  стены, вне геометрии), дух «Страж ворот» (`DungeonNpc`, variant `citadel`) и
+  `CitadelLootChest` за боссом. Награда миссии +7 углей, музыка `BATTLE_ICE`.
+- **QA:** `--headless --import` чисто; `dungeon_check` PASS (каталог, 4 меша, NPC/сундук,
+  заряд-цель `ARTIFACT_CACHE`); `MISSION=citadel QA_AUTO=1` — `ENCOUNTER finished`,
+  errors=0; `alpha-check 13/13 finish=True errors=0`; `coop-check 10` PASS;
+  `qa_abilities` PASS. Скриншот `docs/screenshots/citadel_start.png`.
+- **Дальше:** уникальный эффект печатей, второй проход по балансу финального босса,
+  больше вариаций руин и звук для жаровен.

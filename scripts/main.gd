@@ -123,6 +123,8 @@ func _build_environment() -> void:
 		profile = "cave"
 	elif mission == "ash_village":
 		profile = "village"
+	elif mission == "citadel":
+		profile = "citadel"
 	var world_env := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	EnvKit.apply_environment(world_env, profile)
 	EnvKit.apply_lights(self, profile)
@@ -133,6 +135,8 @@ func _build_environment() -> void:
 		CaveBuilder.build(self)
 	elif mission == "ash_village":
 		VillageBuilder.build(self)
+	elif mission == "citadel":
+		CitadelBuilder.build(self)
 	else:
 		EnvKit.build_arena_decor(self, mission)
 
@@ -196,6 +200,10 @@ func _spawn_heroes() -> void:
 	if Game.selected_mission_id == "ash_village":
 		camera.offset = Vector3(0.0, 11.5, 13.0)
 		camera.pitch = -38.0
+	# Павшая цитадель — тоже outdoor: выше и дальше, чтобы читались стены и храм.
+	elif Game.selected_mission_id == "citadel":
+		camera.offset = Vector3(0.0, 14.5, 15.5)
+		camera.pitch = -43.0
 	add_child(camera)
 
 
@@ -348,6 +356,13 @@ func _on_net_action(sender: int, action: String, data: Array) -> void:
 
 func _on_peer_left(_id: int) -> void:
 	if Game.net_mode == "host" and player2 != null:
+		# Клиент ушёл: убираем его героя из группы и снимков HUD до free,
+		# иначе овертипы успевают прочитать освобождённый instance.
+		if hud != null:
+			var hud_model := hud.get_node_or_null("HudModel")
+			if hud_model != null and hud_model.has_method("forget"):
+				hud_model.call("forget", player2.net_id)
+		player2.remove_from_group("units")
 		player2.queue_free()
 		player2 = null
 
