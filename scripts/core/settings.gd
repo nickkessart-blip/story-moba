@@ -5,7 +5,7 @@ extends Node
 signal changed
 
 const PATH := "user://settings.json"
-const VERSION := 1
+const VERSION := 2
 const BUSES := ["Music", "SFX", "Ambience"]
 
 var music := 0.8
@@ -16,7 +16,8 @@ var fps_cap := 0
 var particles := 1.0
 var minimap := true
 var fog := true
-var render_scale := 1.0
+var shadows := true
+var render_scale := 0.9
 
 
 func _ready() -> void:
@@ -27,6 +28,8 @@ func _ready() -> void:
 		render_scale = clampf(qa_scale.to_float(), 0.5, 1.0)
 	if OS.get_environment("QA_NO_FOG") == "1":
 		fog = false
+	if OS.get_environment("SHADOWS_OFF") == "1":
+		shadows = false
 	if OS.get_environment("QA_LOW_PARTICLES") == "1":
 		particles = 0.5
 	var qa_fps := OS.get_environment("QA_FPS")
@@ -83,6 +86,12 @@ func set_fog(enabled: bool) -> void:
 	_save()
 
 
+func set_shadows(enabled: bool) -> void:
+	shadows = enabled
+	changed.emit()
+	_save()
+
+
 func set_render_scale(value: float) -> void:
 	render_scale = clampf(value, 0.5, 1.0)
 	_apply()
@@ -93,11 +102,13 @@ func apply_preset(low: bool) -> void:
 	if low:
 		render_scale = 0.6
 		fog = false
+		shadows = false
 		particles = 0.5
 		fps_cap = 60
 	else:
 		render_scale = 1.0
 		fog = true
+		shadows = true
 		particles = 1.0
 		fps_cap = 0
 	_apply()
@@ -154,7 +165,11 @@ func _load() -> void:
 	particles = 1.0 if float(data.get("particles", particles)) >= 0.75 else 0.5
 	minimap = bool(data.get("minimap", true))
 	fog = bool(data.get("fog", true))
+	shadows = bool(data.get("shadows", true))
 	render_scale = clampf(float(data.get("render_scale", render_scale)), 0.5, 1.0)
+	if int(data.get("version", 1)) < 2:
+		# v2: lit-сцена дороже для GT 620M — один раз мягко снижаем 3D-масштаб.
+		render_scale = minf(render_scale, 0.9)
 
 
 func _save() -> void:
@@ -173,6 +188,7 @@ func _save() -> void:
 		"particles": particles,
 		"minimap": minimap,
 		"fog": fog,
+		"shadows": shadows,
 		"render_scale": render_scale,
 	}, "\t"))
 	f.close()

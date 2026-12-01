@@ -40,9 +40,9 @@ static func build(parent: Node3D) -> Node3D:
 
 	_commit(root, "VillageBuildings", tools, [
 		"wood", "wood_light", "stone", "stone_light", "cloth", "metal", "misc",
-	])
-	_commit(root, "VillageFarm", tools, ["crop", "ground"])
-	_commit(root, "VillageTrees", tools, ["bark", "leaves"])
+	], true)
+	_commit(root, "VillageFarm", tools, ["crop", "ground"], false)
+	_commit(root, "VillageTrees", tools, ["bark", "leaves"], false)
 
 	_collision(root)
 	_lights(root)
@@ -88,10 +88,10 @@ static func _market_and_props(tools: Dictionary) -> void:
 	_put(tools, DIR + "Logs.gltf", Vector3(-17.2, 0.0, -6.0), 0.4, 1.9)
 	_put(tools, DIR + "Logs.gltf", Vector3(16.9, 0.0, 3.6), -0.25, 1.7)
 
-	# Колодец: каменное кольцо, стойки и двускатная крыша из примитивов.
-	_add_well(tools, Vector3(1.6, 0.0, 4.6))
-	# Повозка у западного края: платформа, колёса и ящик.
-	_add_cart(tools, Vector3(-16.6, 0.0, -3.3), 0.32)
+	# Колодец/фонтан и повозка — готовые CC0-модели Kenney Fantasy Town,
+	# а не примитивы: так силуэт и материалы совпадают с остальной деревней.
+	_put(tools, DIR + "fountain-round.glb", Vector3(1.6, 0.0, 4.6), 0.35, 1.9)
+	_put(tools, DIR + "cart.glb", Vector3(-16.6, 0.0, -3.3), 0.32, 2.0)
 	# Забор вокруг фермы.
 	for x in [10.8, 12.3, 13.8, 15.3, 16.8]:
 		_put(tools, GRAVE + "fence.glb", Vector3(x, 0.0, -3.5), 0.0, 1.6)
@@ -100,7 +100,7 @@ static func _market_and_props(tools: Dictionary) -> void:
 
 
 static func _farm(tools: Dictionary) -> void:
-	for z in [-5.9, -5.0, -4.1]:
+	for z in [-5.9, -4.5]:
 		_put(tools, DIR + "Farm_FirstAge_Level1.gltf", Vector3(14.0, 0.0, z), 0.0, 4.8)
 		_put(tools, DIR + "Farm_FirstAge_Level1_Wheat.gltf", Vector3(14.0, 0.015, z), 0.0, 4.8)
 
@@ -129,16 +129,12 @@ static func _trees(tools: Dictionary) -> void:
 	var trees := [
 		["BirchTree_1", Vector3(-19.0, 0.0, -7.6), 0.3, 1.00],
 		["BirchTree_2", Vector3(-19.1, 0.0, -1.0), -0.4, 0.90],
-		["BirchTree_3", Vector3(-18.8, 0.0, 6.6), 0.8, 0.95],
 		["DeadTree_1", Vector3(-18.9, 0.0, 10.9), 0.2, 0.85],
 		["BirchTree_1", Vector3(18.9, 0.0, -6.9), -0.6, 0.95],
 		["DeadTree_2", Vector3(18.7, 0.0, 0.4), 0.7, 0.85],
 		["BirchTree_2", Vector3(18.6, 0.0, 7.2), 0.1, 0.90],
-		["BirchTree_3", Vector3(12.4, 0.0, -11.3), 0.5, 0.90],
 		["BirchTree_1", Vector3(3.0, 0.0, -11.3), -0.3, 0.95],
-		["DeadTree_2", Vector3(-2.6, 0.0, 11.2), 0.9, 0.85],
 		["BirchTree_2", Vector3(10.5, 0.0, 11.2), 0.4, 0.90],
-		["BirchTree_3", Vector3(17.8, 0.0, 11.0), -0.7, 0.88],
 	]
 	for t in trees:
 		_put(tools, NAT + String(t[0]) + ".gltf", t[1], float(t[2]), float(t[3]))
@@ -160,7 +156,6 @@ static func _trees(tools: Dictionary) -> void:
 static func _backdrop(tools: Dictionary) -> void:
 	_put(tools, DIR + "Mountain_Group_1.gltf", Vector3(0.0, -0.3, -19.5), 0.2, 3.0)
 	_put(tools, DIR + "Mountain_Group_1.gltf", Vector3(-24.0, -0.3, 6.0), 1.4, 2.4)
-	_put(tools, DIR + "Mountain_Group_1.gltf", Vector3(24.0, -0.3, -16.0), -0.8, 2.2)
 
 
 static func _ground(tools: Dictionary) -> void:
@@ -337,7 +332,7 @@ static func _category(mat_name: String, path: String) -> String:
 	return "misc"
 
 
-static func _commit(root: Node3D, node_name: String, tools: Dictionary, cats: Array) -> MeshInstance3D:
+static func _commit(root: Node3D, node_name: String, tools: Dictionary, cats: Array, cast_shadow := false) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	for cat in cats:
 		if not tools.has(cat):
@@ -357,7 +352,7 @@ static func _commit(root: Node3D, node_name: String, tools: Dictionary, cats: Ar
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = mesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 	return mi
 
@@ -382,7 +377,7 @@ static func _material(cat: String) -> ShaderMaterial:
 		"crop":
 			m = Cel.material("paint", Color(0.94, 0.78, 0.40), 0.55, 0.90, false, 3.0, 0.14, true, Vector2.ONE, true, true)
 		"ground":
-			m = Cel.material("paint", Color(0.46, 0.39, 0.31), 0.45, 1.40, false, 3.0, 0.12, true, Vector2.ONE, true, true)
+			m = Cel.material("paint", Color(0.46, 0.39, 0.31), 0.45, 1.40, false, 3.0, 0.12, true, Vector2.ONE, true, true, true)
 		"bark":
 			m = Cel.textured(load(NAT + "textures/birch_bark.jpg") as Texture2D, Color(0.82, 0.72, 0.60), 0.90, false, 0.0, true)
 		"leaves":

@@ -6,6 +6,16 @@
 
 ### Added
 
+- **01.12.2026 — освещение и тени.** `assets/shaders/cel_lit.gdshader` и
+  `cel_lit_bb.gdshader`: lit-toon с реальными `DirectionalLight3D` и картой теней,
+  `ambient_light_disabled` + авторский ambient, чтобы тени не выжигали палитру.
+  Земля/дороги/площади используют lit-вариант, юниты и декор остаются painted.
+  Солнце: 1 split, 1024, 30 м, `shadow_opacity 0.75`; стены арены не бросают
+  длинные тени. Новый тумблер «Тени» в настройках и `SHADOWS_OFF=1`;
+  render_scale по умолчанию 0.9. Скриншоты `docs/screenshots/lighting_*.png`.
+- **01.12.2026 — ассеты вместо примитивов.** Повозка и колодец/фонтан в
+  `ash_village` заменены CC0-моделями Kenney Fantasy Town (`cart.glb`,
+  `fountain-round.glb`), лицензия и attribution добавлены.
 - **01.12.2026 — 12-я миссия `ash_village` («Деревня под пеплом»).** Новая outdoor-локация
   `VillageBuilder`: 6 домов разного уровня, рынок, амбар, мельница, ферма с пшеницей, частокол,
   колодец, повозка, бочки/ящики/брёвна из Quaternius Ultimate Fantasy RTS; могильник

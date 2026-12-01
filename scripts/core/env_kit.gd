@@ -305,7 +305,8 @@ static func _cel(
 	triplanar_flag := true,
 	bands := 3.0,
 	rim := 0.18,
-	uv_tiles := Vector2.ONE
+	uv_tiles := Vector2.ONE,
+	lit := false
 ) -> ShaderMaterial:
 	key = "%s|uv:%s" % [key, str(uv_tiles)]
 	if _mats.has(key):
@@ -316,7 +317,7 @@ static func _cel(
 		base_kind = "stone" if kind == "rune" else "paint"
 	var base := Cel.material(
 		base_kind, tint, strength, tex_scale_value, vertex_color, bands, rim,
-		triplanar_flag, uv_tiles, true
+		triplanar_flag, uv_tiles, true, lit
 	)
 	var m := ShaderMaterial.new()
 	m.shader = base.shader
@@ -329,6 +330,15 @@ static func _cel(
 		m.set_shader_parameter("use_texture", true)
 		m.set_shader_parameter("albedo_tex", _kind_texture(kind))
 	var p := _profile(profile)
+	# Тёплый/холодный оттенок берём из профиля, но в stylized-диапазоне:
+	# так тени остаются читаемыми, а не превращаются в красную заливку.
+	if lit:
+		var sun := p["sun_color"] as Color
+		var amb := p["ambient_color"] as Color
+		m.set_shader_parameter("light_color", Color(1.0, 1.0, 1.0).lerp(sun, 0.40))
+		m.set_shader_parameter("shadow_color", Color(0.30, 0.37, 0.46).lerp(amb, 0.25))
+		m.set_shader_parameter("ambient_color", Color(amb.r, amb.g, amb.b) * 0.50 + Color(0.15, 0.16, 0.18))
+		m.set_shader_parameter("warm_light_color", p["warm_light_color"])
 	m.set_shader_parameter("fog_density", float(p["fog_density"]) if Settings.fog else 0.0)
 	m.set_shader_parameter("fog_color", p["fog_color"])
 	# Точечный тёплый/холодный свет костра/алтаря: unshaded Cel не получает OmniLight3D.
@@ -464,7 +474,7 @@ static func ground_material(profile: String) -> ShaderMaterial:
 	var g: Color = p["ground_ramp"][2]
 	var tint := Color(g.r * 1.40, g.g * 1.38, g.b * 1.32)
 	# UV-тайлинг вручную: PlaneMesh имеет UV 0..1, tex_scale в UV-режиме не работает.
-	return _cel(key, "stone", tint, 0.32, 0.08, profile, true, false, 3.0, 0.10, Vector2(6.0, 4.0))
+	return _cel(key, "stone", tint, 0.32, 0.08, profile, true, false, 3.0, 0.10, Vector2(6.0, 4.0), true)
 
 
 ## Стены: triplanar, крупные плиты (tile ≈ 8 м, плита ≈ 1 м).
@@ -497,7 +507,7 @@ static func road_material(profile: String) -> ShaderMaterial:
 	var p := _profile(profile)
 	var w: Color = p["wall_ramp"][2]
 	var tint := Color(w.r * 1.55, w.g * 1.58, w.b * 1.55)
-	return _cel(key, "stone", tint, 0.30, 0.18, profile, true, false, 3.0, 0.10, Vector2(1.0, 3.0))
+	return _cel(key, "stone", tint, 0.30, 0.18, profile, true, false, 3.0, 0.10, Vector2(1.0, 3.0), true)
 
 
 ## Светлая мощёная площадка: читается как камень, а не как тёмный бугор.
@@ -508,7 +518,7 @@ static func plaza_material(profile: String) -> ShaderMaterial:
 	var p := _profile(profile)
 	var q: Color = p["plaza_ramp"][3]
 	var tint := Color(q.r * 1.20, q.g * 1.20, q.b * 1.16)
-	return _cel(key, "stone", tint, 0.40, 0.16, profile, true, false, 3.0, 0.14, Vector2(3.0, 3.0))
+	return _cel(key, "stone", tint, 0.40, 0.16, profile, true, false, 3.0, 0.14, Vector2(3.0, 3.0), true)
 
 
 static func wood_material(profile := "arena") -> ShaderMaterial:
@@ -1736,7 +1746,21 @@ static func apply_lights(root: Node, profile: String) -> void:
 	if sun != null:
 		sun.light_color = p["sun_color"]
 		sun.light_energy = p["sun_energy"]
-		sun.shadow_enabled = false
+		# Тени только на улице: в подземельях свет дают факелы, а карта теней
+		# там стоит дорого и почти не читается.
+		var outdoor := profile in ["arena", "camp", "ruins", "village"]
+		sun.shadow_enabled = Settings.shadows and outdoor
+		if sun.shadow_enabled:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+			sun.directional_shadow_split_1 = 0.12
+			sun.directional_shadow_split_2 = 0.30
+			sun.directional_shadow_split_3 = 0.55
+			sun.directional_shadow_max_distance = 30.0
+			sun.directional_shadow_fade_start = 0.82
+			sun.shadow_bias = 0.05
+			sun.shadow_normal_bias = 1.6
+			sun.shadow_blur = 1.0
+			sun.shadow_opacity = 0.75
 		sun.light_specular = 0.25
 	var fill := root.find_child("Fill", true, false) as DirectionalLight3D
 	if fill == null and root is Node3D:
@@ -1747,7 +1771,8 @@ static func apply_lights(root: Node, profile: String) -> void:
 	if fill != null:
 		fill.visible = true
 		fill.light_color = p.get("fill_color", Color(0.45, 0.62, 0.88))
-		fill.light_energy = p.get("fill_energy", 0.38)
+		# В lit-режиме второй directional даёт лишнюю toon-полосу и убивает тень.
+		fill.light_energy = 0.0
 		fill.shadow_enabled = false
 		fill.light_specular = 0.0
 
@@ -1769,6 +1794,9 @@ static func apply_base_style(arena_root: Node, profile: String) -> void:
 		var wall_mesh := wall.get_node_or_null("Mesh") as MeshInstance3D
 		if wall_mesh != null:
 			wall_mesh.material_override = wall_material(profile)
+			# Стены не отбрасывают длинные тени через всю арену: тени нужны
+			# от юнитов, а не тёмные полосы на полбоевой зоны.
+			wall_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in range(1, 5):
 		var cover := arena_root.find_child("Cover%d" % i, true, false)
 		if cover == null:
@@ -1776,6 +1804,7 @@ static func apply_base_style(arena_root: Node, profile: String) -> void:
 		var cover_mesh := cover.get_node_or_null("Mesh") as MeshInstance3D
 		if cover_mesh != null:
 			cover_mesh.material_override = cover_material(profile)
+			cover_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # --- ДЕКОР АРЕНЫ -------------------------------------------------------------

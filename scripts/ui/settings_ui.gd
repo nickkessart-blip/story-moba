@@ -14,6 +14,7 @@ var _scale_opt: OptionButton
 var _particles_toggle: CheckButton
 var _minimap_toggle: CheckButton
 var _fog_toggle: CheckButton
+var _shadows_toggle: CheckButton
 
 
 func _ready() -> void:
@@ -145,6 +146,15 @@ func _ready() -> void:
 	box.add_child(fog)
 	_fog_toggle = fog
 
+	var shadows := CheckButton.new()
+	shadows.text = "Тени"
+	shadows.button_pressed = Settings.shadows
+	shadows.add_theme_font_size_override("font_size", 16)
+	UiStyle.apply_check(shadows)
+	shadows.toggled.connect(func(on: bool) -> void: Settings.set_shadows(on))
+	box.add_child(shadows)
+	_shadows_toggle = shadows
+
 	var preset_row := HBoxContainer.new()
 	preset_row.add_theme_constant_override("separation", 8)
 	var preset_label := Label.new()
@@ -259,6 +269,8 @@ func _sync_controls() -> void:
 		_minimap_toggle.set_pressed_no_signal(Settings.minimap)
 	if _fog_toggle != null:
 		_fog_toggle.set_pressed_no_signal(Settings.fog)
+	if _shadows_toggle != null:
+		_shadows_toggle.set_pressed_no_signal(Settings.shadows)
 
 
 func _scale_index(value: float) -> int:

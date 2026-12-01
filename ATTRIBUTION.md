@@ -37,6 +37,7 @@ Godot, графика процедурная. Фоны и музыка взят�
 | `assets_src/thirdparty/dungeon/*.gltf` | Kay Lousberg (kaylousberg.com): KayKit Dungeon Pack 1.1 | **CC0 1.0** | пол, стены, арка, колонна, факел, сундук, лестница |
 | `assets_src/thirdparty/village/*.gltf` | Quaternius (quaternius.com): Ultimate Fantasy RTS (Aug 2022) | **QAL Standard / CC0 1.0** (в поставке `License_Standard.txt` и `LICENSE_quaternius_rts.txt`) | дома, рынок, амбар, мельница, ферма, частокол, бочки/ящики/брёвна, дальние горы |
 | `assets_src/thirdparty/village/graveyard/*.glb` | Kenney (kenney.nl): Graveyard Kit 5.0 | **CC0 1.0** | надгробия, кресты, гроб, кованая ограда, камни |
+| `assets_src/thirdparty/village/cart.glb`, `fountain-round.glb` | Kenney (kenney.nl): Fantasy Town Kit 2.0 | **CC0 1.0** | повозка и фонтан/колодец в деревне |
 | `assets_src/thirdparty/environment/nature/*` | Quaternius (quaternius.com): Stylized Nature | **CC0 1.0** | берёзы, сухие деревья, кусты — используются и в деревне |
 
 CC0 не требует атрибуции; credit оставлен для прозрачности. Точный маппинг

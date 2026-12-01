@@ -5,6 +5,8 @@ extends RefCounted
 
 const SHADER := preload("res://assets/shaders/cel.gdshader")
 const BB_SHADER := preload("res://assets/shaders/cel_bb.gdshader")
+const LIT_SHADER := preload("res://assets/shaders/cel_lit.gdshader")
+const LIT_BB_SHADER := preload("res://assets/shaders/cel_lit_bb.gdshader")
 const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
 const FOLIAGE_SHADER := preload("res://assets/shaders/foliage.gdshader")
 const MAGIC_SHADER := preload("res://assets/shaders/magic.gdshader")
@@ -48,7 +50,8 @@ static func material(
 	triplanar := true,
 	uv_tiles := Vector2.ONE,
 	triplanar_object := true,
-	double_sided := false
+	double_sided := false,
+	lit := false
 ) -> ShaderMaterial:
 	var strength := texture_strength
 	var scale := tex_scale
@@ -92,15 +95,18 @@ static func material(
 			minf(tint.b * lift, 1.0),
 			tint.a
 		)
-	var key := "%s|%s|%.3f|%.3f|%s|%.2f|%.2f|%s|%s|%s|%s" % [
+	var key := "%s|%s|%.3f|%.3f|%s|%.2f|%.2f|%s|%s|%s|%s|%s" % [
 		kind, tint.to_html(), strength, scale, str(vertex_color), bands, rim,
-		str(triplanar), str(uv_tiles), str(triplanar_object), str(double_sided)
+		str(triplanar), str(uv_tiles), str(triplanar_object), str(double_sided), str(lit)
 	]
 	if _cache.has(key):
 		return _cache[key]
 
 	var m := ShaderMaterial.new()
-	m.shader = BB_SHADER if double_sided else SHADER
+	if lit:
+		m.shader = LIT_BB_SHADER if double_sided else LIT_SHADER
+	else:
+		m.shader = BB_SHADER if double_sided else SHADER
 	m.set_shader_parameter("use_texture", use_texture)
 	m.set_shader_parameter("albedo_tex", _texture_for(kind))
 	m.set_shader_parameter("texture_strength", strength)
@@ -137,12 +143,15 @@ static func _texture_for(kind: String) -> Texture2D:
 ## Материал с внешней текстурой (Blockbench/glTF-атлас), той же toon-формулой.
 ## emissive > 0 — текстура светится сама (угли, кристалл, руны).
 ## double_sided — для незамкнутых мешей Blockbench, чтобы не было дырок.
-static func textured(tex: Texture2D, tint := Color.WHITE, strength := 1.0, vertex_color := false, emissive := 0.0, double_sided := true, alpha_cut := 0.0) -> ShaderMaterial:
-	var key := "tex:%d|%s|%.2f|%s|%.2f|%s|%.2f" % [tex.get_instance_id(), tint.to_html(), strength, str(vertex_color), emissive, str(double_sided), alpha_cut]
+static func textured(tex: Texture2D, tint := Color.WHITE, strength := 1.0, vertex_color := false, emissive := 0.0, double_sided := true, alpha_cut := 0.0, lit := false) -> ShaderMaterial:
+	var key := "tex:%d|%s|%.2f|%s|%.2f|%s|%.2f|%s" % [tex.get_instance_id(), tint.to_html(), strength, str(vertex_color), emissive, str(double_sided), alpha_cut, str(lit)]
 	if _cache.has(key):
 		return _cache[key]
 	var m := ShaderMaterial.new()
-	m.shader = BB_SHADER if (double_sided or alpha_cut > 0.0) else SHADER
+	if lit:
+		m.shader = LIT_BB_SHADER if (double_sided or alpha_cut > 0.0) else LIT_SHADER
+	else:
+		m.shader = BB_SHADER if (double_sided or alpha_cut > 0.0) else SHADER
 	m.set_shader_parameter("use_texture", true)
 	m.set_shader_parameter("albedo_tex", tex)
 	m.set_shader_parameter("texture_strength", strength)
