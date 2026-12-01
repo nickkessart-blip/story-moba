@@ -12,4 +12,4 @@ signal item_equipped(item: ItemDef)
 signal encounter_finished
 signal hero_leveled(hero: Node, level: int)
 signal boss_engaged(boss_name: String)
-signal artifact_charge(value: int, target: int)
+signal artifact_charge(value: int, target: int, label: String)

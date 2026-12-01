@@ -106,8 +106,8 @@ func _ready() -> void:
 
 	_artifact_label = _make_label(root, Vector2(700, 62), Vector2(300, 20), 14)
 	UiStyle.apply_label(_artifact_label, "gold")
-	_artifact_label.visible = Game.selected_mission_id == "catacombs"
-	_artifact_label.text = "Артефакт 0/100"
+	_artifact_label.visible = Game.selected_mission_id in ["catacombs", "sunken_cave", "ash_village"]
+	_artifact_label.text = "%s 0/100" % _charge_word()
 	EventBus.artifact_charge.connect(_on_artifact_charge)
 
 	_rescue_label = _make_label(root, Vector2(700, 84), Vector2(300, 20), 14)
@@ -508,14 +508,24 @@ func _on_hint(text: String) -> void:
 	_hint.text = text
 
 
-func _on_artifact_charge(value: int, target: int) -> void:
+func _on_artifact_charge(value: int, target: int, label: String) -> void:
 	if _artifact_label == null:
 		return
-	_artifact_label.visible = Game.selected_mission_id == "catacombs"
+	_artifact_label.visible = Game.selected_mission_id in ["catacombs", "sunken_cave", "ash_village"]
 	if value >= target:
-		_artifact_label.text = "Артефакт заряжен — тайник открыт"
+		_artifact_label.text = "%s заряжен — тайник открыт" % label
 	else:
-		_artifact_label.text = "Артефакт %d/%d" % [value, target]
+		_artifact_label.text = "%s %d/%d" % [label, value, target]
+
+
+func _charge_word() -> String:
+	match Game.selected_mission_id:
+		"sunken_cave":
+			return "Души"
+		"ash_village":
+			return "Пепел"
+		_:
+			return "Артефакт"
 
 
 ## Спасение жителей в деревне: постоянная строка, обновляется RescueQuest.

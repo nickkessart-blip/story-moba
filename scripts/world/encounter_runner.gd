@@ -20,21 +20,43 @@ var _artifact_target := 100
 var _artifact_active := false
 var _artifact_cache_spawned := false
 var _artifact_cache: LootChest
+var _artifact_label := "Артефакт"
+var _artifact_cache_pos := Vector3(-5.6, 0.075, 3.2)
 
 
 func _ready() -> void:
 	_next_encounter_id += 1
 	_encounter_id = _next_encounter_id
 	_qa_auto = OS.get_environment("QA_AUTO") == "1"
-	_artifact_active = encounter != null and encounter.mission_id == "catacombs"
+	_configure_artifact()
 	if _artifact_active:
-		EventBus.artifact_charge.emit(0, _artifact_target)
+		EventBus.artifact_charge.emit(0, _artifact_target, _artifact_label)
+
+
+## Второстепенная цель есть у трёх подземелий/локаций, но называется по-своему.
+func _configure_artifact() -> void:
+	_artifact_active = false
+	_artifact_label = "Артефакт"
+	_artifact_cache_pos = Vector3(-5.6, 0.075, 3.2)
+	if encounter == null:
+		return
+	match String(encounter.mission_id):
+		"catacombs":
+			_artifact_active = true
+		"sunken_cave":
+			_artifact_active = true
+			_artifact_label = "Души"
+			_artifact_cache_pos = Vector3(5.4, 0.09, 3.0)
+		"ash_village":
+			_artifact_active = true
+			_artifact_label = "Пепел"
+			_artifact_cache_pos = Vector3(-2.4, 0.075, 2.6)
 
 
 func start(from_stage := 0) -> void:
 	if encounter == null:
 		return
-	_artifact_active = encounter.mission_id == "catacombs"
+	_configure_artifact()
 	if Game.net_mode == "client":
 		return
 	await get_tree().create_timer(1.0).timeout
@@ -197,10 +219,12 @@ func _on_died(u: Unit) -> void:
 					gain = 25
 				"keeper":
 					gain = 40
+				"ghost":
+					gain = 12
 				_:
 					gain = 10
 		_artifact = mini(_artifact + gain, _artifact_target)
-		EventBus.artifact_charge.emit(_artifact, _artifact_target)
+		EventBus.artifact_charge.emit(_artifact, _artifact_target, _artifact_label)
 		if _artifact >= _artifact_target and not _artifact_cache_spawned:
 			_spawn_artifact_cache()
 	if _remaining <= 0:
@@ -215,11 +239,11 @@ func _spawn_artifact_cache() -> void:
 	_artifact_cache.name = "ArtifactCache"
 	_artifact_cache.unlocked = true
 	add_child(_artifact_cache)
-	_artifact_cache.position = Vector3(-5.6, 0.075, 3.2)
+	_artifact_cache.position = _artifact_cache_pos
 	_artifact_cache._unlock()
 	var hud := get_tree().get_first_node_in_group("hud")
 	if hud != null and hud.has_method("toast"):
-		hud.toast("Артефакт заряжен: тайник открыт", 5.0)
+		hud.toast("%s заряжен: тайник открыт" % _artifact_label, 5.0)
 
 
 ## Финал осады: башни становятся уязвимыми и этап держится, пока жива

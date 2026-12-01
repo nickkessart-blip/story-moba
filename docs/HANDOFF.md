@@ -72,6 +72,8 @@ Fantasy Town; цель «спасти 3 жителей» (`RescueQuest`) даё�
 полос. Если правишь импорт текстур — не выключай мипмапы обратно.
 Жители (01.12.2026): `NpcAvatar` на Quaternius-крестьянах + UAL1 Idle вместо
 трёх одинаковых keeper'ов; конфиги `villager_m/f` в `HeroAvatar.CONFIGS`.
+Заряд-цель есть в трёх локациях: «Артефакт» (катакомбы), «Души» (пещера),
+«Пепел» (деревня); на 100 — свой тайник, в HUD своё название.
 Если чат сжался — сначала прочитать `docs/CONTENT_SPRINT.md`, `docs/HANDOFF.md`,
 `docs/PRIME_WORLD_DEEP.md`, затем `git status`/`git log`.
 
