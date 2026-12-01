@@ -268,6 +268,12 @@ static var _envs: Dictionary = {}
 
 # --- ПРОФИЛИ -----------------------------------------------------------------
 
+static func _lit_profile(profile: String) -> bool:
+	# Lit-земля/дороги только на улице: в подземельях свет дают факелы,
+	# а ambient-шейдер без теней просто вымывает темноту.
+	return profile in ["arena", "camp", "ruins", "village"]
+
+
 static func _profile(id: String) -> Dictionary:
 	return PROFILES.get(id, PROFILES["arena"])
 
@@ -474,7 +480,7 @@ static func ground_material(profile: String) -> ShaderMaterial:
 	var g: Color = p["ground_ramp"][2]
 	var tint := Color(g.r * 1.40, g.g * 1.38, g.b * 1.32)
 	# UV-тайлинг вручную: PlaneMesh имеет UV 0..1, tex_scale в UV-режиме не работает.
-	return _cel(key, "stone", tint, 0.32, 0.08, profile, true, false, 3.0, 0.10, Vector2(6.0, 4.0), true)
+	return _cel(key, "stone", tint, 0.32, 0.08, profile, true, false, 3.0, 0.10, Vector2(6.0, 4.0), _lit_profile(profile))
 
 
 ## Стены: triplanar, крупные плиты (tile ≈ 8 м, плита ≈ 1 м).
@@ -507,7 +513,7 @@ static func road_material(profile: String) -> ShaderMaterial:
 	var p := _profile(profile)
 	var w: Color = p["wall_ramp"][2]
 	var tint := Color(w.r * 1.55, w.g * 1.58, w.b * 1.55)
-	return _cel(key, "stone", tint, 0.30, 0.18, profile, true, false, 3.0, 0.10, Vector2(1.0, 3.0), true)
+	return _cel(key, "stone", tint, 0.30, 0.18, profile, true, false, 3.0, 0.10, Vector2(1.0, 3.0), _lit_profile(profile))
 
 
 ## Светлая мощёная площадка: читается как камень, а не как тёмный бугор.
@@ -518,7 +524,7 @@ static func plaza_material(profile: String) -> ShaderMaterial:
 	var p := _profile(profile)
 	var q: Color = p["plaza_ramp"][3]
 	var tint := Color(q.r * 1.20, q.g * 1.20, q.b * 1.16)
-	return _cel(key, "stone", tint, 0.40, 0.16, profile, true, false, 3.0, 0.14, Vector2(3.0, 3.0), true)
+	return _cel(key, "stone", tint, 0.40, 0.16, profile, true, false, 3.0, 0.14, Vector2(3.0, 3.0), _lit_profile(profile))
 
 
 static func wood_material(profile := "arena") -> ShaderMaterial:
