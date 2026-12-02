@@ -70,7 +70,7 @@ func refresh() -> void:
 			_image.fill_rect(Rect2i(px - r, py - r, 2 * r + 1, 2 * r + 1), _team_color(u.team, true))
 	# Пинг команды виден на миникарте 3 секунды, пока живёт PingMarker.
 	for n in get_tree().get_nodes_in_group("ping"):
-		if n is Node3D and is_instance_valid(n):
+		if n != null and is_instance_valid(n) and n is Node3D:
 			var pp := _map((n as Node3D).global_position)
 			var px := clampi(int(pp.x), PAD + 2, W - PAD - 3)
 			var py := clampi(int(pp.y), PAD + 2, H - PAD - 3)

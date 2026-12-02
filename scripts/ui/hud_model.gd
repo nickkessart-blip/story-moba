@@ -85,9 +85,15 @@ func info(unit_id: int) -> Dictionary:
 
 func unit_ref(unit_id: int) -> Unit:
 	var u = _refs.get(unit_id)
-	if u is Unit and is_instance_valid(u):
-		return u as Unit
-	return null
+	if u == null:
+		return null
+	# Сначала is_instance_valid: `u is Unit` на освобождённом объекте даёт ошибку.
+	if not is_instance_valid(u):
+		_refs.erase(unit_id)
+		return null
+	if not u is Unit:
+		return null
+	return u as Unit
 
 
 func tracked_count() -> int:
@@ -167,14 +173,14 @@ func _same(a: Dictionary, b: Dictionary) -> bool:
 
 
 func _on_unit_damaged(unit: Node, _amount: float, _source: Node) -> void:
-	if unit is Unit and is_instance_valid(unit):
+	if unit != null and is_instance_valid(unit) and unit is Unit:
 		var u := unit as Unit
 		_refs[u.net_id] = u
 		_refresh(u)
 
 
 func _on_hero_leveled(hero: Node, _level: int) -> void:
-	if hero is Unit and is_instance_valid(hero):
+	if hero != null and is_instance_valid(hero) and hero is Unit:
 		_refresh(hero as Unit)
 
 

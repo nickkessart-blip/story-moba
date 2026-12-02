@@ -6,14 +6,6 @@ extends CanvasLayer
 
 var player: Hero
 
-## Клавиши-капсы Kenney (CC0) для панели способностей.
-const KEYCAPS := {
-	"Q": preload("res://assets/ui/prompts/key_q.png"),
-	"W": preload("res://assets/ui/prompts/key_w.png"),
-	"E": preload("res://assets/ui/prompts/key_e.png"),
-	"R": preload("res://assets/ui/prompts/key_r.png"),
-}
-
 var _hp: ProgressBar
 var _mana: ProgressBar
 var _hp_text: Label
@@ -26,7 +18,10 @@ var _interact: Label
 var _level: Label
 var _skill: Label
 var _xp: ProgressBar
+var _hero_name: Label
+var _portrait: TextureRect
 var _slots: Array[Label] = []
+var _slot_names: Array[Label] = []
 var _slot_fills: Array[ColorRect] = []
 var _slot_panels: Array[Panel] = []
 var _ability_tip: PanelContainer
@@ -99,78 +94,110 @@ func _ready() -> void:
 	root.add_child(_danger)
 	_danger.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	# Панели-подложки.
-	_panel(root, Vector2(10, 8), Vector2(405, 118), Color(0.015, 0.025, 0.038, 0.52))
-	_panel(root, Vector2(552, 6), Vector2(176, 52), Color(0.015, 0.025, 0.038, 0.58))
-	_panel(root, Vector2(14, 526), Vector2(334, 166), Color(0.015, 0.025, 0.038, 0.58))
-	_panel(root, Vector2(456, 624), Vector2(280, 80), Color(0.015, 0.025, 0.038, 0.52), "hud")
+	# Панели A+B: графитовая база, золото, крупные карточки.
+	_panel(root, Vector2(18, 14), Vector2(372, 150), Color(0.015, 0.025, 0.038, 0.52), "card")
+	_panel(root, Vector2(402, 14), Vector2(476, 64), Color(0.015, 0.025, 0.038, 0.58), "card")
+	_panel(root, Vector2(966, 14), Vector2(296, 100), Color(0.015, 0.025, 0.038, 0.58), "card")
 
-	_objective = _make_label(root, Vector2(16, 40), Vector2(392, 26), 17)
+	var portrait_frame := Panel.new()
+	portrait_frame.position = Vector2(30, 30)
+	portrait_frame.size = Vector2(92, 112)
+	portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_frame.add_theme_stylebox_override("panel", UiStyle.slot_tint(UiStyle.GOLD))
+	root.add_child(portrait_frame)
+
+	_portrait = TextureRect.new()
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hero_id := Game.selected_hero_id
+	if player != null and player.hero_def != null:
+		hero_id = String(player.hero_def.id)
+	var portrait_path := "res://assets/ui/portraits/%s.svg" % hero_id
+	if ResourceLoader.exists(portrait_path):
+		_portrait.texture = load(portrait_path)
+	portrait_frame.add_child(_portrait)
+	_portrait.position = Vector2(8, 8)
+	_portrait.size = Vector2(76, 96)
+
+	_hero_name = _make_label(root, Vector2(136, 22), Vector2(236, 28), 22)
+	UiStyle.apply_label(_hero_name, "gold")
+	_hero_name.text = "ГЕРОЙ"
+
+	_objective = _make_label(root, Vector2(416, 35), Vector2(340, 28), 17)
 	UiStyle.apply_label(_objective, "gold")
 	_objective.text = ""
 
-	_mission = _make_label(root, Vector2(16, 15), Vector2(392, 20), 13)
+	_mission = _make_label(root, Vector2(416, 18), Vector2(340, 18), 11)
 	UiStyle.apply_label(_mission, "muted")
 	_mission.text = Catalog.mission_title(Game.selected_mission_id).to_upper()
 
-	_hint = _make_label(root, Vector2(16, 68), Vector2(392, 38), 14)
+	_hint = _make_label(root, Vector2(404, 84), Vector2(470, 34), 13)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiStyle.apply_label(_hint, "cool")
 	_hint.text = ""
 
-	_modifier = _make_label(root, Vector2(16, 106), Vector2(392, 18), 13)
+	_modifier = _make_label(root, Vector2(404, 120), Vector2(470, 18), 12)
 	UiStyle.apply_label(_modifier, "gold")
 	_modifier.visible = false
 
-	_artifact_label = _make_label(root, Vector2(700, 62), Vector2(300, 20), 14)
+	_artifact_label = _make_label(root, Vector2(976, 120), Vector2(276, 18), 12)
 	UiStyle.apply_label(_artifact_label, "gold")
 	_artifact_label.visible = Game.selected_mission_id in ["catacombs", "sunken_cave", "ash_village"]
 	_artifact_label.text = "%s 0/100" % _charge_word()
 	EventBus.artifact_charge.connect(_on_artifact_charge)
 
-	_rescue_label = _make_label(root, Vector2(700, 84), Vector2(300, 20), 14)
+	_rescue_label = _make_label(root, Vector2(976, 140), Vector2(276, 18), 12)
 	UiStyle.apply_label(_rescue_label, "gold")
 	_rescue_label.visible = false
 
-	_level = _make_label(root, Vector2(24, 540), Vector2(300, 22), 16)
-	UiStyle.apply_label(_level, "gold")
-	_skill = _make_label(root, Vector2(214, 540), Vector2(130, 22), 14)
-	UiStyle.apply_label(_skill, "cool")
+	_level = _make_label(root, Vector2(136, 48), Vector2(230, 18), 12)
+	UiStyle.apply_label(_level, "cool")
+	_skill = _make_label(root, Vector2(300, 48), Vector2(78, 18), 11)
+	UiStyle.apply_label(_skill, "gold")
 
-	_hp_text = _make_label(root, Vector2(24, 566), Vector2(320, 22), 16)
-	_hp = _make_bar(root, Vector2(24, 590), Vector2(300, 20), UiStyle.HP)
-	_mana_text = _make_label(root, Vector2(24, 616), Vector2(320, 22), 15)
+	_hp_text = _make_label(root, Vector2(136, 66), Vector2(230, 18), 13)
+	UiStyle.apply_label(_hp_text, "body")
+	_hp = _make_bar(root, Vector2(136, 84), Vector2(226, 15), UiStyle.HP)
+	_mana_text = _make_label(root, Vector2(136, 102), Vector2(230, 16), 12)
 	UiStyle.apply_label(_mana_text, "cyan")
-	_mana = _make_bar(root, Vector2(24, 640), Vector2(300, 16), UiStyle.MANA)
-	_xp = _make_bar(root, Vector2(24, 666), Vector2(300, 7), UiStyle.XP)
+	_mana = _make_bar(root, Vector2(136, 120), Vector2(226, 11), UiStyle.MANA)
+	_xp = _make_bar(root, Vector2(136, 134), Vector2(226, 5), UiStyle.XP)
 
-	_time = _make_label(root, Vector2(560, 10), Vector2(160, 28), 22)
-	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_time = _make_label(root, Vector2(772, 16), Vector2(94, 32), 24)
+	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	UiStyle.apply_label(_time, "title")
 	_time.text = "00:00"
-	var time_caption := _make_label(root, Vector2(560, 37), Vector2(160, 14), 11)
+	var time_caption := _make_label(root, Vector2(772, 48), Vector2(94, 12), 9)
 	time_caption.text = "ВРЕМЯ"
-	time_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	time_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	UiStyle.apply_label(time_caption, "muted")
 
 	var keys := ["Q", "W", "E", "R"]
 	for i in 4:
 		var panel := Panel.new()
-		panel.position = Vector2(470 + i * 64, 640)
-		panel.size = Vector2(56, 56)
+		panel.position = Vector2(420 + i * 110, 584)
+		panel.size = Vector2(100, 120)
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var able_color := Color(0.55, 0.7, 0.9)
 		if player != null and i < player.abilities.size():
 			able_color = player.abilities[i].def.color
-		panel.add_theme_stylebox_override("panel", UiStyle.slot())
+		panel.add_theme_stylebox_override("panel", UiStyle.slot_tint(able_color))
 		root.add_child(panel)
 		_slot_panels.append(panel)
+
+		var strip := ColorRect.new()
+		strip.color = Color(able_color.r, able_color.g, able_color.b, 0.95)
+		strip.position = Vector2(0, 0)
+		strip.size = Vector2(100, 3)
+		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(strip)
 
 		# Вертикальная заливка кулдауна: растёт сверху вниз.
 		var fill := ColorRect.new()
 		fill.color = Color(0.01, 0.015, 0.025, 0.72)
-		fill.position = Vector2(5, 5)
-		fill.size = Vector2(46, 0)
+		fill.position = Vector2(3, 3)
+		fill.size = Vector2(94, 0)
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fill.visible = false
 		panel.add_child(fill)
@@ -178,23 +205,15 @@ func _ready() -> void:
 
 		var key_label := Label.new()
 		key_label.text = keys[i]
-		key_label.position = Vector2(4, 2)
+		key_label.position = Vector2(8, 6)
+		key_label.size = Vector2(16, 16)
 		key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		key_label.add_theme_font_size_override("font_size", 11)
-		UiStyle.apply_label(key_label, "muted")
+		key_label.add_theme_font_size_override("font_size", 13)
+		key_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+		key_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		key_label.add_theme_constant_override("shadow_offset_x", 1)
+		key_label.add_theme_constant_override("shadow_offset_y", 1)
 		panel.add_child(key_label)
-
-		var keycap := TextureRect.new()
-		keycap.texture = KEYCAPS.get(keys[i], null)
-		keycap.position = Vector2(2, 2)
-		keycap.size = Vector2(15, 15)
-		keycap.modulate = Color(0.82, 0.86, 0.92)
-		keycap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		keycap.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		keycap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		panel.add_child(keycap)
-		if keycap.texture != null:
-			key_label.visible = false
 
 		var icon := TextureRect.new()
 		if player != null and i < player.abilities.size():
@@ -204,30 +223,45 @@ func _ready() -> void:
 				icon_hero = String(player.hero_def.id)
 			icon.texture = AbilityIcons.for_ability(icon_hero, i, ability.def.cast_type)
 			icon.modulate = ability.def.color
-		icon.position = Vector2(10, 8)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_SCALE
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.visible = icon.texture != null
 		icon.z_index = 5
 		panel.add_child(icon)
-		icon.size = Vector2(36, 36)
+		icon.position = Vector2(18, 24)
+		icon.size = Vector2(64, 52)
+		icon.custom_minimum_size = Vector2(64, 52)
 
 		var symbol := Label.new()
 		symbol.text = _glyph(i)
-		symbol.position = Vector2(8, 12)
-		symbol.size = Vector2(40, 30)
+		symbol.position = Vector2(18, 26)
+		symbol.size = Vector2(64, 48)
 		symbol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		symbol.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		symbol.add_theme_font_size_override("font_size", 22)
+		symbol.add_theme_font_size_override("font_size", 26)
 		UiStyle.apply_label(symbol, "body")
 		symbol.add_theme_color_override("font_color", able_color)
 		symbol.visible = icon.texture == null
 		panel.add_child(symbol)
 
+		var name_label := Label.new()
+		name_label.position = Vector2(4, 81)
+		name_label.size = Vector2(92, 13)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.clip_text = true
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_label.add_theme_font_size_override("font_size", 10)
+		if player != null and i < player.abilities.size():
+			name_label.text = player.abilities[i].def.display_name
+		UiStyle.apply_label(name_label, "body")
+		panel.add_child(name_label)
+		_slot_names.append(name_label)
+
 		var cd_label := Label.new()
-		cd_label.position = Vector2(0, 38)
-		cd_label.size = Vector2(56, 16)
+		cd_label.position = Vector2(0, 96)
+		cd_label.size = Vector2(100, 18)
 		cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cd_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cd_label.add_theme_font_size_override("font_size", 12)
@@ -240,8 +274,8 @@ func _ready() -> void:
 
 		var ready_line := ColorRect.new()
 		ready_line.color = Color(able_color.r, able_color.g, able_color.b, 0.95)
-		ready_line.position = Vector2(2, 53)
-		ready_line.size = Vector2(52, 2)
+		ready_line.position = Vector2(4, 116)
+		ready_line.size = Vector2(92, 2)
 		ready_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ready_line.visible = false
 		panel.add_child(ready_line)
@@ -258,12 +292,12 @@ func _ready() -> void:
 	_result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_result.visible = false
 
-	_toast = _make_label(root, Vector2(340, 132), Vector2(600, 26), 16)
+	_toast = _make_label(root, Vector2(340, 152), Vector2(600, 26), 16)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiStyle.apply_label(_toast, "gold")
 	_toast.visible = false
 
-	_interact = _make_label(root, Vector2(340, 596), Vector2(600, 28), 17)
+	_interact = _make_label(root, Vector2(340, 536), Vector2(600, 28), 17)
 	_interact.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiStyle.apply_label(_interact, "gold")
 	_interact.visible = false
@@ -272,15 +306,14 @@ func _ready() -> void:
 	_best_before = Progress.best_time(Game.selected_mission_id)
 
 	_minimap_frame = Panel.new()
-	_minimap_frame.position = Vector2(1098, 14)
-	_minimap_frame.size = Vector2(168, 114)
+	_minimap_frame.position = Vector2(1088, 558)
+	_minimap_frame.size = Vector2(172, 122)
 	_minimap_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiStyle.apply_panel(_minimap_frame, "minimap")
 	root.add_child(_minimap_frame)
 
 	_minimap = Minimap.new()
-	_minimap.position = Vector2(1100, 16)
-	_minimap.size = Vector2(164, 110)
+	_minimap.position = Vector2(1092, 564)
 	_minimap.local_hero = player
 	root.add_child(_minimap)
 
@@ -435,14 +468,14 @@ func _ability_hint(d: AbilityDef) -> String:
 func _build_consumables(root: Control) -> void:
 	for i in InventoryStore.CONSUMABLE_SLOTS:
 		var panel := Panel.new()
-		panel.position = Vector2(742 + i * 56, 640)
-		panel.size = Vector2(50, 50)
+		panel.position = Vector2(22 + i * 54, 648)
+		panel.size = Vector2(48, 48)
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_theme_stylebox_override("panel", UiStyle.slot())
 		root.add_child(panel)
 		_consumable_panels.append(panel)
 		var icon := TextureRect.new()
-		icon.position = Vector2(7, 7)
+		icon.position = Vector2(6, 6)
 		icon.size = Vector2(36, 36)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -492,14 +525,14 @@ func _refresh_consumables() -> void:
 
 func _build_quest_tracker(root: Control) -> void:
 	_quest_panel = Panel.new()
-	_quest_panel.position = Vector2(982, 138)
-	_quest_panel.size = Vector2(286, 76)
+	_quest_panel.position = Vector2(966, 14)
+	_quest_panel.size = Vector2(296, 100)
 	_quest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiStyle.apply_panel(_quest_panel, "card")
 	root.add_child(_quest_panel)
-	_quest_title = _make_label(_quest_panel, Vector2(10, 7), Vector2(266, 20), 14)
+	_quest_title = _make_label(_quest_panel, Vector2(12, 8), Vector2(272, 20), 14)
 	UiStyle.apply_label(_quest_title, "gold")
-	_quest_body = _make_label(_quest_panel, Vector2(10, 27), Vector2(266, 42), 12)
+	_quest_body = _make_label(_quest_panel, Vector2(12, 30), Vector2(272, 60), 12)
 	UiStyle.apply_label(_quest_body, "cool")
 	_quest_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Quests.changed.connect(_refresh_quest_tracker)
@@ -523,23 +556,23 @@ func _refresh_quest_tracker() -> void:
 
 func _build_boss_bar(root: Control) -> void:
 	_boss_root = Control.new()
-	_boss_root.position = Vector2(0, 60)
+	_boss_root.position = Vector2(0, 86)
 	_boss_root.size = Vector2(1280, 60)
 	_boss_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_root.visible = false
 	root.add_child(_boss_root)
 
 	var panel := Panel.new()
-	panel.position = Vector2(425, 0)
-	panel.size = Vector2(430, 52)
+	panel.position = Vector2(360, 0)
+	panel.size = Vector2(560, 50)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiStyle.apply_panel(panel, "plaque_boss")
 	_boss_root.add_child(panel)
 
 	_boss_name = Label.new()
 	_boss_name.text = "БОСС"
-	_boss_name.position = Vector2(10, 6)
-	_boss_name.size = Vector2(410, 18)
+	_boss_name.position = Vector2(10, 5)
+	_boss_name.size = Vector2(540, 18)
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_name.add_theme_font_size_override("font_size", 14)
@@ -547,8 +580,8 @@ func _build_boss_bar(root: Control) -> void:
 	panel.add_child(_boss_name)
 
 	_boss_bar = ProgressBar.new()
-	_boss_bar.position = Vector2(12, 27)
-	_boss_bar.size = Vector2(406, 15)
+	_boss_bar.position = Vector2(12, 26)
+	_boss_bar.size = Vector2(536, 15)
 	_boss_bar.show_percentage = false
 	_boss_bar.max_value = 1.0
 	_boss_bar.step = 0.001
@@ -599,10 +632,12 @@ func _process(delta: float) -> void:
 	if player.hero_def:
 		hero_name = player.hero_def.display_name
 	snap = _player_snapshot()
-	_hp_text.text = "%s   %d / %d" % [hero_name, int(float(snap.get("hp", player.hp))), int(float(snap.get("max_hp", player.max_hp)))]
-	_mana_text.text = "MANA   %d / %d" % [int(float(snap.get("mana", player.mana))), int(float(snap.get("max_mana", player.max_mana)))]
-	_level.text = "LVL %d   XP %d / %d" % [player.level, int(player.xp), int(player.xp_to_next)]
+	_hero_name.text = hero_name.to_upper()
+	_hp_text.text = "HP   %d / %d" % [int(float(snap.get("hp", player.hp))), int(float(snap.get("max_hp", player.max_hp)))]
+	_mana_text.text = "МАНА   %d / %d" % [int(float(snap.get("mana", player.mana))), int(float(snap.get("max_mana", player.max_mana)))]
+	_level.text = "ур. %d · XP %d / %d" % [player.level, int(player.xp), int(player.xp_to_next)]
 	_skill.text = "Очки: %d" % player.skill_points
+	_skill.add_theme_color_override("font_color", UiStyle.GOLD if player.skill_points > 0 else UiStyle.MUTED)
 	_xp.value = maxf(player.xp / maxf(player.xp_to_next, 1.0), 0.02)
 
 	var t := int(Game.match_time)
@@ -666,8 +701,8 @@ func _update_slot_fills() -> void:
 		elif ab.cooldown_left > 0.01:
 			ratio = clampf(ab.cooldown_left / maxf(ab.def.cooldown, 0.01), 0.0, 1.0)
 		fill.visible = ratio > 0.015
-		fill.position.y = 5.0
-		fill.size.y = 46.0 * ratio
+		fill.position.y = 3.0
+		fill.size.y = 114.0 * ratio
 		if i < _slot_ready.size():
 			_slot_ready[i].visible = ratio <= 0.015 and player.level >= ab.def.unlock_level
 

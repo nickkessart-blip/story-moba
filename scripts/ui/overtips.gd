@@ -133,7 +133,7 @@ func _refresh_bars() -> void:
 	if player != null and is_instance_valid(player):
 		_local_team = player.team
 		var target = player.target
-		if target is Unit and is_instance_valid(target):
+		if target != null and is_instance_valid(target) and target is Unit:
 			selected = target as Unit
 
 	var candidates: Array = []

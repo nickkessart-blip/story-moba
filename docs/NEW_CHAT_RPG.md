@@ -11,9 +11,10 @@ docs/PRIME_WORLD_DEEP.md, CHANGELOG.md. Затем git status, git log --oneline
 HUD-овертипы, 3D-лут, инвентарь с сеткой/сундуком/вендором, журнал квестов,
 постоянная прогрессия героя (уровень/XP/очки/таланты 3×3), экран персонажа (C),
 редкости/аффиксы, вендор-NPC и сундук в мире, маркеры квестов на карте и waypoint.
-Presentation pass: render 1.0, свет, каст-анимации, пролог. UI выбрано: A+элементы B
-(`docs/UI_DIRECTION.md`, `ui_mockup_mix.png`); киты 6 героев — проект в
-`docs/HERO_KITS.md`, ждёт утверждения перед кодом.
+Presentation pass: render 1.0, свет, каст-анимации, пролог. HUD пересобран по
+A+B (`docs/UI_DIRECTION.md`, `hud_v2.png`); остальные экраны ещё старые.
+Киты v2 по оммажам — `docs/HERO_KITS.md`: пассивка + 3 навыка + ульта,
+3×3 HotS-таланта; ждёт утверждения перед кодом.
 Godot 4.7.2, GDScript, GL Compatibility, GT 620M, 1280×720.
 Релиз: 1.0, portable + installer. Контент: 6 героев/13 миссий полировать,
 к 1.0 добавить 2 героя и 2 биома. Лут личный у каждого.
@@ -96,7 +97,7 @@ $G='C:\Users\user\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 
 Последний прогон: inventory/quest/progression/itemization/map/waypoint/qa/juice
 PASS; alpha 13/13; coop PASS (+ живой тест дропа). Presentation pass: 40 юнитов
-40→1.0 = 34.1 fps, intro/каст-позы собраны; UI-мокапы A/B/C — ждут выбора.
+1.0 = 34.1 fps; HUD A+B собран; киты v2 по оммажам — проект, ждёт утверждения.
 Перед релизом обязательно повторить вручную.
 
 ## Следующие задачи по приоритету
