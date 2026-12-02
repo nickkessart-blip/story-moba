@@ -11,8 +11,9 @@ docs/PRIME_WORLD_DEEP.md, CHANGELOG.md. Затем git status, git log --oneline
 HUD-овертипы, 3D-лут, инвентарь с сеткой/сундуком/вендором, журнал квестов,
 постоянная прогрессия героя (уровень/XP/очки/таланты 3×3), экран персонажа (C),
 редкости/аффиксы, вендор-NPC и сундук в мире, маркеры квестов на карте и waypoint.
-Идёт presentation pass: render 1.0, свет, каст-анимации, пролог; UI-мокапы A/B/C
-ждут выбора, после него — редизайн UI и классические MOBA-киты.
+Presentation pass: render 1.0, свет, каст-анимации, пролог. UI выбрано: A+элементы B
+(`docs/UI_DIRECTION.md`, `ui_mockup_mix.png`); киты 6 героев — проект в
+`docs/HERO_KITS.md`, ждёт утверждения перед кодом.
 Godot 4.7.2, GDScript, GL Compatibility, GT 620M, 1280×720.
 Релиз: 1.0, portable + installer. Контент: 6 героев/13 миссий полировать,
 к 1.0 добавить 2 героя и 2 биома. Лут личный у каждого.
@@ -66,7 +67,9 @@ portable+installer, версия, RU/EN, контроллер, achievements/clou
 - `scripts/ui/character_ui.gd` — экран персонажа C (статы/экипировка/таланты).
 - `scripts/core/inventory_store.gd` — аффиксы, эффективные статы, лавка.
 - `scenes/intro.tscn`, `scripts/ui/intro_cinematic.gd` — пролог новой игры.
-- `tests/ui_mockup.tscn` — UI-мокапы A/B/C (`MOCKUP=dark|wayfinder|moba`).
+- `tests/ui_mockup.tscn` — UI-мокапы (`MOCKUP=dark|wayfinder|moba|mix`).
+- `docs/UI_DIRECTION.md` — выбранное направление A+B и порядок экранов.
+- `docs/HERO_KITS.md` — таблица ролей и способностей 6 героев (проект).
 - `tests/inventory_check.tscn`, `tests/quest_check.tscn`,
   `tests/progression_check.tscn`, `tests/itemization_check.tscn`,
   `tests/quest_waypoint_check.tscn`.

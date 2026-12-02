@@ -74,8 +74,11 @@
 - Проверки после прохода: `qa_abilities`, `inventory`, `quest`, `progression`,
   `itemization`, `juice` PASS; `alpha-check` 13/13; `coop-check 10` PASS.
 
-**Ждёт решения:** направление UI (A/B/C) и редизайн классических MOBA-китов.
-До этого не трогать PvE-цели.
+**UI выбрано:** A + элементы B — графитовая база, золото, крупные карточки
+способностей/квестов с цветной полосой. Спека — `docs/UI_DIRECTION.md`,
+мокап — `docs/screenshots/ui_mockup_mix.png`. Для героев зафиксированы роли
+и таблица китов — `docs/HERO_KITS.md`; **это проект, код ещё не менялся**.
+До утверждения таблицы не трогать PvE-цели.
 
 ## 02.12.2026 — маркеры квестов и waypoint в мире (P0)
 
@@ -287,7 +290,7 @@ $env:COOP_GEAR_TEST='1'; .\coop-check.ps1 20   # + проверка личног
 .\run.bat res://tests/progression_check.tscn  # профиль героя, таланты, экран C
 .\run.bat res://tests/itemization_check.tscn  # редкости, аффиксы, лавка, дроп
 .\run.bat res://tests/quest_waypoint_check.tscn  # маркеры квестов в лагере
-$env:MOCKUP='wayfinder'; .\run.bat res://tests/ui_mockup.tscn  # UI-мокап A/B/C
+$env:MOCKUP='mix'; .\run.bat res://tests/ui_mockup.tscn       # UI-мокап A+B
 $env:HERO='rin'; .\run.bat res://tests/cast_show.tscn          # поза каста
 ```
 

@@ -18,6 +18,8 @@ func _ready() -> void:
 			_wayfinder()
 		"moba":
 			_moba()
+		"mix":
+			_mix()
 		_:
 			_dark()
 	_caption()
@@ -49,7 +51,12 @@ func _background() -> void:
 
 
 func _caption() -> void:
-	var names := {"dark": "A · ТЁМНЫЙ МИНИМАЛИЗМ", "wayfinder": "B · WAYFINDER: КАРТОЧКИ И ЦВЕТ", "moba": "C · ПЛОТНЫЙ MOBA-HUD"}
+	var names := {
+		"dark": "A · ТЁМНЫЙ МИНИМАЛИЗМ",
+		"wayfinder": "B · WAYFINDER: КАРТОЧКИ И ЦВЕТ",
+		"moba": "C · ПЛОТНЫЙ MOBA-HUD",
+		"mix": "A+B · ТЁМНАЯ БАЗА + КАРТОЧКИ WAYFINDER",
+	}
 	_l(self, String(names.get(mode, mode)), Vector2(22, 690), Vector2(500, 22), 12,
 		Color(0.85, 0.82, 0.70, 0.85))
 
@@ -247,6 +254,75 @@ func _wayfinder() -> void:
 	_l(m, "КЭНТА", Vector2(52, 140), Vector2(76, 16), 10, teal, HORIZONTAL_ALIGNMENT_CENTER)
 
 	_l(self, "Угли: 7 240", Vector2(1040, 22), Vector2(210, 24), 15, gold, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+# --- A+B. dark base + Wayfinder cards ---------------------------------------
+
+func _mix() -> void:
+	var gold := Color(0.88, 0.72, 0.42)
+	var teal := Color(0.30, 0.80, 0.78)
+	var violet := Color(0.62, 0.48, 0.98)
+	var panel := Color(0.022, 0.031, 0.042, 0.94)
+	var edge := Color(0.34, 0.43, 0.50, 0.60)
+
+	# Герой: спокойная тёмная панель A.
+	var h := _p(Rect2(18, 18, 344, 138), panel, edge, 10)
+	_icon(h, "res://assets/ui/portraits/kenta.svg", Vector2(14, 14), Vector2(92, 112))
+	_l(h, "КЭНТА", Vector2(120, 14), Vector2(200, 26), 22, gold)
+	_l(h, "Школа Волка · ур. 7", Vector2(120, 40), Vector2(210, 18), 12, Color(0.64, 0.70, 0.74))
+	_bar(h, Vector2(120, 66), Vector2(208, 15), 0.78, Color(0.80, 0.29, 0.25))
+	_bar(h, Vector2(120, 86), Vector2(208, 11), 0.55, teal)
+	_l(h, "Кунай-метка · +9% урона", Vector2(120, 106), Vector2(214, 16), 10, Color(0.55, 0.62, 0.66))
+
+	# Цель этапа сверху.
+	var obj := _p(Rect2(392, 18, 470, 54), panel, edge, 8)
+	_l(obj, "ЭТАП 2 / 4 · ЭЛИТА", Vector2(14, 6), Vector2(220, 16), 10, Color(0.55, 0.62, 0.68))
+	_l(obj, "Убить вампира и его свиту", Vector2(14, 24), Vector2(320, 22), 16, Color(0.93, 0.91, 0.84))
+	_l(obj, "12:48", Vector2(380, 12), Vector2(76, 30), 24, gold, HORIZONTAL_ALIGNMENT_RIGHT)
+
+	# Квесты: карточки B, но в тёмной палитре A.
+	var qcols := [teal, gold, Color(0.52, 0.84, 0.50)]
+	var qtext := ["◆ Затонувшие катакомбы", "! Награда к сдаче", "+ Побочная цель"]
+	for i in 3:
+		var q := _p(Rect2(946, 18 + i * 82, 316, 70), panel, edge, 8)
+		var strip := ColorRect.new()
+		strip.position = Vector2(0, 0)
+		strip.size = Vector2(4, 70)
+		strip.color = qcols[i]
+		q.add_child(strip)
+		_l(q, qtext[i], Vector2(14, 8), Vector2(288, 18), 13, qcols[i])
+		_l(q, ["Убито нежити 12 / 20", "Главный квест главы", "Спасти трёх жителей"][i],
+			Vector2(14, 30), Vector2(288, 16), 11, Color(0.72, 0.78, 0.80))
+		if i == 0:
+			_bar(q, Vector2(14, 54), Vector2(284, 6), 0.6, teal)
+
+	# Карточки способностей B на тёмной базе A.
+	var keys := ["Q", "W", "E", "R"]
+	var titles := ["Метка", "Шаг", "Веер", "Танец"]
+	var cols := [gold, violet, teal, Color(0.92, 0.46, 0.34)]
+	for i in 4:
+		var p := _p(Rect2(402 + i * 116, 558, 108, 126), Color(0.025, 0.034, 0.046, 0.96), cols[i], 9, 2)
+		var top := ColorRect.new()
+		top.position = Vector2(0, 0)
+		top.size = Vector2(108, 3)
+		top.color = cols[i]
+		p.add_child(top)
+		_icon(p, "res://assets/ui/icons/kenta_%s.png" % ["q", "w", "e", "r"][i], Vector2(10, 10), Vector2(88, 66))
+		_l(p, titles[i], Vector2(6, 82), Vector2(96, 18), 12, Color(0.94, 0.94, 0.90), HORIZONTAL_ALIGNMENT_CENTER)
+		_l(p, keys[i], Vector2(6, 100), Vector2(96, 18), 14, cols[i], HORIZONTAL_ALIGNMENT_CENTER)
+		_l(p, "готово" if i < 3 else "6с", Vector2(6, 118), Vector2(96, 10), 8,
+			Color(0.65, 0.70, 0.72), HORIZONTAL_ALIGNMENT_CENTER)
+
+	# Миникарта-круг, но в графите.
+	var m := _p(Rect2(1080, 512, 180, 180), Color(0.020, 0.030, 0.040, 0.95), edge, 90, 2)
+	_node_dot(m, Vector2(58, 64), Color(0.90, 0.35, 0.30))
+	_node_dot(m, Vector2(112, 50), Color(0.90, 0.35, 0.30))
+	_node_dot(m, Vector2(126, 108), Color(0.55, 0.85, 0.52))
+	_node_dot(m, Vector2(76, 124), teal, 7.0)
+	_l(m, "КЭНТА", Vector2(52, 142), Vector2(76, 14), 9, teal, HORIZONTAL_ALIGNMENT_CENTER)
+
+	_l(self, "I — сумка · C — персонаж · M — карта", Vector2(22, 668), Vector2(420, 16), 10,
+		Color(0.46, 0.52, 0.56))
 
 
 # --- C. dense MOBA ----------------------------------------------------------
