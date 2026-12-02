@@ -12,18 +12,18 @@
 | **Атлас** (танк) | [Optimus Prime — Transformers One, ArtStation](https://www.artstation.com/artwork/RKgEGW), [классический силуэт](https://www.deviantart.com/emilythestorier/art/Optimus-Prime-Character-Sheet-834656206) | Массивный торс, широкие наплечники, «решётка» на груди, шлем с гребнями, светящиеся глаза, тяжёлые предплечья; синий + красный + золото. |
 | **Рин** (стрелок) | [Asuka Langley — Evangelion Wiki](https://evangelion.fandom.com/wiki/Asuka_Langley_Sohryu) | Красный облегающий костюм с панелями, оранжевые длинные волосы, стройный силуэт, высокий воротник; оружие — винтовка/пистолеты. |
 | **Кэнта** (убийца) | [Geralt of Rivia — броня и два меча](https://www.reddit.com/r/netflixwitcher/comments/c8dkdm/new_better_picture_of_geralts_armor_and_sword/) | Тёмная кожа/кольчуга, два меча за спиной, белые волосы, жёлтые «кошачьи» глаза, медальон; быстрый, точный. |
-| **Гром** (тяжёлый) | [Sakata Kintoki — TYPE-MOON Wiki](https://typemoon.fandom.com/wiki/Sakata_Kintoki) | Золотые пластины по чёрному, светлые волосы, широкие плечи, огромное оружие (топор/молот), «золотой» акцент. |
-| **Мира** (поддержка) | оригинал по сеттингу | Капюшон, слоистые одежды, посох с кристаллом, тёплое золото + бирюза, мягкий силуэт. |
-| **Тень** (убийца) | оригинал по сеттингу | Тёмный капюшон/маска, тонкий силуэт, двойные клинки, фиолетовые акценты. |
+| **Гром** (алхимик) | [Edward Elric — Fullmetal Alchemist Wiki](https://fma.fandom.com/wiki/Edward_Elric) | Красный плащ, чёрная кожа, автомейл-рука, алхимические круги, металлические лезвия из земли; быстрый боевой алхимик. |
+| **Мира** (контроль) | [Makima — Chainsaw Man Wiki](https://chainsaw-man.fandom.com/wiki/Makima) | Светлые волосы, строгий костюм, цепи из тела, холодная уверенность; контроль, «Банг», контракты. |
+| **Тень** (синоби) | [Wolf — Sekiro Wiki](https://sekiro-shadows-die-twice.fandom.com/wiki/Sekiro) | Протез-рука, катана, крюк-кошка, шарф; парирование, стойка, смертельный удар, воскрешение. |
 | **Варг** (берсерк) | [Guts — Berserk Wiki](https://berserk.fandom.com/wiki/Guts) | Чёрная железная броня, огромный двуручный меч, плащ-лохмотья, шрам и один глаз, механическое предплечье; тяжёлый, но быстрый в рывке. |
 | **Ткач** | [Spider-Man — Marvel Wiki](https://marvel.fandom.com/wiki/Peter_Parker_(Earth-616)) | Красно-синий костюм, паутинный узор, большие белые линзы, веб-шутеры; гибкий силуэт, метка паутины. |
-| **Багряный** | [Dio Brando — JoJo Wiki](https://jojo.fandom.com/wiki/Dio_Brando) | Бледный аристократ, золотые волосы, бордовый камзол с золотом, клыки и жёлтые глаза; вампиризм и стоп-время. |
+| **Багряный** | [Violet Evergarden — Wiki](https://violet-evergarden.fandom.com/wiki/Violet_Evergarden_(anime_character)) | Военная форма/плащ, светлые волосы, металлические протезы рук, огромный боевой топор; точность, ветеранский опыт, эмпатия. |
 | **Звёздный** | [Jotaro Kujo — JoJo Wiki](https://jojo.fandom.com/wiki/Jotaro_Kujo) | Тёмный камзол, фуражка, цепь, мощные плечи; за спиной полупрозрачный фиолетово-золотой «стенд». |
 | **Ассасин** | [Ezio Auditore — Assassin's Creed Wiki](https://assassinscreed.fandom.com/wiki/Ezio_Auditore_da_Firenze) | Белый капюшон и роба, красный кушак, скрытые клинки, короткий плащ; казнь раненых. |
 | **Лис** | [Naruto Uzumaki — Naruto Wiki](https://naruto.fandom.com/wiki/Naruto_Uzumaki) | Оранжево-чёрный костюм ниндзя, светлые торчащие волосы, повязка, кунаи и энергетический шар; теневой клон. |
 | **Жало** | [Scorpion — Mortal Kombat Wiki](https://mortalkombat.fandom.com/wiki/Scorpion) | Жёлто-чёрный ниндзя, маска, гарпун/цепь, огонь; стяжка и добивание. |
-| **Милосердие** | [Mercy — Overwatch Wiki](https://overwatch.fandom.com/wiki/Mercy) | Бело-золотая броня, нимб, крылья из света, посох; рывок к раненому союзнику. |
-| **Пепел** | [Kratos — God of War Wiki](https://godofwar.fandom.com/wiki/Kratos) | Пепельная кожа, красная татуировка, цепные клинки, шипы; ярость и вампиризм. |
+| **Милосердие** | [Toji Fushiguro — Jujutsu Kaisen Wiki](https://jujutsu-kaisen.fandom.com/wiki/Toji_Fushiguro) | Чёрная облегающая одежда, оружие из инвентарного проклятия, небесное ограничение; убийца магов, антимагия, скрытность. |
+| **Пепел** | [Maki Zenin — Jujutsu Kaisen Wiki](https://jujutsu-kaisen.fandom.com/wiki/Maki_Zenin) | Очки, тёмная форма, проклятые инструменты, парные клинки; небесное ограничение, сверхчеловеческая сила, пробуждение. |
 | **Клинок** | [Levi Ackerman — Attack on Titan Wiki](https://attackontitan.fandom.com/wiki/Levi_Ackerman) | Короткие тёмные волосы, оливковая куртка, белый шарф, два клинка, крюк-кошка; рывок и усиленный удар. |
 
 Правила: лица не прорисовываем — только глаза/визор/маска. Гуманоид читается
