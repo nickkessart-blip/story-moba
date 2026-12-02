@@ -696,6 +696,7 @@ func cast_ability(index: int, aim: Vector3) -> bool:
 	var def := rt.def
 	var point := _clamp_point(aim, def.cast_range)
 	var power := def.damage * ability_power() * _passive_power_multiplier(index, def)
+	_play_cast_anim(def)
 
 	var handled := _execute_behavior(index, def, point, power)
 	if not handled:
@@ -731,8 +732,29 @@ func cast_ability(index: int, aim: Vector3) -> bool:
 	rt.cooldown_left *= cooldown_scale * item_cooldown * skill_cooldown
 	Sfx.play("heal" if def.cast_type == AbilityDef.CastType.SELF else "cast")
 	EventBus.ability_cast.emit(self, def.id)
-	_play_attack_anim()
 	return true
+
+
+## Отдельная каст-анимация: поза + скелетный UAL-клип + вспышка у руки.
+func _play_cast_anim(def: AbilityDef) -> void:
+	var kind := 0
+	var duration := 0.45
+	match def.cast_type:
+		AbilityDef.CastType.GROUND_AOE, AbilityDef.CastType.TEAM_HEAL, AbilityDef.CastType.SELF:
+			kind = 1
+			duration = 0.52
+		AbilityDef.CastType.DASH:
+			kind = 3
+			duration = 0.32
+		_:
+			kind = 0
+			duration = 0.42
+	play_cast_pose(kind, duration)
+	var avatar := visual_root.find_child("HeroAvatar", true, false)
+	if avatar != null and avatar.has_method("play_cast"):
+		avatar.play_cast(kind)
+	var fwd := Vector3(sin(_face_yaw), 0.0, cos(_face_yaw))
+	Fx.flash(get_parent(), global_position + fwd * 0.55 + Vector3(0.0, 1.05, 0.0), _vfx_color(def.color))
 
 
 # ---------------------------------------------------------------- поведения способностей

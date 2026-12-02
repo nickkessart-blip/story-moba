@@ -17,7 +17,7 @@ var _pylons: Array[Dictionary] = []
 var _near := ""
 var _npc_pos := Vector3(-4.0, 0.0, 3.5)
 var _gate_pos := Vector3(0.0, 0.0, -11.0)
-var _vendor_pos := Vector3(7.4, 0.0, 8.4)
+var _vendor_pos := Vector3(5.4, 0.0, 6.6)
 var _stash_pos := Vector3(-7.6, 0.0, 4.4)
 var _prompt: Label
 var _status: Label
@@ -241,6 +241,8 @@ func _spawn_vendor() -> void:
 	if not avatar.setup("villager_f", {"tint": Color(1.0, 0.86, 0.64), "hair": Color(0.30, 0.20, 0.12)}):
 		avatar.queue_free()
 
+	EnvKit.bb_glow(root, Vector3.ZERO, Color(1.0, 0.70, 0.34), 1.35, 0.55, 4.4, 0.55)
+
 	var ring := Fx.ring_node(0.95, Color(1.0, 0.78, 0.34, 0.38))
 	ring.position.y = 0.03
 	root.add_child(ring)
@@ -272,6 +274,8 @@ func _spawn_stash() -> void:
 			model.scale = Vector3.ONE * 1.1
 			for n in model.find_children("*", "MeshInstance3D", true, false):
 				(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	EnvKit.bb_glow(root, Vector3.ZERO, Color(0.46, 0.78, 1.0), 0.9, 0.45, 3.8, 0.45)
 
 	var ring := Fx.ring_node(1.05, Color(0.55, 0.82, 1.0, 0.36))
 	ring.position.y = 0.03

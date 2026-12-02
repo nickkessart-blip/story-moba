@@ -91,6 +91,11 @@ var _attack_t := 0.0
 var _attack_len := 0.0
 var _attack_active := false
 var _attack_k := 0.0
+# Каст: отдельная поза (подъём рук/выброс), не путается с автоатакой.
+var _cast_t := 0.0
+var _cast_len := 0.0
+var _cast_k := 0.0
+var _cast_kind := 0
 var _attack_lunge := 0.0
 var _attack_recoil := 0.0
 var _attack_style := 0  # 0 — ближний, 1 — дальний/каст
@@ -338,6 +343,7 @@ func _tick_anim(delta: float) -> void:
 	_update_gait(delta)
 	_tick_steps(delta)
 	_update_attack_state(delta)
+	_update_cast_state(delta)
 	_tick_slam(delta)
 	if _hurt_t > 0.0:
 		_hurt_t = maxf(_hurt_t - delta, 0.0)
@@ -445,6 +451,30 @@ func _update_attack_state(delta: float) -> void:
 		_attack_recoil = 0.0
 
 
+## kind: 0 — снаряд, 1 — зона, 2 — лечение/бафф, 3 — рывок.
+func play_cast_pose(kind: int, duration := 0.45) -> void:
+	_cast_kind = kind
+	_cast_len = maxf(duration, 0.12)
+	_cast_t = 0.0
+
+
+func _update_cast_state(delta: float) -> void:
+	_cast_k = 0.0
+	if _cast_len <= 0.0:
+		return
+	_cast_t += delta
+	var f := clampf(_cast_t / _cast_len, 0.0, 1.0)
+	if f < 0.38:
+		_cast_k = smoothstep(0.0, 1.0, f / 0.38)
+	elif f < 0.58:
+		_cast_k = 1.0
+	else:
+		_cast_k = 1.0 - smoothstep(0.0, 1.0, (f - 0.58) / 0.42)
+	if f >= 1.0:
+		_cast_len = 0.0
+		_cast_k = 0.0
+
+
 func _update_body_pose() -> void:
 	var bob := sin(_anim_t * 2.2) * 0.014 * (1.0 - _gait)
 	bob += absf(sin(_walk_phase)) * 0.045 * _gait
@@ -459,9 +489,13 @@ func _update_body_pose() -> void:
 		sx = 1.0 + punch * 0.1
 		sy = 1.0 - punch * 0.12
 	_pose_root.scale = Vector3(sx, sy, sx)
-	_pose_root.position = Vector3(0.0, 0.0, _attack_lunge)
+	_pose_root.position = Vector3(0.0, 0.0, _attack_lunge + _cast_k * 0.04)
 	var recoil_lean := 0.04 if _attack_style == 0 else -0.06
-	_pose_root.rotation = Vector3(0.1 * _gait - _slam_arm * 0.05 + _attack_recoil * recoil_lean, 0.0, 0.0)
+	var cast_lean := 0.14 if _cast_kind == 3 else -0.09
+	_pose_root.rotation = Vector3(
+		0.1 * _gait - _slam_arm * 0.05 + _attack_recoil * recoil_lean + _cast_k * cast_lean,
+		0.0, 0.0
+	)
 
 
 func _animate_idle() -> void:
@@ -520,27 +554,40 @@ func _animate_limbs() -> void:
 		var kr: Vector3 = _base_rot.get(_knee_r, Vector3.ZERO)
 		_knee_r.rotation = Vector3(kr.x + maxf(0.0, swing) * 0.70, kr.y, kr.z)
 
+	var cast_l := 0.0
+	var cast_r := 0.0
+	if _cast_len > 0.0:
+		if _cast_kind == 3:
+			cast_l = -_cast_k * 0.45
+			cast_r = -_cast_k * 0.55
+		elif _cast_kind == 0:
+			cast_r = _cast_k * 1.15
+			cast_l = -_cast_k * 0.25
+		else:
+			cast_l = -_cast_k * 1.10
+			cast_r = -_cast_k * 1.25
+
 	if _elbow_l != null:
 		var el: Vector3 = _base_rot.get(_elbow_l, Vector3.ZERO)
-		_elbow_l.rotation = Vector3(el.x - maxf(0.0, -swing) * 0.26 - _attack_k * 0.20, el.y, el.z)
+		_elbow_l.rotation = Vector3(el.x - maxf(0.0, -swing) * 0.26 - _attack_k * 0.20 - _cast_k * 0.30, el.y, el.z)
 	if _elbow_r != null:
 		var er: Vector3 = _base_rot.get(_elbow_r, Vector3.ZERO)
-		_elbow_r.rotation = Vector3(er.x - maxf(0.0, swing) * 0.26 - _attack_k * 0.34, er.y, er.z)
+		_elbow_r.rotation = Vector3(er.x - maxf(0.0, swing) * 0.26 - _attack_k * 0.34 - _cast_k * 0.25, er.y, er.z)
 
 	if _arm_l != null:
 		var al: Vector3 = _base_rot.get(_arm_l, Vector3.ZERO)
-		al.x += -swing * 0.35
+		al.x += -swing * 0.35 + cast_l
 		if _dual_attack:
 			al.x += _attack_k
 		_arm_l.rotation = al
 	if _arm_r != null:
 		var ar: Vector3 = _base_rot.get(_arm_r, Vector3.ZERO)
-		ar.x += swing * 0.28 + _attack_k + _slam_arm
+		ar.x += swing * 0.28 + _attack_k + _slam_arm + cast_r
 		_arm_r.rotation = ar
 
 	if _weapon_r != null:
 		var wr: Vector3 = _base_rot.get(_weapon_r, Vector3.ZERO)
-		wr.x += _attack_k * 0.75
+		wr.x += _attack_k * 0.75 + _cast_k * (1.05 if _cast_kind == 0 else 0.25)
 		if _attack_style == 1:
 			wr.x += _attack_recoil * 0.1
 		_weapon_r.rotation = wr

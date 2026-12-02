@@ -11,14 +11,16 @@ docs/PRIME_WORLD_DEEP.md, CHANGELOG.md. Затем git status, git log --oneline
 HUD-овертипы, 3D-лут, инвентарь с сеткой/сундуком/вендором, журнал квестов,
 постоянная прогрессия героя (уровень/XP/очки/таланты 3×3), экран персонажа (C),
 редкости/аффиксы, вендор-NPC и сундук в мире, маркеры квестов на карте и waypoint.
+Идёт presentation pass: render 1.0, свет, каст-анимации, пролог; UI-мокапы A/B/C
+ждут выбора, после него — редизайн UI и классические MOBA-киты.
 Godot 4.7.2, GDScript, GL Compatibility, GT 620M, 1280×720.
 Релиз: 1.0, portable + installer. Контент: 6 героев/13 миссий полировать,
 к 1.0 добавить 2 героя и 2 биома. Лут личный у каждого.
 
 Не ломать alpha-check 13/13, coop-check, net-касты, скины и карту.
-Следующий P0: PvE-цели/побочные задачи в миссиях, затем release hardening:
-export presets, Windows portable+installer, версия, локализация RU/EN,
-контроллер, achievements/cloud, ручной плейтест.
+Следующий P0: выбрать UI-мокап (A/B/C), сделать UI-редизайн и классические
+MOBA-киты; затем PvE-цели и release hardening: export presets, Windows
+portable+installer, версия, RU/EN, контроллер, achievements/cloud, плейтест.
 Отвечай по-русски, кратко и честно; не выдумывай проверки.
 ```
 
@@ -63,6 +65,8 @@ export presets, Windows portable+installer, версия, локализация
 - `scripts/core/progress.gd` — profile v3 (inventory + quests + heroes в одном JSON).
 - `scripts/ui/character_ui.gd` — экран персонажа C (статы/экипировка/таланты).
 - `scripts/core/inventory_store.gd` — аффиксы, эффективные статы, лавка.
+- `scenes/intro.tscn`, `scripts/ui/intro_cinematic.gd` — пролог новой игры.
+- `tests/ui_mockup.tscn` — UI-мокапы A/B/C (`MOCKUP=dark|wayfinder|moba`).
 - `tests/inventory_check.tscn`, `tests/quest_check.tscn`,
   `tests/progression_check.tscn`, `tests/itemization_check.tscn`,
   `tests/quest_waypoint_check.tscn`.
@@ -88,21 +92,22 @@ $G='C:\Users\user\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 ```
 
 Последний прогон: inventory/quest/progression/itemization/map/waypoint/qa/juice
-PASS; alpha 13/13; coop PASS (+ живой тест дропа). Перед релизом обязательно
-повторить вручную.
+PASS; alpha 13/13; coop PASS (+ живой тест дропа). Presentation pass: 40 юнитов
+40→1.0 = 34.1 fps, intro/каст-позы собраны; UI-мокапы A/B/C — ждут выбора.
+Перед релизом обязательно повторить вручную.
 
 ## Следующие задачи по приоритету
 
-1. ~~Постоянная прогрессия~~ — сделано: `Progress` v3, экран C, таланты 3×3,
-   сохранение при спавне/этапе/конце матча.
-2. ~~Itemization~~ — сделано: редкости/аффиксы, цены, вендор-NPC и сундук в мире.
+1. **Презентация:** чёткость/свет/каст-анимации/пролог — первый проход сделан.
+   Выбрать UI-мокап A/B/C, затем UI-редизайн и классические MOBA-киты.
+2. ~~Постоянная прогрессия~~ — сделано: `Progress` v3, экран C, таланты 3×3.
+3. ~~Itemization~~ — сделано: редкости/аффиксы, цены, вендор-NPC и сундук в мире.
    Осталось: сеты, лут-таблицы по источникам, крафт/улучшение (после EA).
-3. **Квесты:** маркеры и waypoint сделаны. Осталось: несколько побочных NPC,
-   награды XP/таланты, ежедневные контракты после EA.
-4. **Релиз 1.0:** export presets, portable ZIP + installer, версия, иконка,
-   crash reporting/opt-in telemetry, cloud saves/achievements, RU/EN, controller,
-   QA-матрица, ручной плейтест, store/legal.
-5. **Контент:** 2 героя и 2 биома к 1.0; новые враги/боссы; mutators.
+4. ~~Квесты~~ — маркеры и waypoint сделаны. Осталось: побочные NPC, награды XP.
+5. **PvE-цели и побочные задачи**, затем **релиз 1.0:** export presets,
+   portable ZIP + installer, версия, иконка, cloud saves/achievements, RU/EN,
+   контроллер, QA-матрица, плейтест, store/legal.
+6. **Контент:** 2 героя и 2 биома к 1.0; новые враги/боссы; mutators.
 
 ## Известные ограничения
 

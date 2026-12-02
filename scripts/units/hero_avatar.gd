@@ -192,6 +192,8 @@ var weapon: Node3D
 var cfg: Dictionary = {}
 
 var _state := "idle"
+var _loc_speed := 0.0
+var _anim_speed := 1.0
 var _attack_anim := "Sword_Attack"
 var _oneshot_left := 0.0
 var _attack_was := false
@@ -576,20 +578,24 @@ func _process(delta: float) -> void:
 		return
 
 	var speed := maxf(Vector2(unit.velocity.x, unit.velocity.z).length(), unit._observed_speed)
+	# Сглаженная скорость и гистерезис не дают анимации дёргаться на пороге.
+	_loc_speed = lerpf(_loc_speed, speed, 1.0 - exp(-12.0 * delta))
+	var jog_threshold := unit.move_speed * (0.48 if _state == "Jog_Fwd" else 0.58)
 	var next := "Idle"
-	if speed > unit.move_speed * 0.55:
+	if _loc_speed > jog_threshold:
 		next = "Jog_Fwd"
-	elif speed > 0.18:
+	elif _loc_speed > 0.18:
 		next = "Walk"
 	if next != _state:
 		_state = next
 		ap.play(next, FADE)
+	var target_scale := 1.0
 	if next == "Jog_Fwd":
-		ap.speed_scale = clampf(speed / maxf(unit.move_speed, 0.1), 0.9, 1.7)
+		target_scale = clampf(_loc_speed / maxf(unit.move_speed, 0.1), 0.85, 1.65)
 	elif next == "Walk":
-		ap.speed_scale = clampf(speed / 2.2, 0.8, 1.4)
-	else:
-		ap.speed_scale = 1.0
+		target_scale = clampf(_loc_speed / 2.2, 0.8, 1.35)
+	_anim_speed = lerpf(_anim_speed, target_scale, 1.0 - exp(-8.0 * delta))
+	ap.speed_scale = _anim_speed
 
 
 func _tick_oneshot(delta: float) -> void:
@@ -599,6 +605,16 @@ func _tick_oneshot(delta: float) -> void:
 	if _oneshot_left <= 0.0 and unit.alive:
 		_state = ""
 		_play_locomotion_now()
+
+
+## Каст: для дальних/магов — Spell_Simple_Shoot, для ближников — их attack-клип.
+func play_cast(kind: int) -> void:
+	if ap == null:
+		return
+	var anim := _attack_anim
+	if kind <= 2 and ap.has_animation("Spell_Simple_Shoot"):
+		anim = "Spell_Simple_Shoot"
+	_play_oneshot(anim, 0.52 if kind <= 2 else 0.32)
 
 
 func _play_oneshot(anim: String, duration: float) -> void:

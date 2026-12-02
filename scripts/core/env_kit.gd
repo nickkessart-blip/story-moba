@@ -43,9 +43,9 @@ const PROFILES := {
 		"ground_horizon": Color(0.13, 0.15, 0.17),
 		"ground_bottom": Color(0.012, 0.018, 0.026),
 		"sun_color": Color(1.0, 0.72, 0.44),
-		"sun_energy": 0.95,
+		"sun_energy": 1.00,
 		"ambient_color": Color(0.30, 0.44, 0.56),
-		"ambient_energy": 0.80,
+		"ambient_energy": 0.86,
 		"fog_color": Color(0.14, 0.18, 0.22),
 		"fog_density": 0.019,
 		"fill_color": Color(0.40, 0.60, 0.88),
@@ -80,9 +80,9 @@ const PROFILES := {
 		"ground_horizon": Color(0.14, 0.15, 0.16),
 		"ground_bottom": Color(0.012, 0.018, 0.024),
 		"sun_color": Color(1.0, 0.70, 0.42),
-		"sun_energy": 0.85,
+		"sun_energy": 0.92,
 		"ambient_color": Color(0.26, 0.36, 0.50),
-		"ambient_energy": 0.75,
+		"ambient_energy": 0.82,
 		"fog_color": Color(0.13, 0.17, 0.21),
 		"fog_density": 0.019,
 		"fill_color": Color(0.38, 0.56, 0.84),
@@ -117,9 +117,9 @@ const PROFILES := {
 		"ground_horizon": Color(0.16, 0.14, 0.20),
 		"ground_bottom": Color(0.012, 0.012, 0.022),
 		"sun_color": Color(0.82, 0.74, 0.90),
-		"sun_energy": 0.80,
+		"sun_energy": 0.86,
 		"ambient_color": Color(0.36, 0.34, 0.56),
-		"ambient_energy": 0.70,
+		"ambient_energy": 0.76,
 		"fog_color": Color(0.16, 0.15, 0.24),
 		"fog_density": 0.022,
 		"fill_color": Color(0.55, 0.45, 0.90),
@@ -2019,6 +2019,15 @@ static func _arena_walls(root: Node3D, p: Dictionary, rng: RandomNumberGenerator
 		coal_xforms.append(_transform(b + Vector3(0.0, 1.02, 0.0), 0.0, 1.0))
 	_multi(root, "Braziers", brazier_mesh(), metal, brazier_xforms)
 	_multi(root, "Coals", sphere(0.34, 0.22, 6, 3), emissive(p["fire"], 1.6, 0.9), coal_xforms)
+	for b in brazier_spots:
+		var light := OmniLight3D.new()
+		light.light_color = p["fire"]
+		light.light_energy = 0.90
+		light.omni_range = 6.4
+		light.omni_attenuation = 1.4
+		light.shadow_enabled = false
+		root.add_child(light)
+		light.global_position = b + Vector3(0.0, 1.35, 0.0)
 
 	_sparks(root, brazier_spots[0] + Vector3(0.0, 1.0, 0.0), p["fire"], 16)
 	_sparks(root, brazier_spots[1] + Vector3(0.0, 1.0, 0.0), p["fire"], 16)

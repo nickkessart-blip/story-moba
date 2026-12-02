@@ -469,4 +469,4 @@ func _on_new_game() -> void:
 	Game.after_tutorial = false
 	Game.selected_mission_id = "tutorial"
 	Game.quest_mission = ""
-	get_tree().change_scene_to_file("res://main.tscn")
+	get_tree().change_scene_to_file("res://scenes/intro.tscn")

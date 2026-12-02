@@ -49,6 +49,34 @@
     сумерки). «Хранитель цитадели» (keeper tier 2.0), заряд-цель «Печати», дух у ворот,
     сундук за боссом. `alpha-check` — 13/13, скриншот `docs/screenshots/citadel_start.png`.
 
+## 02.12.2026 — presentation pass (после плейтеста)
+
+Пользователь: «графика пиксельная, нет анимаций скилов, анимации не плавные,
+мало света, новая игра без пролога, UI сырой». Что сделано первым проходом:
+
+- **Чёткость:** `Settings` v3, `render_scale 1.0`, `auto_scale` выключен по
+  умолчанию. Замер 40 юнитов на GT 620M: 1.0 — 34.1 fps, 0.9 — 35.7, 0.8 — 37.8;
+  разница мала, выбран 1.0. Авто-пол поднят до 0.85, миграция старых настроек
+  ставит 1.0/off.
+- **Свет:** +2 Omni у жаровен арены, подсветка торговца/сундука в лагере,
+  `ambient_energy` и солнце подняты для arena/camp/ruins. Замер не просел
+  (34.1 fps в стрессе).
+- **Каст-анимации:** `Unit.play_cast_pose` (подъём/выброс, наклон для рывка) +
+  `HeroAvatar.play_cast` (`Spell_Simple_Shoot`/attack). Q/W/E/R больше не
+  запускают только автоатаку; вспышка у руки в цвет способности.
+- **Плавность:** UAL-локомоция со сглаженной скоростью, гистерезисом
+  Walk/Jog и плавным `speed_scale`.
+- **Пролог:** «Новая игра» → `scenes/intro.tscn`: титры Aethermoor, 5 реплик
+  предыстории, медленный key art, Esc/клик — пропуск, затем `tutorial`.
+  `docs/screenshots/intro_prologue.png`.
+- **UI-мокапы:** `tests/ui_mockup.tscn` (`MOCKUP=dark|wayfinder|moba`) →
+  `docs/screenshots/ui_mockup_*.png`. Это концепты компоновки, не финальный UI.
+- Проверки после прохода: `qa_abilities`, `inventory`, `quest`, `progression`,
+  `itemization`, `juice` PASS; `alpha-check` 13/13; `coop-check 10` PASS.
+
+**Ждёт решения:** направление UI (A/B/C) и редизайн классических MOBA-китов.
+До этого не трогать PvE-цели.
+
 ## 02.12.2026 — маркеры квестов и waypoint в мире (P0)
 
 - **`Quests.mission_quest_state(mission)`** — сводка по миссии: `claimable`,
@@ -259,6 +287,8 @@ $env:COOP_GEAR_TEST='1'; .\coop-check.ps1 20   # + проверка личног
 .\run.bat res://tests/progression_check.tscn  # профиль героя, таланты, экран C
 .\run.bat res://tests/itemization_check.tscn  # редкости, аффиксы, лавка, дроп
 .\run.bat res://tests/quest_waypoint_check.tscn  # маркеры квестов в лагере
+$env:MOCKUP='wayfinder'; .\run.bat res://tests/ui_mockup.tscn  # UI-мокап A/B/C
+$env:HERO='rin'; .\run.bat res://tests/cast_show.tscn          # поза каста
 ```
 
 Переменные окружения:

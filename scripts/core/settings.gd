@@ -5,7 +5,7 @@ extends Node
 signal changed
 
 const PATH := "user://settings.json"
-const VERSION := 2
+const VERSION := 3
 const BUSES := ["Music", "SFX", "Ambience"]
 
 var music := 0.8
@@ -17,13 +17,15 @@ var particles := 1.0
 var minimap := true
 var fog := true
 var shadows := true
-var render_scale := 0.9
-var auto_scale := true
+## 1.0 по умолчанию: на GT 620M авто-понижение до 0.65 давало «пиксели»,
+## а выигрыш 1.0 → 0.8 в стрессе — всего несколько кадров.
+var render_scale := 1.0
+var auto_scale := false
 
 var _fps_avg := 60.0
 var _scale_timer := 0.0
-var _scale_ceiling := 0.9
-const SCALE_FLOOR := 0.65
+var _scale_ceiling := 1.0
+const SCALE_FLOOR := 0.85
 
 
 func _ready() -> void:
@@ -217,9 +219,10 @@ func _load() -> void:
 	render_scale = clampf(float(data.get("render_scale", render_scale)), 0.5, 1.0)
 	auto_scale = bool(data.get("auto_scale", true))
 	_scale_ceiling = render_scale
-	if int(data.get("version", 1)) < 2:
-		# v2: lit-сцена дороже для GT 620M — один раз мягко снижаем 3D-масштаб.
-		render_scale = minf(render_scale, 0.9)
+	if int(data.get("version", 1)) < 3:
+		# v3: авто-качество больше не роняет картинку до 0.65 по умолчанию.
+		render_scale = 1.0
+		auto_scale = false
 	_scale_ceiling = render_scale
 
 
