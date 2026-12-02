@@ -30,33 +30,40 @@ static func _ability(
 	return a
 
 
-## Атлас: танк-голем. Q — насмешка+щит, W — щит, E — рывок-толчок,
-## R — землетрясение+стан. Фирменное: ярость от полученного урона.
+## Атлас: командир-танк. Q — ионная очередь с меткой, W — стойка-парирование,
+## E — разгон с толчком, R — трансформация в грузовик + ремонтная турель.
+## Фирменное: «решимость» от полученного урона.
 static func atlas_kit() -> Array[AbilityDef]:
 	var out: Array[AbilityDef] = []
-	var q := _ability(&"q", "Насмешка", "Q", AbilityDef.CastType.GROUND_AOE, 5.0, 30.0, 35.0, 6.0, 3.4, Color(0.55, 0.75, 1.0))
-	q.behavior = AbilityDef.Behavior.TAUNT
-	q.shape = AbilityDef.Shape.CIRCLE
-	q.duration = 2.0
-	q.shield = 50.0
+	var q := _ability(&"q", "Ионный залп", "Q", AbilityDef.CastType.PROJECTILE, 5.5, 28.0, 42.0, 10.0, 2.2, Color(0.55, 0.78, 1.0))
+	q.behavior = AbilityDef.Behavior.BURST
+	q.shape = AbilityDef.Shape.LINE
+	q.charges = 3
+	q.mark_duration = 1.6
+	q.mark_bonus = 0.10
 	out.append(q)
-	var w := _ability(&"w", "Бастион", "W", AbilityDef.CastType.SELF, 12.0, 40.0, 0.0, 0.0, 0.0, Color(1.0, 0.85, 0.4))
-	w.behavior = AbilityDef.Behavior.SHIELD
+
+	var w := _ability(&"w", "Стойка командира", "W", AbilityDef.CastType.SELF, 11.0, 35.0, 35.0, 0.0, 2.6, Color(1.0, 0.85, 0.4))
+	w.behavior = AbilityDef.Behavior.PARRY
 	w.shape = AbilityDef.Shape.CIRCLE
-	w.shield = 130.0
-	w.duration = 6.0
+	w.duration = 1.0
+	w.shield = 80.0
 	out.append(w)
-	var e := _ability(&"e", "Разгон", "E", AbilityDef.CastType.DASH, 9.0, 25.0, 25.0, 5.5, 2.6, Color(0.9, 0.95, 1.0))
+
+	var e := _ability(&"e", "Разгон", "E", AbilityDef.CastType.DASH, 9.0, 25.0, 30.0, 6.0, 2.4, Color(0.9, 0.95, 1.0))
 	e.behavior = AbilityDef.Behavior.PUSH
 	e.shape = AbilityDef.Shape.LINE
-	e.push_force = 2.2
+	e.push_force = 2.5
 	out.append(e)
-	var r := _ability(&"r", "Землетрясение", "R", AbilityDef.CastType.SELF, 24.0, 90.0, 90.0, 0.0, 4.6, Color(1.0, 0.6, 0.25), 6)
-	r.behavior = AbilityDef.Behavior.ZONE
+
+	var r := _ability(&"r", "Трансформация", "R", AbilityDef.CastType.SELF, 26.0, 90.0, 60.0, 12.0, 3.0, Color(1.0, 0.6, 0.25), 6)
+	r.behavior = AbilityDef.Behavior.TRANSFORM
 	r.shape = AbilityDef.Shape.CIRCLE
-	r.duration = 2.0
-	r.tick_interval = 0.5
-	r.stun_duration = 1.0
+	r.duration = 0.7
+	r.charge_time = 1.2
+	r.run_speed = 14.0
+	r.pull_radius = 3.0
+	r.turret_lifetime = 8.0
 	out.append(r)
 	return out
 

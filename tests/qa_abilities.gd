@@ -178,19 +178,30 @@ func _test_atlas_kit() -> void:
 	var e := _dummy()
 	e.global_position = Vector3(3.0, 0.0, 0.0)
 	h.take_damage(50.0, e)
-	_check("atlas rage", h._rage > 0.0)
+	_check("atlas resolve", h._rage > 0.0)
+	_check("atlas passive dr", h.damage_taken_mult < h._base_damage_taken)
+	var hp_before := e.hp
 	await _cast(h, 0, e.global_position)
-	_check("atlas taunt target", e.target == h)
-	_check("atlas taunt shield", h._shield > 0.0)
-	h._shield = 0.0
-	h._shield_t = 0.0
+	_check("atlas burst damage", e.hp < hp_before)
+	_check("atlas burst mark", e._mark_t > 0.0)
+	var hp_after_q := e.hp
+
 	await _cast(h, 1, h.global_position)
-	_check("atlas shield", h._shield > 0.0)
+	var atlas_hp := h.hp
+	h.take_damage(60.0, e)
+	_check("atlas parry saved hp", h.hp >= atlas_hp - 1.0)
+	_check("atlas parry counter", e.hp < hp_after_q)
+
 	var before_pos := e.global_position
 	await _cast(h, 2, e.global_position)
 	_check("atlas push", e.global_position.distance_to(before_pos) > 0.5)
-	await _cast(h, 3, e.global_position)
-	_check("atlas quake stun", e.stun_t > 0.0)
+
+	await _cast(h, 3, h.global_position + Vector3(8.0, 0.0, 0.0))
+	await get_tree().create_timer(2.2).timeout
+	_check("atlas transform done", h._transform_phase == 0)
+	_check("atlas turret", get_tree().get_nodes_in_group("atlas_turret").size() > 0)
+	for n in get_tree().get_nodes_in_group("atlas_turret"):
+		n.queue_free()
 	h.queue_free()
 	e.queue_free()
 	await get_tree().process_frame

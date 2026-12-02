@@ -32,6 +32,8 @@ func _ready() -> void:
 	hero.is_local = true
 	add_child(hero)
 	hero.global_position = Vector3(0, 0, 1.5)
+	hero.level = 6
+	hero.mana = 999.0
 
 	var dummy := Dummy.new()
 	dummy.team = 1
@@ -46,8 +48,13 @@ func _ready() -> void:
 
 	await get_tree().process_frame
 	await get_tree().process_frame
-	hero.cast_ability(0, dummy.global_position)
-	await get_tree().create_timer(0.16).timeout
+	var index := int(OS.get_environment("CAST_INDEX"))
+	var wait := 0.16
+	var raw_wait := OS.get_environment("CAST_WAIT")
+	if raw_wait.is_valid_float():
+		wait = maxf(raw_wait.to_float(), 0.05)
+	hero.cast_ability(index, dummy.global_position)
+	await get_tree().create_timer(wait).timeout
 
 	var capture := OS.get_environment("CAPTURE")
 	if capture != "":

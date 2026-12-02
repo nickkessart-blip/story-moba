@@ -50,6 +50,15 @@ var _speed_buff_t := 0.0
 var _speed_buff_mult := 1.0
 var _rage := 0.0
 var _max_rage := 100.0
+var _rage_idle := 0.0
+var _base_attack_interval := 1.0
+var _base_damage_taken := 1.0
+var _transform_phase := 0
+var _transform_t := 0.0
+var _transform_dir := Vector3.ZERO
+var _transform_def: AbilityDef
+var _transform_power := 0.0
+var _transform_tick := 0.0
 var _grom_charges := 0
 var _active_zones: Array = []
 var _places: Array = []
@@ -104,13 +113,16 @@ func _ready() -> void:
 				damage_taken_mult = 0.90
 			"grom":
 				damage_taken_mult = 0.88
+		_base_damage_taken = damage_taken_mult
 		for a in hero_def.abilities:
 			abilities.append(AbilityRuntime.new(a))
 	visual_scene = VISUAL
 	super._ready()
 	xp_reward = 100.0
 	_base_move_speed = move_speed
+	_base_attack_interval = attack_interval
 	_load_meta()
+	_update_atlas_passive()
 
 	var hero_id := "atlas"
 	if hero_def != null:
@@ -214,9 +226,17 @@ func _tick_ai(delta: float) -> void:
 	_dash_buff_t = maxf(_dash_buff_t - delta, 0.0)
 	blink_cd = maxf(blink_cd - delta, 0.0)
 	_tick_behavior_state(delta)
+	if hero_def != null and hero_def.id == &"atlas" and alive:
+		_rage_idle += delta
+		if _rage_idle > 5.0 and _rage > 0.0:
+			_rage = maxf(_rage - 8.0 * delta, 0.0)
+			_update_atlas_passive()
 	mana = minf(mana + MANA_REGEN * delta, max_mana)
 	for a in abilities:
 		a.tick(delta)
+	if _transform_phase > 0:
+		_tick_transform(delta)
+		return
 	if is_player:
 		_player_tick()
 	else:
@@ -803,9 +823,21 @@ func _execute_behavior(_index: int, def: AbilityDef, point: Vector3, power: floa
 			_cast_heal(def, point, power)
 		AbilityDef.Behavior.PUSH:
 			_cast_push(def, point, power)
+		AbilityDef.Behavior.BURST:
+			_cast_burst(def, point, power)
+		AbilityDef.Behavior.TRANSFORM:
+			_cast_transform(def, point, power)
 		_:
 			return false
 	return true
+
+
+func _update_atlas_passive() -> void:
+	if hero_def == null or hero_def.id != &"atlas":
+		return
+	var stacks := clampf(_rage / 20.0, 0.0, 5.0)
+	attack_interval = _base_attack_interval / (1.0 + 0.04 * stacks)
+	damage_taken_mult = _base_damage_taken * (1.0 - 0.03 * stacks)
 
 
 func _passive_power_multiplier(_index: int, _def: AbilityDef) -> float:
@@ -827,6 +859,7 @@ func _consume_passive_after_cast(index: int, _def: AbilityDef) -> void:
 		"atlas":
 			if index == 3:
 				_rage = 0.0
+				_update_atlas_passive()
 		"grom":
 			_grom_charges = 0
 
@@ -960,6 +993,8 @@ func _cast_parry(def: AbilityDef, _point: Vector3, power: float) -> void:
 	_parry_t = maxf(def.duration, 0.3)
 	_parry_damage = power
 	_parry_radius = maxf(def.radius, 1.0)
+	if def.shield > 0.0:
+		add_shield(def.shield * (1.0 + 0.3 * clampf(_rage / _max_rage, 0.0, 1.0)), maxf(def.duration, 1.0))
 	Fx.ring(get_parent(), global_position, _parry_radius, _vfx_color(def.color), 0.35)
 
 
@@ -1052,6 +1087,90 @@ func _cast_push(def: AbilityDef, point: Vector3, power: float) -> void:
 			away = Vector3.FORWARD
 		u.global_position += away.normalized() * def.push_force
 	Fx.impact_ring(get_parent(), global_position, maxf(def.radius, 1.0), _vfx_color(def.color), 0.35)
+
+
+## Очередь выстрелов: первый — полный урон, следующие — дробь; третий
+## взрывается по площади. Все попадания вешают метку.
+func _cast_burst(def: AbilityDef, point: Vector3, power: float) -> void:
+	var victim := _nearest_enemy_to(point, maxf(def.radius, 1.6))
+	var shots := maxi(def.charges, 1)
+	for i in shots:
+		if victim == null or not is_instance_valid(victim) or not victim.alive:
+			victim = _nearest_enemy_to(point, maxf(def.radius, 1.6))
+		if victim == null:
+			break
+		var dmg := power * (1.0 if i == 0 else 0.55)
+		_damage_unit(victim, dmg, def)
+		victim.mark_by(self, maxf(def.mark_duration, 0.5), maxf(def.mark_bonus, 0.0))
+		Fx.hit_flash(get_parent(), victim.global_position + Vector3(0.0, 1.0, 0.0), _vfx_color(def.color))
+		if i == shots - 1:
+			for u in _enemies_in_radius(victim.global_position, maxf(def.radius, 1.6)):
+				if u != victim:
+					_damage_unit(u, power * 0.35, def)
+			Fx.impact_ring(get_parent(), victim.global_position, maxf(def.radius, 1.6), _vfx_color(def.color), 0.3)
+	Fx.ring(get_parent(), point, 0.8, _vfx_color(def.color), 0.2)
+
+
+func _cast_transform(def: AbilityDef, point: Vector3, power: float) -> void:
+	var dir := point - global_position
+	dir.y = 0.0
+	if dir.length() < 0.1:
+		dir = Vector3(sin(_face_yaw), 0.0, cos(_face_yaw))
+	_transform_dir = dir.normalized()
+	_transform_def = def
+	_transform_power = power
+	_transform_phase = 1
+	_transform_t = 0.0
+	_transform_tick = 0.0
+	lock_facing = true
+	velocity = Vector3.ZERO
+	has_move_target = false
+	target = null
+	Fx.ring(get_parent(), global_position, maxf(def.radius, 2.0), _vfx_color(def.color), 0.45)
+
+
+func _tick_transform(delta: float) -> void:
+	var def := _transform_def
+	if def == null:
+		_transform_phase = 0
+		lock_facing = false
+		return
+	_transform_t += delta
+	if _transform_phase == 1:
+		velocity = Vector3.ZERO
+		if _transform_t >= maxf(def.charge_time, 0.2):
+			_transform_phase = 2
+			_transform_t = 0.0
+			_transform_tick = 0.0
+			Fx.impact_ring(get_parent(), global_position, 2.2, _vfx_color(def.color), 0.35)
+		return
+
+	velocity = _transform_dir * maxf(def.run_speed, 6.0)
+	global_position = _clamp_point(global_position + _transform_dir * maxf(def.run_speed, 6.0) * delta, 0.0)
+	_transform_tick -= delta
+	if _transform_tick <= 0.0:
+		_transform_tick = 0.22
+		for u in _enemies_in_radius(global_position, maxf(def.pull_radius, 2.0)):
+			_damage_unit(u, _transform_power * 0.22, def)
+			var pull: Vector3 = global_position - u.global_position
+			pull.y = 0.0
+			if pull.length() > 0.1:
+				u.global_position += pull.normalized() * 0.35
+	if _transform_t >= maxf(def.duration, 0.2):
+		_transform_phase = 0
+		lock_facing = false
+		velocity = Vector3.ZERO
+		_spawn_atlas_turret(def)
+		Fx.impact_ring(get_parent(), global_position, 2.4, _vfx_color(def.color), 0.4)
+
+
+func _spawn_atlas_turret(def: AbilityDef) -> void:
+	var turret := AtlasTurret.new()
+	turret.team = team
+	turret.lifetime = maxf(def.turret_lifetime, 1.0)
+	turret.shot_damage = maxf(def.damage * ability_power() * 0.22, 8.0)
+	get_parent().add_child(turret)
+	turret.global_position = global_position + Vector3(1.2, 0.0, 0.0)
 
 
 # ---------------------------------------------------------------- выбор целей и эффекты
@@ -1559,6 +1678,8 @@ func take_damage(amount: float, source: Node = null) -> void:
 	super.take_damage(incoming, source)
 	if hero_def != null and hero_def.id == &"atlas" and alive:
 		_rage = minf(_rage + incoming * 0.6, _max_rage)
+		_rage_idle = 0.0
+		_update_atlas_passive()
 
 
 func _counter_parry(source: Node) -> void:

@@ -30,6 +30,8 @@ enum Behavior {
 	MARK,        # метка на цели
 	HEAL,        # направленное лечение
 	PUSH,        # рывок с толчком врагов
+	BURST,       # очередь из нескольких выстрелов/ударов
+	TRANSFORM,   # подготовка + рывок в режиме + развёртывание
 }
 
 enum Shape { NONE, CIRCLE, LINE, CONE, RING }
@@ -72,3 +74,9 @@ enum Shape { NONE, CIRCLE, LINE, CONE, RING }
 @export var isolated_bonus: float = 0.0
 @export var speed_bonus: float = 0.0
 @export var follow_self: bool = false
+## BURST: сколько выстрелов в очереди; TRANSFORM: подготовка, скорость,
+## радиус притяжения и время жизни турели.
+@export var charge_time: float = 0.0
+@export var run_speed: float = 0.0
+@export var pull_radius: float = 0.0
+@export var turret_lifetime: float = 0.0

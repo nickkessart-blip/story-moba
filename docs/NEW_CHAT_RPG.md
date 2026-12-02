@@ -15,7 +15,8 @@ Presentation pass: render 1.0, свет, каст-анимации, пролог
 A+B (`docs/UI_DIRECTION.md`, `hud_v2.png`); остальные экраны ещё старые.
 Киты v2 по оммажам — `docs/HERO_KITS.md`: пассивка + 3 навыка + ульта,
 3×3 HotS-таланта. Прототипы: Атлас/Optimus, Рин/Asuka, Кэнта/Геральт,
-Гром/Edward, Мира/Makima, Тень/Wolf; ждёт утверждения кита Атласа перед кодом.
+Гром/Edward, Мира/Makima, Тень/Wolf. **Атлас уже в коде** (BURST/PARRY/PUSH/
+TRANSFORM + турель); следующий — Гром (Edward).
 Godot 4.7.2, GDScript, GL Compatibility, GT 620M, 1280×720.
 Релиз: 1.0, portable + installer. Контент: 6 героев/13 миссий полировать,
 к 1.0 добавить 2 героя и 2 биома. Лут личный у каждого.
