@@ -636,8 +636,12 @@ func _process(delta: float) -> void:
 	_hp_text.text = "HP   %d / %d" % [int(float(snap.get("hp", player.hp))), int(float(snap.get("max_hp", player.max_hp)))]
 	_mana_text.text = "МАНА   %d / %d" % [int(float(snap.get("mana", player.mana))), int(float(snap.get("max_mana", player.max_mana)))]
 	_level.text = "ур. %d · XP %d / %d" % [player.level, int(player.xp), int(player.xp_to_next)]
-	_skill.text = "Очки: %d" % player.skill_points
-	_skill.add_theme_color_override("font_color", UiStyle.GOLD if player.skill_points > 0 else UiStyle.MUTED)
+	if player.hero_def != null and player.hero_def.id == &"atlas":
+		_skill.text = "Таланты: %d/3 (T)" % player.talent_picks.size()
+		_skill.add_theme_color_override("font_color", UiStyle.CYAN)
+	else:
+		_skill.text = "Очки: %d" % player.skill_points
+		_skill.add_theme_color_override("font_color", UiStyle.GOLD if player.skill_points > 0 else UiStyle.MUTED)
 	_xp.value = maxf(player.xp / maxf(player.xp_to_next, 1.0), 0.02)
 
 	var t := int(Game.match_time)

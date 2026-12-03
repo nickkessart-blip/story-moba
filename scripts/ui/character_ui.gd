@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Таланты — те же три ветки, что и в T-дереве; тратятся и сохраняются сразу.
 
 signal closed
+signal talents_requested
 
 const BRANCHES := [
 	{"id": "power", "title": "Сила", "desc": "+8% урона", "color": Color(0.86, 0.71, 0.40), "glyph": "⚔"},
@@ -182,6 +183,32 @@ func _panel_root(vb: VBoxContainer) -> Control:
 func _build_talents_panel() -> Control:
 	var vb := _panel(Vector2(0, 0))
 	(vb.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hero_id := ""
+	if hero != null and hero.hero_def != null:
+		hero_id = String(hero.hero_def.id)
+	if not Catalog.talents_for(hero_id).is_empty():
+		var head_t := Label.new()
+		head_t.text = "ТАЛАНТЫ 3×3"
+		head_t.add_theme_font_size_override("font_size", 16)
+		UiStyle.apply_label(head_t, "body")
+		vb.add_child(head_t)
+		var note := Label.new()
+		note.text = "У этого героя таланты открываются отдельным экраном: 3 ряда × 3, один выбор на ряд. Уровни 3 / 6 / 9."
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.add_theme_font_size_override("font_size", 13)
+		UiStyle.apply_label(note, "cool")
+		vb.add_child(note)
+		var open := Button.new()
+		open.text = "Открыть таланты (T)"
+		open.custom_minimum_size = Vector2(0, 42)
+		open.add_theme_font_size_override("font_size", 15)
+		UiStyle.apply_button(open, true)
+		open.pressed.connect(func() -> void:
+			talents_requested.emit()
+			_close()
+		)
+		vb.add_child(open)
+		return _panel_root(vb)
 
 	var head := Label.new()
 	head.text = "ТАЛАНТЫ 3×3"
@@ -291,8 +318,12 @@ func _refresh() -> void:
 		hero_id = String(hero.hero_def.id)
 	_name_label.text = display
 	_level_label.text = "ур. %d / %d" % [hero.level, Hero.MAX_LEVEL]
-	_points_label.text = "Очков: %d" % hero.skill_points
-	_points_label.add_theme_color_override("font_color", UiStyle.GOLD if hero.skill_points > 0 else UiStyle.MUTED)
+	if not Catalog.talents_for(String(hero.hero_def.id) if hero.hero_def != null else "").is_empty():
+		_points_label.text = "Таланты: T"
+		_points_label.add_theme_color_override("font_color", UiStyle.CYAN)
+	else:
+		_points_label.text = "Очков: %d" % hero.skill_points
+		_points_label.add_theme_color_override("font_color", UiStyle.GOLD if hero.skill_points > 0 else UiStyle.MUTED)
 
 	var at_max := hero.level >= Hero.MAX_LEVEL
 	_xp_bar.value = 100.0 if at_max else clampf(hero.xp / maxf(hero.xp_to_next, 1.0), 0.0, 1.0) * 100.0
@@ -403,6 +434,12 @@ func _close() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_T and hero != null and hero.hero_def != null \
+			and not Catalog.talents_for(String(hero.hero_def.id)).is_empty():
+		talents_requested.emit()
+		_close()
+		get_viewport().set_input_as_handled()
 		return
 	if event.keycode == KEY_ESCAPE or event.keycode == KEY_C or event.keycode == KEY_T:
 		_close()

@@ -8,10 +8,12 @@ var lifetime := 8.0
 var shot_damage := 20.0
 var radius := 6.0
 var interval := 0.9
+var heal_owner: Node = null
 
 var _t := 0.0
 var _cd := 0.0
 var _pulse := 0.0
+var _heal_acc := 0.0
 
 
 func _ready() -> void:
@@ -88,6 +90,11 @@ func _process(delta: float) -> void:
 	if _t >= lifetime:
 		queue_free()
 		return
+	if heal_owner != null and is_instance_valid(heal_owner) and heal_owner.alive:
+		_heal_acc += delta
+		if _heal_acc >= 1.0:
+			_heal_acc = 0.0
+			heal_owner.set_hp(minf(heal_owner.hp + heal_owner.max_hp * 0.04, heal_owner.max_hp))
 	_cd -= delta
 	if _cd > 0.0:
 		return

@@ -59,6 +59,7 @@ var _transform_dir := Vector3.ZERO
 var _transform_def: AbilityDef
 var _transform_power := 0.0
 var _transform_tick := 0.0
+var _transform_hits: Dictionary = {}
 var _grom_charges := 0
 var _active_zones: Array = []
 var _places: Array = []
@@ -82,6 +83,7 @@ var item_heal := 1.0
 var modifier_hp := 1.0
 var skill_points := 0
 var skill_counts: Dictionary = {"power": 0, "guard": 0, "focus": 0}
+var talent_picks: Dictionary = {}
 var skill_damage := 1.0
 var skill_hp := 1.0
 var skill_cooldown := 1.0
@@ -255,6 +257,13 @@ func _load_meta() -> void:
 	var talents: Dictionary = st.get("talents", {})
 	for branch in skill_counts.keys():
 		skill_counts[branch] = clampi(int(talents.get(branch, 0)), 0, 3)
+	talent_picks = {}
+	var raw_picks = st.get("talent_picks", {})
+	if raw_picks is Dictionary:
+		for tier in raw_picks.keys():
+			var tid := String(raw_picks[tier])
+			if Catalog.talent_by_id(String(hero_def.id), tid) != null:
+				talent_picks[int(tier)] = tid
 	if level >= MAX_LEVEL:
 		xp = 0.0
 	_recalc_skills()
@@ -269,7 +278,7 @@ func _xp_for_level(lvl: int) -> float:
 func save_meta() -> void:
 	if not is_local or hero_def == null:
 		return
-	Progress.save_hero_state(String(hero_def.id), level, xp, skill_points, skill_counts)
+	Progress.save_hero_state(String(hero_def.id), level, xp, skill_points, skill_counts, talent_picks)
 
 
 func gain_xp(amount: float) -> void:
@@ -319,6 +328,47 @@ func apply_skill(branch: String) -> bool:
 	skill_points -= 1
 	skill_counts[branch] = count + 1
 	_recalc_skills()
+	save_meta()
+	return true
+
+
+func talent_tier_unlocked() -> int:
+	if level >= 9:
+		return 3
+	if level >= 6:
+		return 2
+	if level >= 3:
+		return 1
+	return 0
+
+
+func has_talent(id: String) -> bool:
+	for value in talent_picks.values():
+		if String(value) == id:
+			return true
+	return false
+
+
+func talent_choices_for(tier: int) -> Array[TalentDef]:
+	var out: Array[TalentDef] = []
+	if hero_def == null:
+		return out
+	for t in Catalog.talents_for(String(hero_def.id)):
+		if t.tier == tier:
+			out.append(t)
+	return out
+
+
+func pick_talent(tier: int, id: String) -> bool:
+	if hero_def == null or tier > talent_tier_unlocked() or tier < 1:
+		return false
+	var def := Catalog.talent_by_id(String(hero_def.id), id)
+	if def == null or def.tier != tier:
+		return false
+	if talent_picks.has(tier):
+		return false
+	talent_picks[tier] = id
+	_update_atlas_passive()
 	save_meta()
 	return true
 
@@ -822,7 +872,10 @@ func _execute_behavior(_index: int, def: AbilityDef, point: Vector3, power: floa
 		AbilityDef.Behavior.HEAL:
 			_cast_heal(def, point, power)
 		AbilityDef.Behavior.PUSH:
-			_cast_push(def, point, power)
+			if has_talent("atlas_jump"):
+				_cast_atlas_jump(def, point, power)
+			else:
+				_cast_push(def, point, power)
 		AbilityDef.Behavior.BURST:
 			_cast_burst(def, point, power)
 		AbilityDef.Behavior.TRANSFORM:
@@ -838,6 +891,10 @@ func _update_atlas_passive() -> void:
 	var stacks := clampf(_rage / 20.0, 0.0, 5.0)
 	attack_interval = _base_attack_interval / (1.0 + 0.04 * stacks)
 	damage_taken_mult = _base_damage_taken * (1.0 - 0.03 * stacks)
+	if has_talent("atlas_shield") and stacks > 0.0:
+		var want := stacks * 8.0
+		if _shield < want:
+			add_shield(want - _shield, 1.5)
 
 
 func _passive_power_multiplier(_index: int, _def: AbilityDef) -> float:
@@ -990,8 +1047,8 @@ func _cast_shield(_def: AbilityDef, point: Vector3, power: float) -> void:
 
 
 func _cast_parry(def: AbilityDef, _point: Vector3, power: float) -> void:
-	_parry_t = maxf(def.duration, 0.3)
-	_parry_damage = power
+	_parry_t = maxf(def.duration, 0.3) + (0.4 if has_talent("atlas_reflect") else 0.0)
+	_parry_damage = power * (1.5 if has_talent("atlas_reflect") else 1.0)
 	_parry_radius = maxf(def.radius, 1.0)
 	if def.shield > 0.0:
 		add_shield(def.shield * (1.0 + 0.3 * clampf(_rage / _max_rage, 0.0, 1.0)), maxf(def.duration, 1.0))
@@ -1089,6 +1146,14 @@ func _cast_push(def: AbilityDef, point: Vector3, power: float) -> void:
 	Fx.impact_ring(get_parent(), global_position, maxf(def.radius, 1.0), _vfx_color(def.color), 0.35)
 
 
+func _cast_atlas_jump(def: AbilityDef, point: Vector3, power: float) -> void:
+	global_position = _clamp_point(point, 0.0)
+	for u in _enemies_in_radius(global_position, maxf(def.radius, 2.0)):
+		_damage_unit(u, power, def)
+		u.stun(maxf(def.stun_duration, 0.7))
+	Fx.impact_ring(get_parent(), global_position, maxf(def.radius, 2.0), _vfx_color(def.color), 0.4)
+
+
 ## Очередь выстрелов: первый — полный урон, следующие — дробь; третий
 ## взрывается по площади. Все попадания вешают метку.
 func _cast_burst(def: AbilityDef, point: Vector3, power: float) -> void:
@@ -1100,18 +1165,41 @@ func _cast_burst(def: AbilityDef, point: Vector3, power: float) -> void:
 		if victim == null:
 			break
 		var dmg := power * (1.0 if i == 0 else 0.55)
+		if i == shots - 1 and has_talent("atlas_energon_edge"):
+			dmg *= 1.3
 		_damage_unit(victim, dmg, def)
 		victim.mark_by(self, maxf(def.mark_duration, 0.5), maxf(def.mark_bonus, 0.0))
 		Fx.hit_flash(get_parent(), victim.global_position + Vector3(0.0, 1.0, 0.0), _vfx_color(def.color))
+		if has_talent("atlas_ricochet"):
+			var bounced: Unit = null
+			var best := 4.0
+			for n in get_tree().get_nodes_in_group("units"):
+				if not (n is Unit):
+					continue
+				var u := n as Unit
+				if u == victim or not u.alive or u.team == team:
+					continue
+				var d := victim.global_position.distance_to(u.global_position)
+				if d < best:
+					best = d
+					bounced = u
+			if bounced != null:
+				_damage_unit(bounced, power * 0.5, def)
+				Fx.hit_flash(get_parent(), bounced.global_position + Vector3(0.0, 1.0, 0.0), _vfx_color(def.color))
 		if i == shots - 1:
-			for u in _enemies_in_radius(victim.global_position, maxf(def.radius, 1.6)):
+			var blast := maxf(def.radius, 1.6) + (1.2 if has_talent("atlas_energon_edge") else 0.0)
+			for u in _enemies_in_radius(victim.global_position, blast):
 				if u != victim:
 					_damage_unit(u, power * 0.35, def)
-			Fx.impact_ring(get_parent(), victim.global_position, maxf(def.radius, 1.6), _vfx_color(def.color), 0.3)
+			Fx.impact_ring(get_parent(), victim.global_position, blast, _vfx_color(def.color), 0.3)
 	Fx.ring(get_parent(), point, 0.8, _vfx_color(def.color), 0.2)
 
 
 func _cast_transform(def: AbilityDef, point: Vector3, power: float) -> void:
+	if has_talent("atlas_artillery"):
+		_spawn_atlas_turret(def, _clamp_point(point, def.cast_range), 1.6, 6.0)
+		Fx.impact_ring(get_parent(), point, 2.2, _vfx_color(def.color), 0.4)
+		return
 	var dir := point - global_position
 	dir.y = 0.0
 	if dir.length() < 0.1:
@@ -1122,6 +1210,7 @@ func _cast_transform(def: AbilityDef, point: Vector3, power: float) -> void:
 	_transform_phase = 1
 	_transform_t = 0.0
 	_transform_tick = 0.0
+	_transform_hits = {}
 	lock_facing = true
 	velocity = Vector3.ZERO
 	has_move_target = false
@@ -1152,25 +1241,34 @@ func _tick_transform(delta: float) -> void:
 		_transform_tick = 0.22
 		for u in _enemies_in_radius(global_position, maxf(def.pull_radius, 2.0)):
 			_damage_unit(u, _transform_power * 0.22, def)
+			_transform_hits[u.get_instance_id()] = true
 			var pull: Vector3 = global_position - u.global_position
 			pull.y = 0.0
 			if pull.length() > 0.1:
 				u.global_position += pull.normalized() * 0.35
-	if _transform_t >= maxf(def.duration, 0.2):
+	var run_time := maxf(def.duration, 0.2) + (0.4 if has_talent("atlas_steer") else 0.0)
+	if _transform_t >= run_time:
 		_transform_phase = 0
 		lock_facing = false
 		velocity = Vector3.ZERO
+		if has_talent("atlas_steer") and _transform_hits.size() >= 3 and abilities.size() > 3:
+			abilities[3].cooldown_left *= 0.7
 		_spawn_atlas_turret(def)
 		Fx.impact_ring(get_parent(), global_position, 2.4, _vfx_color(def.color), 0.4)
 
 
-func _spawn_atlas_turret(def: AbilityDef) -> void:
+func _spawn_atlas_turret(def: AbilityDef, at_pos := Vector3.INF, damage_boost := 1.0, life_override := -1.0) -> void:
 	var turret := AtlasTurret.new()
 	turret.team = team
-	turret.lifetime = maxf(def.turret_lifetime, 1.0)
-	turret.shot_damage = maxf(def.damage * ability_power() * 0.22, 8.0)
+	turret.lifetime = maxf(def.turret_lifetime if life_override < 0.0 else life_override, 1.0)
+	turret.shot_damage = maxf(def.damage * ability_power() * 0.22 * damage_boost, 8.0)
+	if has_talent("atlas_repair"):
+		turret.heal_owner = self
 	get_parent().add_child(turret)
-	turret.global_position = global_position + Vector3(1.2, 0.0, 0.0)
+	var base := global_position if at_pos == Vector3.INF else at_pos
+	turret.global_position = base + Vector3(1.2, 0.0, 0.0)
+	if has_talent("atlas_turret_shield"):
+		add_shield(max_hp * 0.20, turret.lifetime)
 
 
 # ---------------------------------------------------------------- выбор целей и эффекты

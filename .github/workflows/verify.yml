@@ -46,6 +46,15 @@ jobs:
             exit 1
           fi
 
+      - name: Talent check
+        run: |
+          ./godot --headless --path . res://tests/talent_check.tscn --fixed-fps 60 --quit-after 1200 2>&1 | tee talent.log
+          grep -q "QA_TALENT PASS" talent.log
+          if grep -q "SCRIPT ERROR" talent.log; then
+            echo "Script errors during talent check"
+            exit 1
+          fi
+
       - name: Quest markers check
         run: |
           ./godot --headless --path . res://tests/mission_map_check.tscn --fixed-fps 60 --quit-after 1200 2>&1 | tee map.log

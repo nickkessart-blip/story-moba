@@ -81,6 +81,8 @@ func _ready() -> void:
 	var show_ui := OS.get_environment("SHOW_UI")
 	if show_ui == "skills":
 		_open_skills.call_deferred()
+	elif show_ui == "talents":
+		_open_skills.call_deferred()
 	elif show_ui == "character":
 		_open_character.call_deferred()
 	elif show_ui == "pause" and pause_menu != null:
@@ -426,7 +428,11 @@ func _on_peer_left(_id: int) -> void:
 
 func _open_skills() -> void:
 	get_tree().paused = true
-	var ui := SkillTreeUI.new()
+	var ui
+	if player != null and player.hero_def != null and not Catalog.talents_for(String(player.hero_def.id)).is_empty():
+		ui = TalentUI.new()
+	else:
+		ui = SkillTreeUI.new()
 	ui.hero = player
 	add_child(ui)
 	ui.closed.connect(func() -> void:
@@ -442,6 +448,13 @@ func _open_character() -> void:
 	ui.closed.connect(func() -> void:
 		get_tree().paused = false
 	)
+	ui.talents_requested.connect(func() -> void:
+		_open_talents.call_deferred()
+	)
+
+
+func _open_talents() -> void:
+	_open_skills()
 
 
 func _open_inventory() -> void:

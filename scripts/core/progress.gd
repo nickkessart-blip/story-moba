@@ -44,6 +44,7 @@ func _default_hero_state() -> Dictionary:
 	return {
 		"level": 1, "xp": 0.0, "points": 0,
 		"talents": {"power": 0, "guard": 0, "focus": 0},
+		"talent_picks": {},
 	}
 
 
@@ -72,6 +73,9 @@ func hero_state(hero_id: String) -> Dictionary:
 	if not st.has("talents") or not st["talents"] is Dictionary:
 		st["talents"] = {"power": 0, "guard": 0, "focus": 0}
 		created = true
+	if not st.has("talent_picks") or not st["talent_picks"] is Dictionary:
+		st["talent_picks"] = {}
+		created = true
 	var talents: Dictionary = st["talents"]
 	for branch in TALENT_BRANCHES:
 		if not talents.has(branch):
@@ -89,7 +93,7 @@ func hero_level(hero_id: String) -> int:
 	return int(hero_state(hero_id).get("level", 1))
 
 
-func save_hero_state(hero_id: String, level: int, xp: float, points: int, talents: Dictionary) -> void:
+func save_hero_state(hero_id: String, level: int, xp: float, points: int, talents: Dictionary, picks: Dictionary = {}) -> void:
 	var heroes: Dictionary = data.get("heroes", {})
 	var st: Dictionary = heroes.get(hero_id, _default_hero_state())
 	st["level"] = clampi(level, 1, HERO_MAX_LEVEL)
@@ -99,6 +103,7 @@ func save_hero_state(hero_id: String, level: int, xp: float, points: int, talent
 	for branch in TALENT_BRANCHES:
 		clean[branch] = clampi(int(talents.get(branch, 0)), 0, 3)
 	st["talents"] = clean
+	st["talent_picks"] = picks.duplicate(true)
 	heroes[hero_id] = st
 	data["heroes"] = heroes
 	_save()

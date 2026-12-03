@@ -447,7 +447,7 @@ func _build_ui() -> void:
 	_update_status()
 
 	var hint := Label.new()
-	hint.text = "ПКМ — идти · Пробел — войти · C — персонаж · I — инвентарь · J — журнал · K — скины · M — меню"
+	hint.text = "ПКМ — идти · Пробел — войти · C — персонаж · T — таланты · I — инвентарь · J — журнал · K — скины · M — меню"
 	hint.position = Vector2(24, 78)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_font_size_override("font_size", 13)
@@ -605,6 +605,18 @@ func _open_character() -> void:
 	var ui := CharacterUI.new()
 	ui.hero = player
 	add_child(ui)
+	ui.talents_requested.connect(func() -> void:
+		_open_talents.call_deferred()
+	)
+
+
+func _open_talents() -> void:
+	if player != null and player.hero_def != null and not Catalog.talents_for(String(player.hero_def.id)).is_empty():
+		var ui := TalentUI.new()
+		ui.hero = player
+		add_child(ui)
+	else:
+		_open_character()
 
 
 func _open_vendor() -> void:
@@ -800,6 +812,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_shop()
 		KEY_C:
 			_open_character()
+		KEY_T:
+			_open_talents()
 		KEY_I:
 			_open_inventory()
 		KEY_J:

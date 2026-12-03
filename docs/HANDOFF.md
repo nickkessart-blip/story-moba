@@ -85,7 +85,9 @@
 Тень (Wolf/Sekiro). В полном списке 16: Багряный — Violet Evergarden,
 Милосердие — Toji Fushiguro, Пепел — Maki Zenin; Дио/Мерси/Кратос убраны.
 **Атлас уже в коде:** BURST (3 выстрела), PARRY, PUSH и TRANSFORM с
-`AtlasTurret`; пассивка-решимость, `qa_abilities`/alpha/coop PASS.
+`AtlasTurret`; пассивка-решимость. **Таланты 3×3 тоже в коде**:
+`TalentDef`, `Catalog.atlas_talents`, `TalentUI`, `talent_picks` в профиле,
+`tests/talent_check` PASS; T в миссии/лагере. Скриншот `talents_atlas.png`.
 Следующий — Гром (Edward): круги, стена, автомейл-клинок, великая
 трансмутация. Остальные пять — проект, код старый.
 У каждого пассивка + Q/W/E + ульта, самодостаточность и 3×3 HotS-таланта с
@@ -302,6 +304,7 @@ $env:COOP_GEAR_TEST='1'; .\coop-check.ps1 20   # + проверка личног
 .\run.bat res://tests/progression_check.tscn  # профиль героя, таланты, экран C
 .\run.bat res://tests/itemization_check.tscn  # редкости, аффиксы, лавка, дроп
 .\run.bat res://tests/quest_waypoint_check.tscn  # маркеры квестов в лагере
+.\run.bat res://tests/talent_check.tscn          # таланты Атласа 3×3
 $env:MOCKUP='mix'; .\run.bat res://tests/ui_mockup.tscn       # UI-мокап A+B
 $env:HERO='rin'; .\run.bat res://tests/cast_show.tscn          # поза каста
 ```

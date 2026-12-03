@@ -68,6 +68,53 @@ static func atlas_kit() -> Array[AbilityDef]:
 	return out
 
 
+static func _talent(id: String, hero_id: String, tier: int, title: String, description: String) -> TalentDef:
+	var t := TalentDef.new()
+	t.id = id
+	t.hero_id = hero_id
+	t.tier = tier
+	t.title = title
+	t.description = description
+	return t
+
+
+## Атлас: 3 ряда × 3. Уровни выбора — 3 / 6 / 9.
+static func atlas_talents() -> Array[TalentDef]:
+	var out: Array[TalentDef] = []
+	out.append(_talent("atlas_ricochet", "atlas", 1, "Рикошет",
+		"Q отскакивает в ближайшего врага; отскок может критовать."))
+	out.append(_talent("atlas_energon_edge", "atlas", 1, "Энергонное лезвие",
+		"Третий выстрел Q бьёт шире и сильнее."))
+	out.append(_talent("atlas_jump", "atlas", 1, "Тяжёлый прыжок",
+		"E меняется на прыжок-слэм со станом."))
+	out.append(_talent("atlas_reflect", "atlas", 2, "Отражающая стойка",
+		"W держится дольше и бьёт в ответ сильнее."))
+	out.append(_talent("atlas_shield", "atlas", 2, "Командирский щит",
+		"Заряды решимости дают щит."))
+	out.append(_talent("atlas_repair", "atlas", 2, "Ремонтный отсек",
+		"Турель R лечит Атласа, пока стоит."))
+	out.append(_talent("atlas_turret_shield", "atlas", 3, "Турель-щит",
+		"При появлении турели Атлас получает щит 20% HP."))
+	out.append(_talent("atlas_steer", "atlas", 3, "Таран с подруливанием",
+		"R дольше едет; за 3+ задетых врага возвращает 30% КД."))
+	out.append(_talent("atlas_artillery", "atlas", 3, "Последний рубеж",
+		"R вместо грузовика сразу ставит усиленную артиллерию на 6 с."))
+	return out
+
+
+static func talents_for(hero_id: String) -> Array[TalentDef]:
+	if hero_id == "atlas":
+		return atlas_talents()
+	return []
+
+
+static func talent_by_id(hero_id: String, id: String) -> TalentDef:
+	for t in talents_for(hero_id):
+		if t.id == id:
+			return t
+	return null
+
+
 ## Кэнта: синоби. Q — метка кунаем, W — блинк за спину, E — конус клинков,
 ## R — серия рывков-ударов по меткам и казнь помеченных.
 static func kenta_kit() -> Array[AbilityDef]:
